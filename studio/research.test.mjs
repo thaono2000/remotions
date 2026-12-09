@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {normalizeTopic,normalizeStudy,score,makeBrief,parseTrends,parseChannel,viewsPerDay,publicUrl,channels} from './research.mjs';
+const topic={title:'Rome',period:'Ancient',kind:'History',content:'Original content',ratings:{demand:3,fit:5,longevity:4,feasibility:5,competition:3},evidence:[]};
+assert.equal(score(normalizeTopic(topic)),81);
+assert.equal(makeBrief(topic).content,'Original content');
+assert.throws(()=>normalizeTopic({...topic,ratings:{...topic.ratings,demand:6}}));
+assert.throws(()=>publicUrl('javascript:alert(1)'));
+const study=normalizeStudy({channelId:channels[0].id,title:'Test',videoUrl:'https://www.youtube.com/watch?v=abcdefghijk',publishedAt:'2026-12-01',observedAt:'2026-12-03',views:1000,lesson:'Use original hook'});
+assert.equal(viewsPerDay(study),500);
+assert.equal(makeBrief(topic,[study]).research.lessons.length,1);
+assert.throws(()=>normalizeStudy({...study,videoUrl:'https://example.com/video'}));
+assert.equal(parseTrends('<rss><channel><item><title>A &amp; B</title><ht:approx_traffic>500+</ht:approx_traffic></item></channel></rss>')[0].title,'A & B');
+assert.equal(parseChannel('<feed><entry><yt:videoId>abcdefghijk</yt:videoId><title>Test</title><media:statistics views="123"/></entry></feed>',channels[0].id)[0].views,123);
+assert.throws(()=>parseChannel('<html>blocked</html>',channels[0].id));
+console.log('PASS: 10 research assertions');

@@ -2,6 +2,23 @@
 
 New production path, independent of the legacy WWI compositions. The original assets and scenes remain unchanged. Run commands from the repository root on the Mac.
 
+## Production dashboard — user interface
+
+Launch the standalone local application (not Remotion Studio):
+
+    node studio/app.mjs
+
+Open http://127.0.0.1:4317 in Chrome or Safari. Dashboard, Characters, Assets, Voices, Scripts, Episodes, Render and New Video Configuration are now actual screens backed by local files and CLI commands. No dependency installation is required for the dashboard itself (Node 20+). Use STUDIO_PORT for a different local port.
+
+- Character cards show original registered artwork, with approval/status and copyable asset IDs. Image routes verify the real source SHA-256.
+- New Video creates a real episode via the CLI and saves topic, period, duration target, humor and fixed 16:9/Ryan/English defaults.
+- Scripts edit actual bilingual narration groups, research and storyboard JSON. User approval remains explicit and hash-bound by the CLI.
+- Voices and Render run local CLI actions, show actual process logs and play existing/generated WAVs and MP4s. The visual smoke test is independent of narration.
+- The application does not pretend to generate scripts, images or voices when their input/runtime is missing. 9:16 is disabled; only 16:9 is implemented. Artwork generation and semantic anchor annotation still need creative work.
+- The server binds loopback only and uses a same-origin action token. Do not expose it on a network. Close the terminal to stop it. Keep local environment variables such as STUDIO_BUNX/STUDIO_PYTHON available in that terminal.
+
+Remotion Studio remains a separate timeline/preview tool.
+
 ## Visual smoke test — start here
 
 Use this dedicated launcher, not the upstream example's dev command or a bare Remotion Studio launch. It copies only hash-verified media into an isolated temporary public directory, then passes the same directory to Studio and render. It does not expose the repository root or edit legacy assets.

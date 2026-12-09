@@ -92,6 +92,12 @@ def main():
         if not group.get("en", "").strip() or not group.get("direction", "").strip():
             raise SystemExit("Missing approved English text or direction: " + gid)
         instruction = config["style"] + "\n" + group["direction"]
+        relevant = [entry for entry in load_json(project / "pronunciation.json")
+                    if entry["term"].casefold() in group["en"].casefold()]
+        if relevant:
+            instruction += "\nPronunciation guidance (do not read aloud): " + "; ".join(
+                entry["term"] + ": " + entry["guide"] for entry in relevant
+            )
         fp = digest({"text": group["en"], "instruction": instruction, "config": config, "runtime": manifest["runtime"]})
         dest = output / (gid + ".wav")
         old = prior.get("groups", {}).get(gid, {})

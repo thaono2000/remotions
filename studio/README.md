@@ -65,3 +65,10 @@ Implemented: new episode scaffold; bilingual script gates; local Ryan pipeline/c
 Not automatic: research, factual verification, writing quality, costume/pose/background generation, alpha cleanup, visual comparisons, native accent listening, speech anchor annotation, natural deformation, frame-parity with legacy scenes, music/SFX mixing. No old WWI scene is migrated. New topics must supply actual topic-specific artwork; no placeholder or text-only art is silently substituted. The existing layered character rig is left available but is not automatically used by the new compositor until its artwork anchors and variants are verified.
 
 This branch is an implementation candidate, not a claim that the pilot was rendered or that Ryan was listened to on the Mac. See ENGINE_MIGRATION_REPORT.md.
+
+## Additional review files
+
+- `node studio/cli.mjs review EP002` exports the bilingual script for review.
+- `pronunciation.json`: array of `{ "term": "Versailles", "guide": "ver-SIGH" }` entries, fed to Ryan as delivery guidance, not narration. Verify actual pronunciation by listening; this is not phoneme-level control.
+- `rights.json`: record exact model/conversion and artwork usage-rights evidence before final approval.
+- `node studio/cli.mjs brief-assets EP002`: expands `asset-requests.json` into reference-based briefs. This does not create artwork or auto-approve it. See the asset workflow in `docs/CHARACTER_STYLE_BIBLE.md`.

@@ -1,0 +1,12 @@
+{
+  "engine": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+  "modelRepo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+  "revision": "52f4770fd9726457eae3d3b6aa92047a25a10776",
+  "speaker": "ryan",
+  "language": "english",
+  "backend": "local-mlx",
+  "sampleRate": 24000,
+  "style": "Natural General American English. Witty conversational history storyteller. Dynamic word stress, natural connected speech, short breath pauses and subtle character dialogue. Playful sarcasm, restrained serious passages. No shouting, impersonation or artificial pitch effects.",
+  "approval": "Ryan identity selected; generated performance must be listened to and explicitly approved per episode.",
+  "licenseReview": "Verify exact base model, MLX conversion and voice usage rights before publication."
+}

@@ -1,0 +1,7 @@
+projects/*/audio/
+projects/*/renders/
+projects/*/qa/
+projects/*/timeline.json
+projects/*/LOCK.json
+__pycache__/
+*.tmp

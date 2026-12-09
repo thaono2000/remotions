@@ -108,3 +108,11 @@ This branch is an implementation candidate, not a claim that the pilot was rende
 - `pronunciation.json`: array of `{ "term": "Versailles", "guide": "ver-SIGH" }` entries, fed to Ryan as delivery guidance, not narration. Verify actual pronunciation by listening; this is not phoneme-level control.
 - `rights.json`: record exact model/conversion and artwork usage-rights evidence before final approval.
 - `node studio/cli.mjs brief-assets EP002`: expands `asset-requests.json` into reference-based briefs. This does not create artwork or auto-approve it. See the asset workflow in `docs/CHARACTER_STYLE_BIBLE.md`.
+
+## Research workspace (Trending / Channels)
+
+Dashboard now has two additional sections. Trending: open YouTube/X/Truth Social indexed search; explicitly refresh US Google Trends RSS (search interest, not YouTube ranking); maintain topic candidates, evidence with observation dates, and an editorial score. Channels: five curated reference channels, optionally retrieve recent public YouTube Atom uploads and view counts when provided, record actual video observations and transferable lessons. Feeds can fail or omit metrics; errors are displayed, never fabricated. X and Truth Social do not have automatic ingestion in this release. No API keys or paid services are required.
+
+Use New Video's content/idea textarea for existing material, a Vietnamese outline or an original script draft. From Trending choose a topic and relevant channel lessons to prefill the form; creation saves content in project.json and research.md and, when selected, research-brief.json. No automatic approval or script synthesis. Existing scripts remain editable separately.
+
+Local research records persist in studio/research-local.json (Git-ignored); seed includes a sourced seasonal Christmas Truce candidate, not a verified live trend. Import a JSON object with topics and studies (see templates/research-seed.json and research.test.mjs). Source metrics, dates and notes must be supplied from actual observation. Run node studio/research.test.mjs.

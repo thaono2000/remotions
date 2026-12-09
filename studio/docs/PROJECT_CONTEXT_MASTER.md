@@ -17,3 +17,7 @@ Legacy sources, assets, registry, compositions and scene status remain untouched
 ## Current implementation
 
 The separate studio/ namespace and packages/example/src/studio-v1 entrypoint form the candidate reusable engine. No new topic has been approved. The WWI-assets pilot is a technical draft only. See ENGINE_MIGRATION_REPORT.md for completed checks and outstanding local integration work.
+
+## Content discovery (2026-12-10)
+
+Research YouTube, X and Truth Social for topic opportunities; distinguish public search interest, uploads and actual platform trending. Use dated source URLs and independent factual corroboration. Learn transferable storytelling, hooks, pacing, packaging and visual explanation from reference channels without copying scripts, jokes, art or voices. New video configuration includes actual content/outline, not only topic metadata. Save selected research and lessons into the draft episode before Vietnamese review. No approval implied by research scores. Keep Ryan and canonical style.

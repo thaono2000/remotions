@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {assetIndex,safeId,validateScript,insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
+import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize} from './research.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const STUDIO=path.join(ROOT,'studio'), PROJECTS=path.join(STUDIO,'projects');
@@ -19,6 +20,12 @@ const registry=read(path.join(ROOT,'asset-library/asset-registry.json'));
 const index=assetIndex(registry);
 const gallery=[...index.values()].filter(a=>/\.(png|jpe?g|webp)$/i.test(a.path)).map(a=>({id:a.id,category:a.category,identity:a.identity,pose:a.pose,styleFamily:a.styleFamily,status:a.status,width:a.width,height:a.height,image:'/api/image/'+encodeURIComponent(a.id),approved:approved(a)}));
 const config=read(path.join(STUDIO,'ryan.config.json'));
+const researchFile=path.join(STUDIO,'research-local.json');
+function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
+function saveResearch(data){atomicJson(researchFile,data)}
+function researchState(){
+ const r=loadResearch();return {...r,channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies)};
+}
 let active=null;
 let jobs=[];
 function contained(base,p){
@@ -40,7 +47,8 @@ export function normalizeConfig(body){
   insist(['5–8','12–15','15–20'].includes(body.duration),'Select a target duration');
   insist(['light','balanced','high'].includes(body.humor),'Select humor level');
   insist(body.format==='16:9','V1 only supports YouTube 16:9');
-  return {id:body.id,topic,period,targetMinutes:body.duration,humor:body.humor,format:'16:9',language:'English',reviewLanguage:'Vietnamese',narrator:'Ryan',characterStyle:'WWI Canonical'};
+  const content=body.content??'';insist(typeof content==='string'&&content.length<=30000,'Content must be text up to 30,000 characters');
+  return {id:body.id,topic,period,targetMinutes:body.duration,humor:body.humor,format:'16:9',language:'English',reviewLanguage:'Vietnamese',narrator:'Ryan',characterStyle:'WWI Canonical',content:content.trim()};
 }
 function atomicJson(p,value){const t=p+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';fs.writeFileSync(t,JSON.stringify(value,null,2)+'\n',{flag:'wx'});fs.renameSync(t,p)}
 function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value))}
@@ -94,6 +102,7 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/')return sendFile(res,path.join(WEB,'index.html'),'text/html; charset=utf-8');
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
       if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
+      if(p==='/api/research')return json(res,200,researchState());
       if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
       if(p.startsWith('/api/image/')){
         const id=decodeURIComponent(p.slice('/api/image/'.length)),a=index.get(id);
@@ -115,11 +124,38 @@ const server=http.createServer(async(req,res)=>{
     insist(req.method==='POST'&&req.headers['x-studio-token']===token,'Invalid local action token');
     insist(req.headers.origin==='http://127.0.0.1:'+port||req.headers.origin==='http://localhost:'+port,'Same-origin action required');
     const b=await body(req);
+    if(p==='/api/research/topic'){
+      const value=normalizeTopic(b),r=loadResearch();const id=b.id??crypto.randomBytes(8).toString('hex');safeId(id);
+      const existing=r.topics.findIndex(t=>t.id===id);if(b.id)insist(existing>=0,'Unknown topic');
+      const entry={...value,id};if(existing>=0)r.topics[existing]=entry;else r.topics.push(entry);saveResearch(r);return json(res,200,{id});
+    }
+    if(p==='/api/research/evidence'){
+      const r=loadResearch(),t=r.topics.find(t=>t.id===b.id);insist(t,'Unknown topic');insist(t.evidence.length<30,'Evidence limit');
+      t.evidence.push(normalizeEvidence(b.evidence));saveResearch(r);return json(res,200,{saved:true});
+    }
+    if(p==='/api/research/study'){
+      const value=normalizeStudy(b),r=loadResearch();const id=crypto.randomBytes(8).toString('hex');r.studies.push({...value,id});saveResearch(r);return json(res,200,{id});
+    }
+    if(p==='/api/research/import'){
+      insist(Array.isArray(b.topics??[])&&Array.isArray(b.studies??[])&&(b.topics??[]).length<=50&&(b.studies??[]).length<=100,'Invalid import');
+      const topics=(b.topics??[]).map(t=>({...normalizeTopic(t),id:crypto.randomBytes(8).toString('hex')}));
+      const studies=(b.studies??[]).map(t=>({...normalizeStudy(t),id:crypto.randomBytes(8).toString('hex')}));
+      const r=loadResearch();r.topics.push(...topics);r.studies.push(...studies);saveResearch(r);return json(res,200,{topics:topics.length,studies:studies.length});
+    }
+    if(p==='/api/research/refresh'){
+      const key=b.kind==='trends'?'trends':b.id;
+      const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);return json(res,200,value);
+    }
     if(p==='/api/new'){
       const c=normalizeConfig(b);insist(!fs.existsSync(path.join(PROJECTS,c.id)),'Episode already exists');
+      let brief=null;
+      if(b.researchTopicId){const r=loadResearch(),t=r.topics.find(t=>t.id===b.researchTopicId);insist(t,'Research topic not found');brief=makeBrief(t,r.studies.filter(s=>(b.studyIds??[]).includes(s.id)));}
       const job=startJob('Create '+c.id,[path.join(STUDIO,'cli.mjs'),'new',c.id,c.topic,c.period],()=>{
         const dir=episodeDir(c.id),file=path.join(dir,'project.json'),project=read(file);
-        atomicJson(file,{...project,productionBrief:c});
+        atomicJson(file,{...project,productionBrief:{...c,...(brief?{research:brief.research,hook:brief.hook,thumbnail:brief.thumbnail}:{})}});
+        const notes=path.join(dir,'research.md');
+        if(c.content||brief)fs.appendFileSync(notes,'\n## Draft content / ý tưởng\\n\n'+c.content+'\n'+(brief?'\n## Research evidence and reference lessons\n\n'+JSON.stringify(brief.research,null,2)+'\n':''));
+        if(brief)atomicJson(path.join(dir,'research-brief.json'),{...brief,topic:c.topic,period:c.period,content:c.content});
       });return json(res,202,job);
     }
     if(p==='/api/save'){

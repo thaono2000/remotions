@@ -2,6 +2,25 @@
 
 New production path, independent of the legacy WWI compositions. The original assets and scenes remain unchanged. Run commands from the repository root on the Mac.
 
+## Visual smoke test — start here
+
+Use this dedicated launcher, not the upstream example's dev command or a bare Remotion Studio launch. It copies only hash-verified media into an isolated temporary public directory, then passes the same directory to Studio and render. It does not expose the repository root or edit legacy assets.
+
+    node studio/smoke.mjs open
+
+Select STUDIO-SMOKE (3 seconds, no audio). At frame 0 the real dockyard and both approved actors should be visible; frames 30 and 60 change poses. This is a technical test, not an episode or voice approval.
+
+Stop Studio and produce actual visual evidence:
+
+    node studio/public-media.test.mjs
+    node studio/smoke.mjs check
+
+Output: studio/smoke-output/frame_0.png, frame_30.png, frame_60.png, frame_89.png, STUDIO-SMOKE_540p.mp4 and qa.json. Input image decoding, output dimensions, frame count and decoding are checked automatically. Open the PNGs and play the MP4; creative QA is NOT VERIFIED until reviewed. Missing or corrupted images fail before rendering. Output is Git-ignored.
+
+Prerequisites: built example dependencies, Bun/bunx and FFmpeg/ffprobe on PATH. If Bun is in the temporary tools directory used by local integration, set STUDIO_BUNX to its absolute bunx executable. No auto-install, no paid APIs. Close Studio before temporary media is removed.
+
+For approved episodes use node studio/cli.mjs open EP002 after plan and storyboard approval. Production renders use the same public media staging.
+
 ## First run
 
 Requirements: Node.js 20+, Bun and existing Remotion example workspace dependencies; FFmpeg/ffprobe; Python 3.10+ with mlx-audio, mlx and numpy on Apple Silicon. Reuse the local environment that generated WWI English Ryan V2. Install the pinned MLX model separately if needed. No paid API or remote synthesis is used. No GitHub Actions or new dependencies are installed by the CLI.

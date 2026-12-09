@@ -60,7 +60,7 @@ const Full: React.FC<{timeline: Timeline}> = ({timeline}) => (
 import {getInputProps} from 'remotion';
 const Root: React.FC = () => {
 	const {timeline}=getInputProps<{timeline?: Timeline}>();
-	if(!timeline || !timeline.scenes?.length) return <Composition id="STUDIO-NEEDS-PROPS" component={()=><AbsoluteFill style={{backgroundColor:'#20252b',color:'white',justifyContent:'center',alignItems:'center',fontSize:48}}>Generate a validated timeline with studio/cli.mjs</AbsoluteFill>} durationInFrames={1} fps={30} width={1920} height={1080}/>;
+	if(!timeline || !timeline.scenes?.length) return <Composition id="STUDIO-NEEDS-PROPS" component={()=><AbsoluteFill style={{backgroundColor:'#20252b',color:'white',justifyContent:'center',alignItems:'center',fontSize:48}}>Run node studio/smoke.mjs open, or node studio/cli.mjs open EPISODE</AbsoluteFill>} durationInFrames={1} fps={30} width={1920} height={1080}/>;
 	return <>
 		<Composition id="STUDIO-FULL" component={Full} defaultProps={{timeline}} durationInFrames={timeline.duration} fps={30} width={1920} height={1080}/>
 		{timeline.scenes.map(scene=><Composition key={scene.id} id={'STUDIO-'+scene.id} component={SceneView} defaultProps={{scene}} durationInFrames={scene.duration} fps={30} width={1920} height={1080}/>)}

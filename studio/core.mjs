@@ -6,7 +6,22 @@ export function unique(items,what){const result=new Set();for(const id of items)
 
 export function validateScript(script,requireEnglish=true){insist(Array.isArray(script.groups)&&script.groups.length>0,"Script needs narration groups");unique(script.groups.map(g=>g.id),"group");for(const g of script.groups){insist(typeof g.vi==="string"&&g.vi.trim(),"Missing Vietnamese review: "+g.id);if(requireEnglish){insist(typeof g.en==="string"&&g.en.trim(),"Missing native English script: "+g.id);insist(typeof g.direction==="string"&&g.direction.trim(),"Missing delivery direction: "+g.id)}}return script.groups}
 
-export function assetIndex(registry,variants=[]){insist(Array.isArray(registry.assets)&&Array.isArray(variants),"Invalid registry");const index=new Map();for(const a of [...registry.assets,...variants]){insist(typeof a.id==="string"&&a.id&&!index.has(a.id),"Duplicate or invalid asset ID: "+a.id);index.set(a.id,a)}return index}
+export function assetIndex(registry,variants=[]){
+ const allowed=a=>["locked","approved","approved-unused"].includes(a.status);
+ insist(Array.isArray(registry.assets)&&Array.isArray(variants),"Invalid registry");
+ const index=new Map();
+ for(const a of registry.assets){
+  insist(typeof a.id==="string"&&a.id,"Invalid asset ID");
+  const previous=index.get(a.id);
+  if(previous){
+   insist(allowed(previous)!==allowed(a),"Ambiguous duplicate asset ID: "+a.id);
+   if(!allowed(a))continue;
+  }
+  index.set(a.id,a);
+ }
+ for(const a of variants){insist(typeof a.id==="string"&&a.id&&!index.has(a.id),"Duplicate or invalid variant ID: "+a.id);index.set(a.id,a)}
+ return index;
+}
 
 export function resolveAsset(index,id,kinds){const a=index.get(id);insist(a,"Unknown asset: "+id);insist(["locked","approved","approved-unused"].includes(a.status),"Asset not approved for production: "+id+" ("+a.status+")");insist(kinds.includes(a.category),"Wrong asset category: "+id);insist(!["H-realistic-face","C-chibi-countryball","F-flat-vector","M-oversized-head"].includes(a.styleFamily),"Forbidden style: "+id);insist(typeof a.path==="string"&&/^[a-f0-9]{64}$/.test(a.sha256),"Missing asset provenance: "+id);insist(Number.isInteger(a.width)&&a.width>0&&Number.isInteger(a.height)&&a.height>0,"Missing dimensions: "+id);return a}
 

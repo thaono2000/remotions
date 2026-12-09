@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {insist,safeId,validateScript,assetIndex,planTimeline} from './core.mjs';
+import {withPublicMedia} from './public-media.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const STUDIO=path.join(ROOT,'studio');
@@ -31,7 +32,7 @@ function run(cmd,args,cwd=ROOT,capture=false){
 }
 function probe(p){return JSON.parse(run('ffprobe',['-v','error','-show_streams','-show_format','-of','json',p],ROOT,true))}
 function engineFingerprint(){
-  return hash(['core.mjs','cli.mjs','voice.py','ryan.config.json','../packages/example/src/studio-v1/index.tsx'].map(p=>fileHash(path.resolve(STUDIO,p))));
+  return hash(['core.mjs','cli.mjs','public-media.mjs','voice.py','ryan.config.json','../packages/example/src/studio-v1/index.tsx'].map(p=>fileHash(path.resolve(STUDIO,p))));
 }
 function projectDir(id){safeId(id);const p=path.join(PROJECTS,id);insist(fs.existsSync(p)&&inside(fs.realpathSync(PROJECTS),fs.realpathSync(p)),'Unknown or escaped episode: '+id);return p}
 function create(id,topic,period,pilot=false){
@@ -113,9 +114,10 @@ function verifyMp4(p,frames,scale){
 }
 function render(c,stage,sceneId=null){
   requireUnlocked(c);const previous={stills:'storyboard',beats:'stills',preview:'beats',final:'preview',scene:'storyboard'}[stage];
-  const input=approved(c,previous),plan=loadPlan(c);const folder=path.join(c.p,'renders',stage);fs.mkdirSync(folder,{recursive:true});const props=path.join(folder,'props.json');write(props,{timeline:plan});const common=['--props='+props,'--public-dir='+ROOT,'--overwrite'];
+  const input=approved(c,previous),plan=loadPlan(c);const folder=path.join(c.p,'renders',stage);fs.mkdirSync(folder,{recursive:true});return withPublicMedia(ROOT,plan,Object.values(measuredAudio(c)),({publicDir,props})=>{
+  const common=['--props='+props,'--public-dir='+publicDir,'--overwrite'];
   const files=[];function add(p,meta){files.push({path:rel(p),sha256:fileHash(p),...meta})}
-  function remotion(args){run('bunx',['remotion',...args],EXAMPLE)}
+  function remotion(args){run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion',...args],EXAMPLE)}
   function video(name,comp,frames,scale,range=null){const p=path.join(folder,name+'.mp4');remotion(['render',ENTRY,comp,p,...common,'--concurrency=4','--scale='+scale,'--codec=h264','--x264-preset='+(scale===1?'fast':'superfast'),'--crf='+(scale===1?18:28),...(range?['--frames='+range]:[])]);add(p,verifyMp4(p,frames,scale))}
   if(stage==='stills'){for(const s of plan.scenes){for(const b of s.beats){for(const frame of new Set([b.from,b.from+Math.floor(b.duration/2),b.from+b.duration-1])){const p=path.join(folder,s.id+'_'+b.id+'_'+frame+'.png');remotion(['still',ENTRY,'STUDIO-'+s.id,p,...common,'--frame='+frame]);add(p,{scene:s.id,beat:b.id,frame})}}}}
   else if(stage==='beats'){for(const s of plan.scenes)for(const b of s.beats)video(s.id+'_'+b.id,'STUDIO-'+s.id,b.duration,.5,b.from+'-'+(b.from+b.duration-1))}
@@ -123,6 +125,7 @@ function render(c,stage,sceneId=null){
   else if(stage==='preview'){video('episode_540p','STUDIO-FULL',plan.duration,.5)}
   else if(stage==='final'){video('episode_1080p','STUDIO-FULL',plan.duration,1)}
   write(path.join(c.p,'qa',stage+(stage==='scene'?'-'+sceneId:'')+'.json'),{stage,input,files,technical:'PASS',creative:'NOT VERIFIED',reviewRequired:true});console.log('Rendered '+stage+'; review actual output before approving.');
+  });
 }
 function assets(c){
   const requested=[];for(const s of c.board.scenes??[])for(const g of s.groups??[])for(const b of g.beats??[])for(const id of [b.background,...(b.actors??[]).flatMap(a=>[a.asset,a.pose?.asset]),...(b.overlays??[]).map(x=>x.asset),...(b.props??[]).map(x=>x.asset)].filter(Boolean))requested.push(id);
@@ -173,14 +176,19 @@ function briefs(c){
 }
 
 function status(c){const result={episode:c.project.id,locked:fs.existsSync(path.join(c.p,'LOCK.json')),stages:{}};for(const stage of ['vi','en','voice','storyboard','stills','beats','preview','final']){try{approved(c,stage);result.stages[stage]='USER_APPROVED'}catch(e){result.stages[stage]=e.message}}console.log(JSON.stringify(result,null,2))}
+function openStudio(c){
+  approved(c,'storyboard');const plan=loadPlan(c);
+  return withPublicMedia(ROOT,plan,Object.values(measuredAudio(c)),({publicDir,props})=>run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','studio',ENTRY,'--props='+props,'--public-dir='+publicDir],EXAMPLE));
+}
 function main(){
   const [cmd,id,...args]=process.argv.slice(2);
-  if(!cmd||cmd==='help'){console.log('new ID "Topic" "Period" | pilot ID | status ID | assets ID | review ID | brief-assets ID | variant-add ID metadata.json | approve ID STAGE "user evidence" | voice ID | plan ID | stills ID | beats ID | scene ID SC01 | preview ID | final ID | lock ID | verify ID');return}
+  if(!cmd||cmd==='help'){console.log('new ID "Topic" "Period" | pilot ID | status ID | assets ID | review ID | brief-assets ID | variant-add ID metadata.json | approve ID STAGE "user evidence" | voice ID | plan ID | stills ID | beats ID | open ID | scene ID SC01 | preview ID | final ID | lock ID | verify ID');return}
   if(cmd==='new'){create(id,args[0],args[1]);return}
   if(cmd==='pilot'){create(id,'Technical pilot: 1914 naval rivalry','1914',true);return}
   const c=ctx(id);
   if(cmd==='status')return status(c);
   if(cmd==='assets')return assets(c);
+  if(cmd==='open')return openStudio(c);
   if(cmd==='verify'){const lock=c.get('LOCK.json');insist(lock.fingerprint===approved(c,'final'),'LOCK fingerprint changed');console.log('LOCK verified');return}
   requireUnlocked(c);
   if(cmd==='approve')return approve(c,args[0],args.slice(1).join(' '));

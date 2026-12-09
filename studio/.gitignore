@@ -5,3 +5,4 @@ projects/*/timeline.json
 projects/*/LOCK.json
 __pycache__/
 *.tmp
+smoke-output/

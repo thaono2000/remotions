@@ -1,0 +1,200 @@
+{
+  "identity": "britain-officer",
+  "family": "M",
+  "generatedBy": "scripts/build-character-rig.py",
+  "heads": {
+    "stern": {
+      "source": "assets/british_wwi_officer_meme_character.png",
+      "sha256": "7147e4be96d3c4e65ed28f66883aa957ebff27f6dab40910bcfa28e3626cfc75",
+      "file": "heads/stern.png",
+      "size": [
+        346,
+        412
+      ],
+      "chin": [
+        189,
+        403
+      ],
+      "faceWidth": 271
+    },
+    "skeptical": {
+      "source": "assets/skeptical_british_wwi_officer_cartoon.png",
+      "sha256": "4c40f5b9f06b7d42884ed480646641798e70916d089c8122a62ba824bd8680ff",
+      "file": "heads/skeptical.png",
+      "size": [
+        347,
+        412
+      ],
+      "chin": [
+        189,
+        403
+      ],
+      "faceWidth": 270
+    },
+    "startled": {
+      "source": "assets/startled_british_officer_in_defensive_pose.png",
+      "sha256": "0190efc61d77e85493baf89f07ebb5e2a68fa202347f3fc4e8befd160d3d5792",
+      "file": "heads/startled.png",
+      "size": [
+        349,
+        405
+      ],
+      "chin": [
+        204,
+        396
+      ],
+      "faceWidth": 265
+    },
+    "talking": {
+      "source": "assets/wwi_britain_officer_explaining.png",
+      "sha256": "348793ac5cf169dfcacafcc0ece0f7fa0d259b85b750972bdad643461e6c3154",
+      "file": "heads/talking.png",
+      "size": [
+        344,
+        412
+      ],
+      "chin": [
+        189,
+        403
+      ],
+      "faceWidth": 276
+    }
+  },
+  "bodies": {
+    "idle": {
+      "source": "assets/british_wwi_officer_meme_character.png",
+      "sha256": "7147e4be96d3c4e65ed28f66883aa957ebff27f6dab40910bcfa28e3626cfc75",
+      "file": "bodies/idle.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        537,
+        411
+      ],
+      "faceWidth": 271,
+      "fixedHead": false
+    },
+    "skeptical": {
+      "source": "assets/skeptical_british_wwi_officer_cartoon.png",
+      "sha256": "4c40f5b9f06b7d42884ed480646641798e70916d089c8122a62ba824bd8680ff",
+      "file": "bodies/skeptical.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        537,
+        411
+      ],
+      "faceWidth": 270,
+      "fixedHead": false
+    },
+    "startled": {
+      "source": "assets/startled_british_officer_in_defensive_pose.png",
+      "sha256": "0190efc61d77e85493baf89f07ebb5e2a68fa202347f3fc4e8befd160d3d5792",
+      "file": "bodies/startled.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        473,
+        414
+      ],
+      "faceWidth": 265,
+      "fixedHead": false
+    },
+    "explain": {
+      "source": "assets/wwi_britain_officer_explaining.png",
+      "sha256": "348793ac5cf169dfcacafcc0ece0f7fa0d259b85b750972bdad643461e6c3154",
+      "file": "bodies/explain.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        511,
+        412
+      ],
+      "faceWidth": 276,
+      "fixedHead": false
+    },
+    "point": {
+      "source": "assets/pointing_british_officer_in_uniform.png",
+      "sha256": "d2a78a245f463b44b852f79e6a92649f515d1ecc06886e79150bc02fc03106fa",
+      "file": "bodies/point.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        468,
+        410
+      ],
+      "faceWidth": 271,
+      "fixedHead": false
+    },
+    "walk": {
+      "source": "assets/marching_british_officer_cartoon.png",
+      "sha256": "19ccbc023e493fac35f6bf5ffb7b9fc28cddcd1b6d436ffbb9d49b3a0ab75cbb",
+      "file": "bodies/walk.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        537,
+        411
+      ],
+      "faceWidth": 271,
+      "fixedHead": false
+    },
+    "walk_front": {
+      "source": "assets/britain_officer_marching_forward.png",
+      "sha256": "d6c01a4c2ef75e13eaf0badf8d3b83a616a85380d64d6da964e75650f3450a88",
+      "file": "bodies/walk_front.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        537,
+        411
+      ],
+      "faceWidth": 271,
+      "fixedHead": false
+    },
+    "rally": {
+      "source": "assets/angry_wwi_officer_rallying_pose.png",
+      "sha256": "6fc9a30a491732d94654fa5fc188f2e1acfb874c525142d5b664f8eefe71a163",
+      "file": "bodies/rally.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        538,
+        410
+      ],
+      "faceWidth": 270,
+      "fixedHead": false
+    },
+    "tea": {
+      "source": "assets/smug_british_officer_sipping_tea.png",
+      "sha256": "952316e7ed6edbcce3d744efe3679f50b4c18b3ba4661e7ebb29324431dc118c",
+      "file": "bodies/tea.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        537,
+        410
+      ],
+      "faceWidth": 272,
+      "fixedHead": true
+    }
+  }
+}

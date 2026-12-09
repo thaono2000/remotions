@@ -1,0 +1,41 @@
+{
+  "map": "bg_euro_map_1914_verified.png",
+  "size": [
+    1672,
+    941
+  ],
+  "coordinate_system": "map-local pixels",
+  "countries": {
+    "GBR": {
+      "label": "BRITAIN",
+      "x": 312,
+      "y": 480,
+      "mask": "masks/GBR.png"
+    },
+    "FRA": {
+      "label": "FRANCE",
+      "x": 352,
+      "y": 628,
+      "mask": "masks/FRA.png"
+    },
+    "DEU": {
+      "label": "GERMANY",
+      "x": 507,
+      "y": 550,
+      "mask": "masks/DEU.png"
+    },
+    "RUS": {
+      "label": "RUSSIA",
+      "x": 1191,
+      "y": 277,
+      "mask": "masks/RUS.png"
+    },
+    "AHU": {
+      "label": "AUSTRIA-HUNGARY",
+      "x": 658,
+      "y": 630,
+      "mask": "masks/AHU.png"
+    }
+  },
+  "source_note": "Geometry locked to the previously vector-derived 1914 historical basemap; style applied after geometry."
+}

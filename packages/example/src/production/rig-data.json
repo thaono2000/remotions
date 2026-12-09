@@ -1,0 +1,714 @@
+{
+ "austria-hungary-officer": {
+  "family": "M",
+  "heads": {
+   "stern": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/heads/stern.png",
+    "size": [
+     350,
+     380
+    ],
+    "chin": [
+     194,
+     371
+    ],
+    "faceWidth": 283
+   },
+   "wary": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/heads/wary.png",
+    "size": [
+     349,
+     367
+    ],
+    "chin": [
+     202,
+     358
+    ],
+    "faceWidth": 267
+   }
+  },
+  "bodies": {
+   "idle": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/idle.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     497,
+     402
+    ],
+    "faceWidth": 283,
+    "fixedHead": false
+   },
+   "react": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/react.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     423,
+     384
+    ],
+    "faceWidth": 267,
+    "fixedHead": false
+   },
+   "talk": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/talk.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     515,
+     370
+    ],
+    "faceWidth": 262,
+    "fixedHead": false
+   },
+   "point": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/point.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     438,
+     392
+    ],
+    "faceWidth": 269,
+    "fixedHead": false
+   },
+   "arms_crossed": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/arms_crossed.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     486,
+     377
+    ],
+    "faceWidth": 270,
+    "fixedHead": false
+   },
+   "step_01": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/step_01.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     519,
+     371
+    ],
+    "faceWidth": 259,
+    "fixedHead": false
+   },
+   "step_02": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/step_02.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     511,
+     395
+    ],
+    "faceWidth": 286,
+    "fixedHead": false
+   },
+   "salute": {
+    "src": "asset-library/characters/rigs/austria-hungary-officer/bodies/salute.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     525,
+     370
+    ],
+    "faceWidth": 259,
+    "fixedHead": true
+   }
+  }
+ },
+ "britain-officer": {
+  "family": "M",
+  "heads": {
+   "stern": {
+    "src": "asset-library/characters/rigs/britain-officer/heads/stern.png",
+    "size": [
+     346,
+     412
+    ],
+    "chin": [
+     189,
+     403
+    ],
+    "faceWidth": 271
+   },
+   "skeptical": {
+    "src": "asset-library/characters/rigs/britain-officer/heads/skeptical.png",
+    "size": [
+     347,
+     412
+    ],
+    "chin": [
+     189,
+     403
+    ],
+    "faceWidth": 270
+   },
+   "startled": {
+    "src": "asset-library/characters/rigs/britain-officer/heads/startled.png",
+    "size": [
+     349,
+     405
+    ],
+    "chin": [
+     204,
+     396
+    ],
+    "faceWidth": 265
+   },
+   "talking": {
+    "src": "asset-library/characters/rigs/britain-officer/heads/talking.png",
+    "size": [
+     344,
+     412
+    ],
+    "chin": [
+     189,
+     403
+    ],
+    "faceWidth": 276
+   }
+  },
+  "bodies": {
+   "idle": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/idle.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     537,
+     411
+    ],
+    "faceWidth": 271,
+    "fixedHead": false
+   },
+   "skeptical": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/skeptical.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     537,
+     411
+    ],
+    "faceWidth": 270,
+    "fixedHead": false
+   },
+   "startled": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/startled.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     473,
+     414
+    ],
+    "faceWidth": 265,
+    "fixedHead": false
+   },
+   "explain": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/explain.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     511,
+     412
+    ],
+    "faceWidth": 276,
+    "fixedHead": false
+   },
+   "point": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/point.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     468,
+     410
+    ],
+    "faceWidth": 271,
+    "fixedHead": false
+   },
+   "walk": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/walk.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     537,
+     411
+    ],
+    "faceWidth": 271,
+    "fixedHead": false
+   },
+   "walk_front": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/walk_front.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     537,
+     411
+    ],
+    "faceWidth": 271,
+    "fixedHead": false
+   },
+   "rally": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/rally.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     538,
+     410
+    ],
+    "faceWidth": 270,
+    "fixedHead": false
+   },
+   "tea": {
+    "src": "asset-library/characters/rigs/britain-officer/bodies/tea.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     537,
+     410
+    ],
+    "faceWidth": 272,
+    "fixedHead": true
+   }
+  }
+ },
+ "france-officer": {
+  "family": "M",
+  "heads": {
+   "surprised": {
+    "src": "asset-library/characters/rigs/france-officer/heads/surprised.png",
+    "size": [
+     360,
+     370
+    ],
+    "chin": [
+     204,
+     361
+    ],
+    "faceWidth": 285
+   },
+   "stern": {
+    "src": "asset-library/characters/rigs/france-officer/heads/stern.png",
+    "size": [
+     341,
+     362
+    ],
+    "chin": [
+     186,
+     353
+    ],
+    "faceWidth": 283
+   }
+  },
+  "bodies": {
+   "idle": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/idle.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     508,
+     378
+    ],
+    "faceWidth": 277,
+    "fixedHead": false
+   },
+   "talk": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/talk.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     520,
+     384
+    ],
+    "faceWidth": 279,
+    "fixedHead": false
+   },
+   "react": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/react.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     431,
+     389
+    ],
+    "faceWidth": 285,
+    "fixedHead": false
+   },
+   "point": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/point.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     403,
+     397
+    ],
+    "faceWidth": 283,
+    "fixedHead": false
+   },
+   "arms_crossed": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/arms_crossed.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     509,
+     363
+    ],
+    "faceWidth": 265,
+    "fixedHead": false
+   },
+   "step_01": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/step_01.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     522,
+     384
+    ],
+    "faceWidth": 288,
+    "fixedHead": false
+   },
+   "step_02": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/step_02.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     515,
+     367
+    ],
+    "faceWidth": 268,
+    "fixedHead": false
+   },
+   "salute": {
+    "src": "asset-library/characters/rigs/france-officer/bodies/salute.png",
+    "size": [
+     1024,
+     1536
+    ],
+    "neck": [
+     517,
+     365
+    ],
+    "faceWidth": 261,
+    "fixedHead": true
+   }
+  }
+ },
+ "germany-officer": {
+  "family": "M-large",
+  "heads": {
+   "stern": {
+    "src": "asset-library/characters/rigs/germany-officer/heads/stern.png",
+    "size": [
+     502,
+     591
+    ],
+    "chin": [
+     278,
+     582
+    ],
+    "faceWidth": 359
+   },
+   "talking": {
+    "src": "asset-library/characters/rigs/germany-officer/heads/talking.png",
+    "size": [
+     507,
+     591
+    ],
+    "chin": [
+     283,
+     582
+    ],
+    "faceWidth": 360
+   },
+   "shouting": {
+    "src": "asset-library/characters/rigs/germany-officer/heads/shouting.png",
+    "size": [
+     508,
+     596
+    ],
+    "chin": [
+     286,
+     587
+    ],
+    "faceWidth": 368
+   }
+  },
+  "bodies": {
+   "idle": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/idle.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     527,
+     605
+    ],
+    "faceWidth": 359,
+    "fixedHead": false
+   },
+   "talk": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/talk.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     498,
+     592
+    ],
+    "faceWidth": 360,
+    "fixedHead": false
+   },
+   "angry": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/angry.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     536,
+     599
+    ],
+    "faceWidth": 368,
+    "fixedHead": false
+   },
+   "point": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/point.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     500,
+     616
+    ],
+    "faceWidth": 367,
+    "fixedHead": false
+   },
+   "present": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/present.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     491,
+     602
+    ],
+    "faceWidth": 364,
+    "fixedHead": false
+   },
+   "step_01": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/step_01.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     551,
+     609
+    ],
+    "faceWidth": 368,
+    "fixedHead": false
+   },
+   "step_02": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/step_02.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     535,
+     594
+    ],
+    "faceWidth": 362,
+    "fixedHead": false
+   },
+   "salute": {
+    "src": "asset-library/characters/rigs/germany-officer/bodies/salute.png",
+    "size": [
+     1122,
+     1402
+    ],
+    "neck": [
+     586,
+     596
+    ],
+    "faceWidth": 347,
+    "fixedHead": true
+   }
+  }
+ },
+ "germany-officer-b": {
+  "family": "M-large",
+  "heads": {
+   "smug": {
+    "src": "asset-library/characters/rigs/germany-officer-b/heads/smug.png",
+    "size": [
+     529,
+     600
+    ],
+    "chin": [
+     295,
+     591
+    ],
+    "faceWidth": 386
+   }
+  },
+  "bodies": {
+   "idle": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/idle.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     547,
+     599
+    ],
+    "faceWidth": 386,
+    "fixedHead": false
+   },
+   "explain": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/explain.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     533,
+     602
+    ],
+    "faceWidth": 390,
+    "fixedHead": false
+   },
+   "react": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/react.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     494,
+     601
+    ],
+    "faceWidth": 396,
+    "fixedHead": false
+   },
+   "point": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/point.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     434,
+     590
+    ],
+    "faceWidth": 391,
+    "fixedHead": false
+   },
+   "arms_crossed": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/arms_crossed.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     544,
+     598
+    ],
+    "faceWidth": 385,
+    "fixedHead": false
+   },
+   "step_01": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/step_01.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     563,
+     618
+    ],
+    "faceWidth": 404,
+    "fixedHead": false
+   },
+   "step_02": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/step_02.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     557,
+     615
+    ],
+    "faceWidth": 403,
+    "fixedHead": false
+   },
+   "salute": {
+    "src": "asset-library/characters/rigs/germany-officer-b/bodies/salute.png",
+    "size": [
+     1086,
+     1448
+    ],
+    "neck": [
+     563,
+     592
+    ],
+    "faceWidth": 361,
+    "fixedHead": true
+   }
+  }
+ }
+}

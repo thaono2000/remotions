@@ -1,0 +1,2549 @@
+{
+  "title": "WWI Episode 1 — English narration V3 — Ryan",
+  "status": "READY_FOR_USER_REVIEW",
+  "source_master": "renders/WWI_FULL_VI_REVIEW.mp4",
+  "source_master_metadata": {
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "frame_count": 31625,
+    "duration_seconds": 1054.166667,
+    "sha256": "85616d75827eb8ecce21cf752b7302e0e3bb67c4653d5b92f5338a63849029a7"
+  },
+  "p2_overlap_trim_frames": 199,
+  "p2_full_master_offset_frames": 15613,
+  "timeline_source": "production/voiceover_vi_kit/narration_vi.json; timing only, rejected source narration text not reused",
+  "narration_language": "English",
+  "review_notes_language": "Vietnamese",
+  "voice": {
+    "engine": "Qwen3-TTS",
+    "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+    "upstream_revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+    "local_checkpoint": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+    "checkpoint_revision": "52f4770fd9726457eae3d3b6aa92047a25a10776",
+    "speaker_id": "ryan",
+    "speaker_identity": "Ryan official CustomVoice preset",
+    "language": "english",
+    "backend": "local MLX / mlx-audio 0.6.10",
+    "device": "Apple Silicon M3 Pro",
+    "runtime_versions": {
+      "mlx-audio": "0.6.10",
+      "mlx": "0.32.5",
+      "transformers": "5.27.0"
+    },
+    "license": "Apache-2.0 declared by the pinned upstream and MLX checkpoint metadata",
+    "style_instruction_support": "CustomVoice generate_custom_voice supports instruct; used per cue.",
+    "network_inference": false,
+    "paid_services": false,
+    "fallback_voice": false
+  },
+  "sections": [
+    {
+      "id": "OPEN-01",
+      "scene_ids": [
+        "SC01"
+      ],
+      "visual_start_frame": 0,
+      "visual_end_frame_exclusive": 240,
+      "start_frame_inclusive": 0,
+      "end_frame_exclusive": 240,
+      "start_seconds": 0,
+      "end_seconds_exclusive": 8,
+      "audio_start_seconds": 0,
+      "audio_end_seconds": 7.68,
+      "text_en": "Europe, 1914. The room’s on fire. Britain says, “This is fine.”",
+      "narration_en": "Europe, 1914: the room is burning, and Britain says, “This is fine.” Apparently, nobody smells smoke yet.",
+      "meaning_vi": "Châu Âu, năm 1914: căn phòng đang cháy, còn Anh nói: “Ổn cả mà.” Có vẻ chẳng ai ngửi thấy khói.",
+      "visual_events": [
+        {
+          "time_seconds": 0,
+          "event": "Dark fade-in resolves into a war-room/tableau with European leaders, a map, and fire or smoke in the background; the opening identifies Europe, 1914."
+        },
+        {
+          "time_seconds": 4.0,
+          "event": "Britain character enters from the left."
+        },
+        {
+          "time_seconds": 4.8,
+          "event": "The slogan THIS IS FINE becomes readable."
+        }
+      ],
+      "on_screen_text": [
+        "EUROPE, 1914",
+        "THIS IS FINE."
+      ],
+      "delivery_direction": "Brisk, conversational American English with dry understatement. Leave a short natural beat before the quoted slogan; keep the final phrase clear and unforced. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The calm British reassurance lands against the visibly burning, unstable room.",
+      "sync_anchors": [
+        "Opening narration begins over the fade-in and 1914 war-room image.",
+        "Britain enters around 4.0s.",
+        "Deliver “This is fine” as the slogan becomes readable around 4.8s."
+      ],
+      "audio_file": "production/voiceover_en/segments_v2/OPEN-01.wav",
+      "slot_duration_seconds": 8,
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 96,
+      "tempo_factor": 1.36,
+      "audio_validation": {
+        "duration_seconds": 6.171625,
+        "slot_duration_seconds": 8,
+        "active_end_seconds_at_minus_50dbfs": 6.171625,
+        "trailing_silence_seconds": 0,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.36,
+        "peak_float": 0.5690002,
+        "peak_dbfs": -4.9,
+        "max_memory_gb": 8.441,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "OPEN-02",
+      "scene_ids": [
+        "SC01"
+      ],
+      "visual_start_frame": 240,
+      "visual_end_frame_exclusive": 624,
+      "start_frame_inclusive": 240,
+      "end_frame_exclusive": 624,
+      "start_seconds": 8,
+      "end_seconds_exclusive": 20.8,
+      "audio_start_seconds": 8,
+      "audio_end_seconds": 18.64,
+      "text_en": "The map looks tidy. Underneath, rivalries are stacking up. Every empire watches the others. Britain and Germany stare each other down. Friendship is not on the schedule.",
+      "narration_en": "The map looks tidy, but rivalries are stacking up. Britain and Germany stare each other down while every empire watches. Friendship is off the schedule; nobody wants to blink.",
+      "meaning_vi": "Bản đồ trông gọn gàng. Nhưng bên dưới, những mối kình địch đang chồng chất. Đế quốc nào cũng dõi theo các bên còn lại. Anh và Đức nhìn nhau căng thẳng. Tình bạn không nằm trong kế hoạch.",
+      "visual_events": [
+        {
+          "time_seconds": 8.0,
+          "event": "Cut to a Europe map with the title EUROPE — 1914 and subtitle A CONTINENT UNDER PRESSURE."
+        },
+        {
+          "time_seconds": 15.5,
+          "event": "Britain and Germany characters are staged on opposite sides of the map."
+        },
+        {
+          "time_seconds": 16.5,
+          "event": "BRITAIN and GERMANY labels are readable."
+        },
+        {
+          "time_seconds": 18.5,
+          "event": "RIVALRIES WERE GROWING headline is visible."
+        }
+      ],
+      "on_screen_text": [
+        "EUROPE — 1914",
+        "A CONTINENT UNDER PRESSURE",
+        "BRITAIN",
+        "GERMANY",
+        "RIVALRIES WERE GROWING."
+      ],
+      "delivery_direction": "Natural connected speech, brisk but easy to follow. Build energy slightly as Britain and Germany face off; deliver the last sentence with a dry, lightly amused tone. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "“Friendship is not on the schedule” punctures the formal map-and-empire setup without turning the history into a gag.",
+      "sync_anchors": [
+        "Begin at the map cut at 8.0s.",
+        "Emphasize “Britain and Germany” as both characters and labels appear around 15.5–16.5s.",
+        "Finish the dry button near the RIVALRIES WERE GROWING headline at about 18.5s; leave the remaining visual hold clear."
+      ],
+      "audio_file": "production/voiceover_en/segments_v2/OPEN-02.wav",
+      "slot_duration_seconds": 12.8,
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 124,
+      "tempo_factor": 1.1137,
+      "audio_validation": {
+        "duration_seconds": 11.592708,
+        "slot_duration_seconds": 12.8,
+        "active_end_seconds_at_minus_50dbfs": 11.578625,
+        "trailing_silence_seconds": 0.014083,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.1137,
+        "peak_float": 0.5959473,
+        "peak_dbfs": -4.5,
+        "max_memory_gb": 8.83,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "OPEN-03",
+      "scene_ids": [
+        "SC01"
+      ],
+      "visual_start_frame": 624,
+      "visual_end_frame_exclusive": 720,
+      "start_frame_inclusive": 624,
+      "end_frame_exclusive": 720,
+      "start_seconds": 20.8,
+      "end_seconds_exclusive": 24.0,
+      "audio_start_seconds": 20.8,
+      "audio_end_seconds": 23.28,
+      "text_en": "That’s how treaties turn rivals into teams.",
+      "narration_en": "That’s how treaties turn rivals into teams.",
+      "meaning_vi": "Đó là cách các hiệp ước biến những đối thủ thành đồng đội.",
+      "visual_events": [
+        {
+          "time_seconds": 21.0,
+          "event": "Alliance grouping and its title become clear on the map; the visual identifies two camps."
+        },
+        {
+          "time_seconds": 24.0,
+          "event": "The map returns to a wider neutral view before the Balkans transition begins."
+        }
+      ],
+      "on_screen_text": [
+        "EUROPE HAD SPLIT INTO TWO CAMPS.",
+        "ENTENTE",
+        "CENTRAL POWERS"
+      ],
+      "delivery_direction": "One smooth, matter-of-fact thought; lightly wry on “teams,” with no exaggerated punchline voice. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The simple sports-team metaphor gives the alliance map a quick, intuitive read.",
+      "sync_anchors": [
+        "Start just before the alliance grouping is fully legible.",
+        "Land “teams” as the two-camp grouping settles.",
+        "Leave a short clean hold before the Balkans map transition."
+      ],
+      "audio_file": "production/voiceover_en/segments_v2/OPEN-03.wav",
+      "slot_duration_seconds": 3.1999999999999993,
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 164,
+      "tempo_factor": 1.0475,
+      "audio_validation": {
+        "duration_seconds": 2.510833,
+        "slot_duration_seconds": 3.1999999999999993,
+        "active_end_seconds_at_minus_50dbfs": 2.489917,
+        "trailing_silence_seconds": 0.020917,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0475,
+        "peak_float": 0.4615173,
+        "peak_dbfs": -6.72,
+        "max_memory_gb": 8.83,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "OPEN-04",
+      "scene_ids": [
+        "SC01"
+      ],
+      "visual_start_frame": 726,
+      "visual_end_frame_exclusive": 870,
+      "start_frame_inclusive": 726,
+      "end_frame_exclusive": 870,
+      "start_seconds": 24.2,
+      "end_seconds_exclusive": 29.0,
+      "audio_start_seconds": 24.2,
+      "audio_end_seconds": 28.2,
+      "text_en": "And down in the Balkans, Europe’s powder keg is waiting to blow.",
+      "narration_en": "Down in the Balkans, Europe’s powder keg is waiting.",
+      "meaning_vi": "Còn ở vùng Balkan, “thùng thuốc súng” của châu Âu đang chờ phát nổ.",
+      "visual_events": [
+        {
+          "time_seconds": 24.4,
+          "event": "The composition transitions into a Balkans-focused map view."
+        },
+        {
+          "time_seconds": 28.8,
+          "event": "A circle highlights the Balkans/powder-keg region."
+        },
+        {
+          "time_seconds": 29.0,
+          "event": "Cut to the fuse visual."
+        }
+      ],
+      "on_screen_text": [
+        "THE BALKANS",
+        "EUROPE’S POWDER KEG"
+      ],
+      "delivery_direction": "Wry but restrained. Give “Balkans” clear emphasis; avoid melodrama on “blow.” Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The familiar powder-keg metaphor clarifies the map focus while keeping the tone controlled.",
+      "sync_anchors": [
+        "Begin with the map transition at about 24.4s.",
+        "Emphasize “Balkans” as the region enters focus.",
+        "Finish before the hard cut to the fuse at 29.0s."
+      ],
+      "audio_file": "production/voiceover_en/segments_v2/OPEN-04.wav",
+      "slot_duration_seconds": 4.800000000000001,
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 130,
+      "tempo_factor": 0.9353,
+      "audio_validation": {
+        "duration_seconds": 3.5755,
+        "slot_duration_seconds": 4.800000000000001,
+        "active_end_seconds_at_minus_50dbfs": 3.550625,
+        "trailing_silence_seconds": 0.024875,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.9353,
+        "peak_float": 0.5148621,
+        "peak_dbfs": -5.77,
+        "max_memory_gb": 8.83,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "OPEN-05",
+      "scene_ids": [
+        "SC01"
+      ],
+      "visual_start_frame": 870,
+      "visual_end_frame_exclusive": 1050,
+      "start_frame_inclusive": 870,
+      "end_frame_exclusive": 1050,
+      "start_seconds": 29.0,
+      "end_seconds_exclusive": 35.0,
+      "audio_start_seconds": 29.0,
+      "audio_end_seconds": 35.0,
+      "text_en": "The fuse is already burning. Europe only needs one spark to catch—and it’s getting closer.",
+      "narration_en": "The fuse is burning. Europe needs one spark—and it is getting closer.",
+      "meaning_vi": "Ngòi nổ đã cháy. Châu Âu chỉ cần một tia lửa để bùng lên—và nó đang đến gần.",
+      "visual_events": [
+        {
+          "time_seconds": 29.0,
+          "event": "Fuse scene cuts in; the line/fuse begins burning."
+        },
+        {
+          "time_seconds": 31.5,
+          "event": "IT ONLY NEEDED A SPARK becomes readable while fire travels along the fuse."
+        },
+        {
+          "time_seconds": 35.0,
+          "event": "Pilot endpoint; next scene starts at frame 1050 and is excluded."
+        }
+      ],
+      "on_screen_text": [
+        "IT ONLY NEEDED A SPARK."
+      ],
+      "delivery_direction": "Build anticipation with restrained urgency. Use a short deliberate pause before “one spark”; keep the final phrase clear and controlled. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "This is a suspense beat, not a joke: the fuse image turns the previous map explanation into an imminent threat.",
+      "sync_anchors": [
+        "Start on the fuse cut at 29.0s.",
+        "Let “one spark” land with the matching headline by about 31.5s.",
+        "Finish the final words before the pilot boundary at 35.0s."
+      ],
+      "audio_file": "production/voiceover_en/segments_v2/OPEN-05.wav",
+      "slot_duration_seconds": 6.0,
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 122,
+      "tempo_factor": 1.0618,
+      "audio_validation": {
+        "duration_seconds": 4.776458,
+        "slot_duration_seconds": 6.0,
+        "active_end_seconds_at_minus_50dbfs": 4.743458,
+        "trailing_silence_seconds": 0.033,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0618,
+        "peak_float": 0.3572693,
+        "peak_dbfs": -8.94,
+        "max_memory_gb": 8.83,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_02",
+      "scene_ids": [
+        "SC02"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_02",
+      "start_frame_inclusive": 1050,
+      "end_frame_exclusive": 1440,
+      "start_seconds": 35.0,
+      "end_seconds_exclusive": 48.0,
+      "slot_duration_seconds": 13.0,
+      "audio_start_seconds": 35.0,
+      "visual_events": [
+        {
+          "time_seconds": 35.0,
+          "observed_in_rendered_master": true,
+          "event": "Hard cut from burning fuse to Europe map and the question “WHY WAS EUROPE READY FOR WAR?”"
+        },
+        {
+          "time_seconds": 39.8,
+          "observed_in_rendered_master": true,
+          "event": "“MAIN” and four causes appear; “MILITARISM” becomes the active topic around 46s."
+        }
+      ],
+      "on_screen_text": [
+        "WHY WAS EUROPE READY FOR WAR?",
+        "MAIN"
+      ],
+      "narration_en": "Why was Europe ready to snap? Four causes spell MAIN: militarism, alliances, imperialism, nationalism—a tidy acronym for an untidy crisis. The pressure kept building.",
+      "meaning_vi": "Vì sao châu Âu sắp mất kiểm soát? MAIN gói gọn bốn nguyên nhân: quân phiệt, liên minh, chủ nghĩa đế quốc và chủ nghĩa dân tộc—một từ viết tắt gọn ghẽ cho khủng hoảng rối ren. Áp lực cứ thế tăng lên.",
+      "delivery_direction": "American English; clear and energetic. Let “MAIN” land cleanly, then list its four causes in one connected phrase. Dry, light wit only at the end. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The neat MAIN acronym contrasts with a continent full of problems.",
+      "sync_anchors": "Start on the 35s question card; say MAIN as the acronym/title appears; finish the four causes with the active Militarism card.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_02.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 92.59,
+      "tempo_factor": 1.45,
+      "audio_validation": {
+        "duration_seconds": 9.484875,
+        "slot_duration_seconds": 13.0,
+        "active_end_seconds_at_minus_50dbfs": 9.468958,
+        "trailing_silence_seconds": 0.015917,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.45,
+        "peak_float": 0.6582642,
+        "peak_dbfs": -3.63,
+        "max_memory_gb": 9.075,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_03",
+      "scene_ids": [
+        "SC02"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_03",
+      "start_frame_inclusive": 1440,
+      "end_frame_exclusive": 2160,
+      "start_seconds": 48.0,
+      "end_seconds_exclusive": 72.0,
+      "slot_duration_seconds": 24.0,
+      "audio_start_seconds": 48.0,
+      "visual_events": [
+        {
+          "time_seconds": 50.0,
+          "observed_in_rendered_master": true,
+          "event": "A lone soldier walks through a European street."
+        },
+        {
+          "time_seconds": 58.0,
+          "observed_in_rendered_master": true,
+          "event": "Transition to a dockyard and battleships with Britain and Germany."
+        },
+        {
+          "time_seconds": 63.0,
+          "observed_in_rendered_master": true,
+          "event": "“THE NAVAL ARMS RACE” labels the ship comparison."
+        }
+      ],
+      "on_screen_text": [
+        "THE NAVAL ARMS RACE"
+      ],
+      "narration_en": "First, militarism: leaders tied national respect to military strength. Germany expanded its army and fleet. Britain saw the ships as a challenge and built more. Each side called its buildup defensive, yet preparations kept climbing. Neither saw it as escalation. A new ship became a reason for the other side to build another. The buildup made every rival feel less secure.",
+      "meaning_vi": "Các chính phủ xem sức mạnh quân sự là uy tín. Đức tăng quân và đóng tàu; Anh đáp lại bằng chạy đua hải quân.",
+      "delivery_direction": "Conversational and lively, with slight attitude shifts for Britain and Germany; never shout the dialogue. Build through the ships and spending. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The irony is that both sides call the buildup defensive while answering it with more ships.",
+      "sync_anchors": "Name the soldier/street first, then the Britain–Germany ships as the dockyard/naval race appears.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_03.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 164.26,
+      "tempo_factor": 0.9982,
+      "audio_validation": {
+        "duration_seconds": 23.261,
+        "slot_duration_seconds": 24.0,
+        "active_end_seconds_at_minus_50dbfs": 23.246458,
+        "trailing_silence_seconds": 0.014542,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.9982,
+        "peak_float": 0.6452332,
+        "peak_dbfs": -3.81,
+        "max_memory_gb": 8.83,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_04",
+      "scene_ids": [
+        "SC02",
+        "SC03"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_04",
+      "start_frame_inclusive": 2160,
+      "end_frame_exclusive": 2880,
+      "start_seconds": 72.0,
+      "end_seconds_exclusive": 96.0,
+      "slot_duration_seconds": 24.0,
+      "audio_start_seconds": 72.0,
+      "visual_events": [
+        {
+          "time_seconds": 72.0,
+          "observed_in_rendered_master": true,
+          "event": "Naval arms-race imagery continues."
+        },
+        {
+          "time_seconds": 80.0,
+          "observed_in_rendered_master": true,
+          "event": "Wide Europe map and “EUROPE WAS PREPARING FOR WAR.”"
+        },
+        {
+          "time_seconds": 93.6,
+          "observed_in_rendered_master": true,
+          "event": "Transition into “A — ALLIANCES.”"
+        }
+      ],
+      "on_screen_text": [
+        "EUROPE WAS PREPARING FOR WAR.",
+        "A — ALLIANCES."
+      ],
+      "narration_en": "By now the ships were the visible part of a bigger contest. Each new vessel became an argument for building another. But weapons were only half the problem: Europe had also tied its powers together with treaties. A fight might call in friends, and those promises would soon matter. A promise meant to deter one state could alarm another.",
+      "meaning_vi": "Tàu chiến chỉ là một phần. Các hiệp ước liên kết cường quốc và có thể kéo thêm đồng minh vào khủng hoảng.",
+      "delivery_direction": "Keep the thought flowing from the navy to the treaty system. Moderate pace and a small ironic stress on “friends.” Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "“Friends” becomes a dry shorthand for treaties that can widen a fight.",
+      "sync_anchors": "Use the first half for the continuing ship comparison; shift to treaties as the wide map appears; let “friends” land before A.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_04.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 147.59,
+      "tempo_factor": 0.9784,
+      "audio_validation": {
+        "duration_seconds": 23.283292,
+        "slot_duration_seconds": 24.0,
+        "active_end_seconds_at_minus_50dbfs": 23.268208,
+        "trailing_silence_seconds": 0.015083,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.9784,
+        "peak_float": 0.4807434,
+        "peak_dbfs": -6.36,
+        "max_memory_gb": 10.175,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_05",
+      "scene_ids": [
+        "SC03"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_05",
+      "start_frame_inclusive": 2880,
+      "end_frame_exclusive": 3870,
+      "start_seconds": 96.0,
+      "end_seconds_exclusive": 129.0,
+      "slot_duration_seconds": 33.0,
+      "audio_start_seconds": 96.0,
+      "visual_events": [
+        {
+          "time_seconds": 94.0,
+          "observed_in_rendered_master": true,
+          "event": "Map introduces “TRIPLE ENTENTE” and “TRIPLE ALLIANCE” with country labels."
+        },
+        {
+          "time_seconds": 109.0,
+          "observed_in_rendered_master": true,
+          "event": "“ITALY — NEUTRAL IN 1914” appears."
+        },
+        {
+          "time_seconds": 119.0,
+          "observed_in_rendered_master": true,
+          "event": "“TWO ALLIANCE SYSTEMS” and “ONE CRISIS COULD PULL IN FRIENDS.”"
+        },
+        {
+          "time_seconds": 129.0,
+          "observed_in_rendered_master": true,
+          "event": "Handoff toward “I — IMPERIALISM.”"
+        }
+      ],
+      "on_screen_text": [
+        "TRIPLE ENTENTE",
+        "ITALY — NEUTRAL IN 1914",
+        "TWO ALLIANCE SYSTEMS",
+        "I — IMPERIALISM."
+      ],
+      "narration_en": "Before the war, Britain, France, and Russia formed the Triple Entente. Germany, Austria-Hungary, and Italy belonged to the Triple Alliance. Italy stayed neutral in 1914, then joined the Allies in 1915. These treaties did not automatically send every member to war, but once leaders chose to fight, alliances helped the crisis spread. The blocs were not mirror images; diplomacy and later choices shaped who actually fought. A promise meant to deter one rival could alarm another. At first, those promises were meant to deter war.",
+      "meaning_vi": "Trước chiến tranh, Anh, Pháp và Nga hình thành Hiệp ước Ba bên Entente. Đức, Áo-Hung và Ý thuộc Liên minh Ba bên. Ý trung lập năm 1914, rồi gia nhập phe Đồng minh năm 1915. Các hiệp ước không tự động buộc mọi thành viên tham chiến, nhưng khi lãnh đạo chọn chiến tranh, liên minh giúp khủng hoảng lan rộng. Hai khối không đối xứng; ngoại giao và lựa chọn sau này quyết định ai thực sự chiến đấu. Ban đầu, những cam kết ấy nhằm ngăn chiến tranh.",
+      "delivery_direction": "Educational, warm, and clear on the alliance names and Italy’s status. Avoid making alliances sound automatic. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "Italy’s neutrality underlines that alliance labels did not mechanically decide every country’s action.",
+      "sync_anchors": "Name the two blocs as each title/labels appear; place Italy’s neutrality with its dedicated card; finish on the crisis-pulls-friends line.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_05.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 138.49,
+      "tempo_factor": 1.13,
+      "audio_validation": {
+        "duration_seconds": 31.563625,
+        "slot_duration_seconds": 33.0,
+        "active_end_seconds_at_minus_50dbfs": 31.548958,
+        "trailing_silence_seconds": 0.014667,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.13,
+        "peak_float": 0.8146362,
+        "peak_dbfs": -1.78,
+        "max_memory_gb": 10.267,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_06",
+      "scene_ids": [
+        "SC03",
+        "SC04"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_06",
+      "start_frame_inclusive": 3870,
+      "end_frame_exclusive": 4410,
+      "start_seconds": 129.0,
+      "end_seconds_exclusive": 147.0,
+      "slot_duration_seconds": 18.0,
+      "audio_start_seconds": 129.0,
+      "visual_events": [
+        {
+          "time_seconds": 129.6,
+          "observed_in_rendered_master": true,
+          "event": "“I — IMPERIALISM” and leaders around a world map."
+        },
+        {
+          "time_seconds": 137.0,
+          "observed_in_rendered_master": true,
+          "event": "Britain’s global map cues and “BRITAIN’S GLOBAL REACH.”"
+        }
+      ],
+      "on_screen_text": [
+        "I — IMPERIALISM",
+        "BRITAIN’S GLOBAL REACH."
+      ],
+      "narration_en": "Imperialism took the rivalry overseas. European states competed for territory, trade, resources, and influence. Britain’s empire stretched across continents, connecting ports, markets, and distant battlefields; rivals watched from every corner. That reach made the rivalry global. Rivals feared falling behind.",
+      "meaning_vi": "Cạnh tranh đế quốc lan ra toàn cầu; mạng lưới của Anh trải rộng qua nhiều lục địa, khiến các đối thủ phải để mắt.",
+      "delivery_direction": "Open up the sound slightly as the world map appears; curious and expansive, not grandiose. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the visual scale supplies the point.",
+      "sync_anchors": "Introduce imperial competition as I appears; say Britain/global network while the global-reach cue is visible.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_06.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 114.21,
+      "tempo_factor": 1.3433,
+      "audio_validation": {
+        "duration_seconds": 16.005583,
+        "slot_duration_seconds": 18.0,
+        "active_end_seconds_at_minus_50dbfs": 15.992292,
+        "trailing_silence_seconds": 0.013292,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.3433,
+        "peak_float": 0.5427246,
+        "peak_dbfs": -5.31,
+        "max_memory_gb": 9.869,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_07",
+      "scene_ids": [
+        "SC04"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_07",
+      "start_frame_inclusive": 4410,
+      "end_frame_exclusive": 5100,
+      "start_seconds": 147.0,
+      "end_seconds_exclusive": 170.0,
+      "slot_duration_seconds": 23.0,
+      "audio_start_seconds": 147.0,
+      "visual_events": [
+        {
+          "time_seconds": 147.0,
+          "observed_in_rendered_master": true,
+          "event": "The world-map composition shifts to France-related colonial markers."
+        },
+        {
+          "time_seconds": 151.0,
+          "observed_in_rendered_master": true,
+          "event": "“FRANCE — ANOTHER GLOBAL EMPIRE.”"
+        },
+        {
+          "time_seconds": 160.0,
+          "observed_in_rendered_master": true,
+          "event": "Return to leaders and “GERMANY ARRIVED LATE.”"
+        }
+      ],
+      "on_screen_text": [
+        "FRANCE — ANOTHER GLOBAL EMPIRE.",
+        "GERMANY ARRIVED LATE."
+      ],
+      "narration_en": "France also held a large overseas empire. Germany entered the colonial race late and wanted more influence. Much of the map was claimed already; Berlin saw an unfair share, while London and Paris saw no reason to give ground. Colonies meant raw materials, markets, and influence—prizes tied to power back home. For each capital, prestige mattered alongside profit.",
+      "meaning_vi": "Pháp cũng có đế quốc hải ngoại lớn; Đức đến muộn trong cuộc tranh giành thuộc địa và muốn tăng ảnh hưởng.",
+      "delivery_direction": "Conversational; add a restrained dry note to Germany’s late arrival, then return to explanatory tone. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "A restrained late-to-the-race joke clarifies Germany’s frustration without endorsing imperial competition.",
+      "sync_anchors": "Name France with its markers and title; land Germany arriving late around the corresponding headline.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_07.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 154.86,
+      "tempo_factor": 1.2512,
+      "audio_validation": {
+        "duration_seconds": 22.289875,
+        "slot_duration_seconds": 23.0,
+        "active_end_seconds_at_minus_50dbfs": 22.269833,
+        "trailing_silence_seconds": 0.020042,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.2512,
+        "peak_float": 0.6356506,
+        "peak_dbfs": -3.94,
+        "max_memory_gb": 9.869,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_08",
+      "scene_ids": [
+        "SC04",
+        "SC05"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_08",
+      "start_frame_inclusive": 5100,
+      "end_frame_exclusive": 5940,
+      "start_seconds": 170.0,
+      "end_seconds_exclusive": 198.0,
+      "slot_duration_seconds": 28.0,
+      "audio_start_seconds": 170.0,
+      "visual_events": [
+        {
+          "time_seconds": 170.0,
+          "observed_in_rendered_master": true,
+          "event": "Handoff to “N — NATIONALISM.”"
+        },
+        {
+          "time_seconds": 173.1,
+          "observed_in_rendered_master": true,
+          "event": "Map pushes toward the Balkans; opposing groups and the powder-keg motif appear."
+        },
+        {
+          "time_seconds": 181.0,
+          "observed_in_rendered_master": true,
+          "event": "“THE BALKANS — EUROPE’S POWDER KEG.”"
+        },
+        {
+          "time_seconds": 194.0,
+          "observed_in_rendered_master": true,
+          "event": "The map begins to focus toward Sarajevo."
+        }
+      ],
+      "on_screen_text": [
+        "N — NATIONALISM.",
+        "THE BALKANS — EUROPE’S POWDER KEG."
+      ],
+      "narration_en": "Nationalism made the Balkans especially volatile. Many South Slavs sought self-rule or unity, and Serbia supported that cause. Austria-Hungary, home to many peoples, feared nationalist movements could weaken the empire. Loyalties, borders, and ambitions overlapped: decisions in Vienna were felt in Belgrade, while ordinary people faced the consequences. Officials feared Serbia’s influence could inspire movements across the empire and weaken imperial loyalty. The empire’s many peoples made unity fragile.",
+      "meaning_vi": "Chủ nghĩa dân tộc khiến vùng Balkan đặc biệt bất ổn. Nhiều người Nam Slav muốn tự trị hoặc thống nhất, và Serbia ủng hộ mục tiêu ấy. Áo-Hung, nơi có nhiều dân tộc cùng sinh sống, lo rằng phong trào dân tộc sẽ làm suy yếu đế chế. Lòng trung thành, biên giới và tham vọng chồng lấn: quyết định ở Vienna tác động đến Belgrade, còn người dân thường gánh hậu quả. Giới chức sợ ảnh hưởng của Serbia sẽ khơi dậy phong trào trong đế chế. Sự đa dân tộc khiến đế chế khó giữ thống nhất.",
+      "delivery_direction": "Measured and thoughtful. No joke on nationalism or people caught in imperial tension. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No comedic payoff; the powder-keg image is explanatory.",
+      "sync_anchors": "Start with the N handoff; say Balkans with the zoom; place “powder keg” on the barrel/highlight; end as map moves toward Sarajevo.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_08.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 142.16,
+      "tempo_factor": 1.23,
+      "audio_validation": {
+        "duration_seconds": 27.287,
+        "slot_duration_seconds": 28.0,
+        "active_end_seconds_at_minus_50dbfs": 27.273042,
+        "trailing_silence_seconds": 0.013958,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.23,
+        "peak_float": 0.4518738,
+        "peak_dbfs": -6.9,
+        "max_memory_gb": 10.074,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_09",
+      "scene_ids": [
+        "SC05",
+        "SC06"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_09",
+      "start_frame_inclusive": 5940,
+      "end_frame_exclusive": 6600,
+      "start_seconds": 198.0,
+      "end_seconds_exclusive": 220.0,
+      "slot_duration_seconds": 22.0,
+      "audio_start_seconds": 198.0,
+      "visual_events": [
+        {
+          "time_seconds": 198.0,
+          "observed_in_rendered_master": true,
+          "event": "Balkan map resolves toward Sarajevo; “TOWARD SARAJEVO.”"
+        },
+        {
+          "time_seconds": 201.0,
+          "observed_in_rendered_master": true,
+          "event": "City street and the motorcade enter the crowd-lined route."
+        },
+        {
+          "time_seconds": 212.0,
+          "observed_in_rendered_master": true,
+          "event": "The car continues toward the riverside/corner area."
+        }
+      ],
+      "on_screen_text": [
+        "TOWARD SARAJEVO."
+      ],
+      "narration_en": "On June twenty-eighth, nineteen fourteen, Archduke Franz Ferdinand and Sophie arrived in Sarajevo. The official visit brought a motorcade, uniforms, flags, and crowds. An earlier bombing attempt had failed, but the couple continued their schedule. The city looked ceremonial on the surface, while political tension simmered beneath it. The visit was public, political, and carefully staged.",
+      "meaning_vi": "Ngày 28 tháng 6 năm 1914, Franz Ferdinand và Sophie đến Sarajevo trong chuyến thăm chính thức.",
+      "delivery_direction": "Calm, precise date and names, with quiet anticipation; avoid ominous theatricality. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; build anticipation around the official visit.",
+      "sync_anchors": "Say Sarajevo and the date as the map reaches the city; describe the motorcade as it enters the street and crowd.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_09.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 140.08,
+      "tempo_factor": 1.2136,
+      "audio_validation": {
+        "duration_seconds": 21.302875,
+        "slot_duration_seconds": 22.0,
+        "active_end_seconds_at_minus_50dbfs": 21.271167,
+        "trailing_silence_seconds": 0.031708,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.2136,
+        "peak_float": 0.5152283,
+        "peak_dbfs": -5.76,
+        "max_memory_gb": 10.105,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_10",
+      "scene_ids": [
+        "SC06",
+        "SC07"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_10",
+      "start_frame_inclusive": 6600,
+      "end_frame_exclusive": 7650,
+      "start_seconds": 220.0,
+      "end_seconds_exclusive": 255.0,
+      "slot_duration_seconds": 35.0,
+      "audio_start_seconds": 220.0,
+      "visual_events": [
+        {
+          "time_seconds": 220.0,
+          "observed_in_rendered_master": true,
+          "event": "The motorcade continues through Sarajevo."
+        },
+        {
+          "time_seconds": 229.43,
+          "observed_in_rendered_master": true,
+          "event": "Intersection scene; “SARAJEVO, JUNE 28, 1914.”"
+        },
+        {
+          "time_seconds": 231.0,
+          "observed_in_rendered_master": true,
+          "event": "“AN ATTACK HAD ALREADY FAILED.”"
+        },
+        {
+          "time_seconds": 239.0,
+          "observed_in_rendered_master": true,
+          "event": "The route changes; “A WRONG TURN.”"
+        },
+        {
+          "time_seconds": 245.0,
+          "observed_in_rendered_master": true,
+          "event": "“TWO SHOTS.”"
+        },
+        {
+          "time_seconds": 251.0,
+          "observed_in_rendered_master": true,
+          "event": "“FRANZ FERDINAND AND SOPHIE WERE MORTALLY WOUNDED.”"
+        }
+      ],
+      "on_screen_text": [
+        "SARAJEVO, JUNE 28, 1914.",
+        "AN ATTACK HAD ALREADY FAILED.",
+        "A WRONG TURN.",
+        "TWO SHOTS.",
+        "FRANZ FERDINAND AND SOPHIE WERE MORTALLY WOUNDED."
+      ],
+      "narration_en": "The motorcade moves toward its next stop through Sarajevo. One earlier attack has already failed. Then the driver takes a wrong turn. As the car slows near the crowd, Gavrilo Princip fires twice. Franz Ferdinand and Sophie are mortally wounded and die shortly afterward. This is a moment for plain words, not a punchline. Their deaths did not make a world war inevitable by themselves, but the choices that followed widened a local tragedy into a European crisis.",
+      "meaning_vi": "Sau một vụ tấn công thất bại và cú rẽ nhầm, Gavrilo Princip nổ súng. Franz Ferdinand và Sophie bị thương chí mạng; sự kiện mở rộng thành khủng hoảng châu Âu.",
+      "delivery_direction": "Restrained and direct; clear names and date; connected phrases, no comedic pause.",
+      "comedic_payoff": "No joke; preserve the gravity of the assassination.",
+      "sync_anchors": "Use the first beats for the motorcade and failed attempt; place “wrong turn” before Princip; align “fires twice” with TWO SHOTS; state the deaths only as their title appears.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_10.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 138.95,
+      "tempo_factor": 1.1503,
+      "audio_validation": {
+        "duration_seconds": 31.195208,
+        "slot_duration_seconds": 35.0,
+        "active_end_seconds_at_minus_50dbfs": 31.182875,
+        "trailing_silence_seconds": 0.012333,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.1503,
+        "peak_float": 0.3873596,
+        "peak_dbfs": -8.24,
+        "max_memory_gb": 10.303,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_11",
+      "scene_ids": [
+        "SC07",
+        "SC08",
+        "SC09"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_11",
+      "start_frame_inclusive": 7650,
+      "end_frame_exclusive": 9000,
+      "start_seconds": 255.0,
+      "end_seconds_exclusive": 300.0,
+      "slot_duration_seconds": 45.0,
+      "audio_start_seconds": 255.0,
+      "visual_events": [
+        {
+          "time_seconds": 255.0,
+          "observed_in_rendered_master": true,
+          "event": "“ONE ASSASSINATION. A EUROPEAN CRISIS.” and “NEXT: THE JULY CRISIS.”"
+        },
+        {
+          "time_seconds": 262.43,
+          "observed_in_rendered_master": true,
+          "event": "SC08 begins with the July Crisis handoff; newspapers show “SARAJEVO!” and “AUSTRIAN HEIR ASSASSINATED.”"
+        },
+        {
+          "time_seconds": 282.0,
+          "observed_in_rendered_master": true,
+          "event": "Leaders gather around the map under “EUROPE REACTS.”"
+        }
+      ],
+      "on_screen_text": [
+        "ONE ASSASSINATION. A EUROPEAN CRISIS.",
+        "SARAJEVO!",
+        "EUROPE REACTS."
+      ],
+      "narration_en": "Across Europe, newspapers carried the news, and leaders began weighing their next moves. Austria-Hungary wanted action against Serbia; Germany signaled support for its ally. Russia feared Serbia would be left alone, and France stood close to Russia. Britain watched the crisis widen. Diplomats exchanged messages while public anger rose. There was still time for diplomacy, and no single decision had yet made a continent-wide war unavoidable. But each government tried to look firm, and every harder choice narrowed the room for peace. Each capital feared a rival might move first. Mobilization orders left little time to pause. Diplomacy moved slowly; military timetables did not. Several diplomatic openings remained, but they kept narrowing.",
+      "meaning_vi": "Tin tức lan khắp châu Âu, các lãnh đạo bắt đầu cân nhắc bước tiếp theo. Áo-Hung muốn hành động với Serbia; Đức ủng hộ đồng minh. Nga sợ Serbia bị bỏ mặc, còn Pháp gần gũi với Nga. Anh theo dõi khủng hoảng. Ngoại giao vẫn còn cơ hội, nhưng dư luận và những lựa chọn cứng rắn thu hẹp dần lối thoát. Mỗi nước sợ đối thủ ra tay trước. Lệnh động viên khiến thời gian dừng lại để thương lượng ngày càng ít. Một số cánh cửa ngoại giao vẫn còn, nhưng đang khép lại.",
+      "delivery_direction": "Documentary clarity with gradually rising concern. Keep the point that leaders still had choices. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the central point is that political choices remained possible.",
+      "sync_anchors": "Let the crisis phrase land on the post-assassination card; continue as the July Crisis newspapers and leaders appear.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_11.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 112.43,
+      "tempo_factor": 1.27,
+      "audio_validation": {
+        "duration_seconds": 42.380958,
+        "slot_duration_seconds": 45.0,
+        "active_end_seconds_at_minus_50dbfs": 42.353375,
+        "trailing_silence_seconds": 0.027583,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.27,
+        "peak_float": 0.442749,
+        "peak_dbfs": -7.08,
+        "max_memory_gb": 12.884,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_12",
+      "scene_ids": [
+        "SC09",
+        "SC10"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_12",
+      "start_frame_inclusive": 9000,
+      "end_frame_exclusive": 10200,
+      "start_seconds": 300.0,
+      "end_seconds_exclusive": 340.0,
+      "slot_duration_seconds": 40.0,
+      "audio_start_seconds": 300.0,
+      "visual_events": [
+        {
+          "time_seconds": 297.43,
+          "observed_in_rendered_master": true,
+          "event": "The July Crisis room continues into the ultimatum scene."
+        },
+        {
+          "time_seconds": 301.0,
+          "observed_in_rendered_master": true,
+          "event": "Austria-Hungary presents Serbia; “ULTIMATUM — 48 HOURS.”"
+        },
+        {
+          "time_seconds": 312.0,
+          "observed_in_rendered_master": true,
+          "event": "Demands appear one at a time with accept/reject marks."
+        },
+        {
+          "time_seconds": 333.0,
+          "observed_in_rendered_master": true,
+          "event": "Date card “28 JULY 1914.”"
+        }
+      ],
+      "on_screen_text": [
+        "ULTIMATUM — 48 HOURS.",
+        "28 JULY 1914."
+      ],
+      "narration_en": "On July twenty-third, Austria-Hungary sent Serbia an ultimatum and gave it forty-eight hours to answer. Serbia accepted most demands but rejected one that would let Austro-Hungarian officials take part in investigations on Serbian soil. That touched Serbian sovereignty. Belgrade hoped broad concessions might avert a fight; Vienna judged the reply inadequate. The wording was diplomatic, but the pressure behind it was unmistakable. A document had become a test of power. For Serbia, the short deadline was part of the pressure. The deadline left little room to negotiate; both governments risked appearing weak if they backed down.",
+      "meaning_vi": "Áo-Hung đưa Serbia tối hậu thư 48 giờ. Serbia chấp nhận phần lớn điều khoản nhưng phản đối quan chức Áo-Hung tham gia điều tra trong lãnh thổ Serbia.",
+      "delivery_direction": "Clear and explanatory. Slight dry cadence on the bureaucratic ultimatum, without mocking Serbia or the stakes. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The mild irony belongs to the formal document, not to the people in danger.",
+      "sync_anchors": "Say forty-eight hours with the ultimatum card; pace the Serbian response over the check/reject marks; finish on 28 July.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_12.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 128.76,
+      "tempo_factor": 1.112,
+      "audio_validation": {
+        "duration_seconds": 38.388,
+        "slot_duration_seconds": 40.0,
+        "active_end_seconds_at_minus_50dbfs": 38.361417,
+        "trailing_silence_seconds": 0.026583,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.112,
+        "peak_float": 0.626709,
+        "peak_dbfs": -4.06,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_13",
+      "scene_ids": [
+        "SC10",
+        "SC11"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_13",
+      "start_frame_inclusive": 10200,
+      "end_frame_exclusive": 11220,
+      "start_seconds": 340.0,
+      "end_seconds_exclusive": 374.0,
+      "slot_duration_seconds": 34.0,
+      "audio_start_seconds": 340.0,
+      "visual_events": [
+        {
+          "time_seconds": 340.0,
+          "observed_in_rendered_master": true,
+          "event": "The 28 July declaration card leads into the Europe map."
+        },
+        {
+          "time_seconds": 349.0,
+          "observed_in_rendered_master": true,
+          "event": "Austria-Hungary/Serbia are highlighted; Germany watches."
+        },
+        {
+          "time_seconds": 359.0,
+          "observed_in_rendered_master": true,
+          "event": "“RUSSIA MOBILIZES” with movement lines across the map."
+        }
+      ],
+      "on_screen_text": [
+        "RUSSIA MOBILIZES"
+      ],
+      "narration_en": "On July twenty-eighth, Austria-Hungary declared war on Serbia. The conflict began between two countries. Russia started mobilizing in support of Serbia, and Germany watched the movement eastward. Mobilization meant soldiers, rail timetables, and supplies moving on a vast scale. Leaders feared that pausing would leave them at a disadvantage. A regional war was now colliding with the promises and plans of the larger powers. Each capital watched what the others would do next. A pause could leave each army behind its rivals. Rail timetables made retreat harder.",
+      "meaning_vi": "Áo-Hung tuyên chiến với Serbia ngày 28 tháng 7; Nga bắt đầu tổng động viên để hỗ trợ Serbia.",
+      "delivery_direction": "Steady urgency; cleanly articulate the date and countries. Avoid panic acting. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; tension comes from mobilization becoming visible.",
+      "sync_anchors": "State the declaration at the date card; say Russia mobilizing as its movement lines fill the map.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_13.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 131.29,
+      "tempo_factor": 1.1045,
+      "audio_validation": {
+        "duration_seconds": 33.2955,
+        "slot_duration_seconds": 34.0,
+        "active_end_seconds_at_minus_50dbfs": 33.277125,
+        "trailing_silence_seconds": 0.018375,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.1045,
+        "peak_float": 0.6147461,
+        "peak_dbfs": -4.23,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_14",
+      "scene_ids": [
+        "SC11"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_14",
+      "start_frame_inclusive": 11220,
+      "end_frame_exclusive": 12180,
+      "start_seconds": 374.0,
+      "end_seconds_exclusive": 406.0,
+      "slot_duration_seconds": 32.0,
+      "audio_start_seconds": 374.0,
+      "visual_events": [
+        {
+          "time_seconds": 372.7,
+          "observed_in_rendered_master": true,
+          "event": "Dissolve from the map into the leaders’ war room."
+        },
+        {
+          "time_seconds": 378.0,
+          "observed_in_rendered_master": true,
+          "event": "“1 AUG — WAR WITH RUSSIA.”"
+        },
+        {
+          "time_seconds": 389.0,
+          "observed_in_rendered_master": true,
+          "event": "Paris/Berlin split; Germany turns west toward France."
+        },
+        {
+          "time_seconds": 398.0,
+          "observed_in_rendered_master": true,
+          "event": "“3 AUG — WAR WITH FRANCE.”"
+        }
+      ],
+      "on_screen_text": [
+        "1 AUG — WAR WITH RUSSIA.",
+        "3 AUG — WAR WITH FRANCE."
+      ],
+      "narration_en": "Germany declared war on Russia on August first, then France on August third. It now faced enemies in east and west. The Schlieffen Plan aimed to defeat France quickly, then send troops east before Russia fully mobilized. Its timetable depended on speed and a swift victory. Any delay would give Russia time to strengthen the eastern front. The plan left little room for error—and no easy way to stop once it began. The first weeks would test that assumption.",
+      "meaning_vi": "Đức tuyên chiến với Nga ngày 1 tháng 8, rồi với Pháp ngày 3 tháng 8. Đức phải đối mặt với kẻ thù ở cả phía đông và phía tây. Kế hoạch Schlieffen nhắm đánh bại Pháp thật nhanh rồi điều quân sang phía đông trước khi Nga huy động đầy đủ. Kế hoạch dựa vào tốc độ và chiến thắng nhanh. Chỉ cần chậm trễ, Nga sẽ có thêm thời gian củng cố mặt trận phía đông. Kế hoạch gần như không có chỗ cho sai lầm, cũng khó dừng lại khi đã bắt đầu. Những tuần đầu sẽ thử thách giả định ấy.",
+      "delivery_direction": "Brisk but clear on the dates; emphasize Germany’s east/west dilemma. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; make the two-front problem immediately understandable.",
+      "sync_anchors": "Align each date and declaration with its separate title; name France/Russia when the split composition shows them.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_14.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 183.67,
+      "tempo_factor": 1.0,
+      "audio_validation": {
+        "duration_seconds": 27.75225,
+        "slot_duration_seconds": 32.0,
+        "active_end_seconds_at_minus_50dbfs": 27.736417,
+        "trailing_silence_seconds": 0.015833,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0,
+        "peak_float": 0.5859985,
+        "peak_dbfs": -4.64,
+        "max_memory_gb": 9.398,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_15",
+      "scene_ids": [
+        "SC11",
+        "SC12"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_15",
+      "start_frame_inclusive": 12180,
+      "end_frame_exclusive": 13080,
+      "start_seconds": 406.0,
+      "end_seconds_exclusive": 436.0,
+      "slot_duration_seconds": 30.0,
+      "audio_start_seconds": 406.0,
+      "visual_events": [
+        {
+          "time_seconds": 408.2,
+          "observed_in_rendered_master": true,
+          "event": "Dissolve into the Schlieffen Plan map."
+        },
+        {
+          "time_seconds": 412.0,
+          "observed_in_rendered_master": true,
+          "event": "Route arrows appear under “FRANCE FIRST. THEN RUSSIA.”"
+        },
+        {
+          "time_seconds": 427.0,
+          "observed_in_rendered_master": true,
+          "event": "The path passes Belgium, labeled “BELGIUM NEUTRAL.”"
+        },
+        {
+          "time_seconds": 436.0,
+          "observed_in_rendered_master": true,
+          "event": "Transition toward soldiers and civilians."
+        }
+      ],
+      "on_screen_text": [
+        "FRANCE FIRST. THEN RUSSIA.",
+        "BELGIUM NEUTRAL."
+      ],
+      "narration_en": "The Schlieffen Plan aimed to defeat France quickly in the west, then move forces east against Russia, expected to mobilize more slowly. Its route went through Belgium to bypass French defenses. It relied on tight rail schedules, speed, and a neutral country not stopping the advance. If the western campaign stalled, Russian mobilization could erase Germany’s advantage. The whole strategy depended on France falling before Russia could bring its full force to the front.",
+      "meaning_vi": "Kế hoạch Schlieffen dự tính đánh Pháp trước, rồi quay sang Nga; tuyến đường qua Bỉ và phụ thuộc vào tiến độ nhanh.",
+      "delivery_direction": "Explain the route in connected speech and place a slight pause before Belgium; dry understatement on the plan’s assumptions. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "A restrained observation about a plan with little room for surprises.",
+      "sync_anchors": "Name the Schlieffen Plan on its title; explain France first/Russia next with the arrows; identify Belgium as neutral when labeled.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_15.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 154.89,
+      "tempo_factor": 0.9522,
+      "audio_validation": {
+        "duration_seconds": 29.279917,
+        "slot_duration_seconds": 30.0,
+        "active_end_seconds_at_minus_50dbfs": 29.237958,
+        "trailing_silence_seconds": 0.041958,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.9522,
+        "peak_float": 0.5861511,
+        "peak_dbfs": -4.64,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_16",
+      "scene_ids": [
+        "SC12",
+        "SC13"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_16",
+      "start_frame_inclusive": 13080,
+      "end_frame_exclusive": 13800,
+      "start_seconds": 436.0,
+      "end_seconds_exclusive": 460.0,
+      "slot_duration_seconds": 24.0,
+      "audio_start_seconds": 436.0,
+      "visual_events": [
+        {
+          "time_seconds": 436.0,
+          "observed_in_rendered_master": true,
+          "event": "The Belgium route and neutrality remain visible at the start."
+        },
+        {
+          "time_seconds": 445.2,
+          "observed_in_rendered_master": true,
+          "event": "Dissolve to the invasion scene; “GERMANY INVADES BELGIUM!”"
+        },
+        {
+          "time_seconds": 454.0,
+          "observed_in_rendered_master": true,
+          "event": "Britain reacts at the dock/tea setting."
+        }
+      ],
+      "on_screen_text": [
+        "GERMANY INVADES BELGIUM!"
+      ],
+      "narration_en": "The plan’s route crossed Belgium, a neutral country. Belgium refused Germany’s demand for passage; Germany invaded anyway. Across the Channel, Britain had to decide whether it could accept the violation. The tea could wait: the balance of power in Europe was at stake, and the crisis had reached Britain’s doorstep. For Britain, the treaty was also a test of credibility.",
+      "meaning_vi": "Bỉ từ chối cho quân Đức đi qua nhưng bị xâm lược. Anh phải quyết định trước hành động vi phạm trung lập này.",
+      "delivery_direction": "Lightly wry only on the tea reference; keep the invasion and Belgian neutrality serious. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The tea line is a visual character joke; the invasion remains serious.",
+      "sync_anchors": "Explain the route over Belgium map first; say invasion on the civilian scene/title; hold the tea aside for Britain’s reaction.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_16.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 144.79,
+      "tempo_factor": 0.9196,
+      "audio_validation": {
+        "duration_seconds": 23.291333,
+        "slot_duration_seconds": 24.0,
+        "active_end_seconds_at_minus_50dbfs": 23.264583,
+        "trailing_silence_seconds": 0.02675,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.9196,
+        "peak_float": 0.6325684,
+        "peak_dbfs": -3.98,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_17",
+      "scene_ids": [
+        "SC13",
+        "SC14"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_17",
+      "start_frame_inclusive": 13800,
+      "end_frame_exclusive": 14580,
+      "start_seconds": 460.0,
+      "end_seconds_exclusive": 486.0,
+      "slot_duration_seconds": 26.0,
+      "audio_start_seconds": 460.0,
+      "visual_events": [
+        {
+          "time_seconds": 460.0,
+          "observed_in_rendered_master": true,
+          "event": "“4 AUG — BRITAIN ENTERS THE WAR.”"
+        },
+        {
+          "time_seconds": 470.0,
+          "observed_in_rendered_master": true,
+          "event": "Recruitment poster “YOUR COUNTRY NEEDS YOU!” and Britain character."
+        }
+      ],
+      "on_screen_text": [
+        "4 AUG — BRITAIN ENTERS THE WAR.",
+        "YOUR COUNTRY NEEDS YOU!"
+      ],
+      "narration_en": "On August fourth, Britain declared war on Germany. Belgium’s invasion was a direct factor, alongside concern for the balance of power and commitments to Belgian neutrality. Germany now faced Britain and France in the west, and Russia in the east. A Balkan crisis had become a European war. For many Britons, Belgium’s invasion could not be ignored. Britain’s entry drew its empire toward the war.",
+      "meaning_vi": "Anh tuyên chiến với Đức ngày 4 tháng 8. Cuộc xâm lược Bỉ là một nguyên nhân trực tiếp; chiến tranh giờ lan rộng khắp châu Âu.",
+      "delivery_direction": "Energetic but measured; pronounce the date clearly and let the recruitment poster breathe. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the poster and date provide the payoff.",
+      "sync_anchors": "Say 4 August as Britain enters; let the recruitment poster follow the declaration.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_17.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 148.44,
+      "tempo_factor": 1.0552,
+      "audio_validation": {
+        "duration_seconds": 25.290708,
+        "slot_duration_seconds": 26.0,
+        "active_end_seconds_at_minus_50dbfs": 25.250292,
+        "trailing_silence_seconds": 0.040417,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0552,
+        "peak_float": 0.4777527,
+        "peak_dbfs": -6.42,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_18",
+      "scene_ids": [
+        "SC14"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_18",
+      "start_frame_inclusive": 14580,
+      "end_frame_exclusive": 15450,
+      "start_seconds": 486.0,
+      "end_seconds_exclusive": 515.0,
+      "slot_duration_seconds": 29.0,
+      "audio_start_seconds": 486.0,
+      "visual_events": [
+        {
+          "time_seconds": 480.0,
+          "observed_in_rendered_master": true,
+          "event": "British dock and recruitment poster continue briefly."
+        },
+        {
+          "time_seconds": 489.0,
+          "observed_in_rendered_master": true,
+          "event": "Newspaper/mobilization imagery; “EUROPE GOES TO WAR.”"
+        },
+        {
+          "time_seconds": 501.0,
+          "observed_in_rendered_master": true,
+          "event": "Map shows “TWO CAMPS, ONE CONTINENT.” and arrows spreading across Europe."
+        }
+      ],
+      "on_screen_text": [
+        "EUROPE GOES TO WAR.",
+        "TWO CAMPS, ONE CONTINENT."
+      ],
+      "narration_en": "By late summer, armies crossed Europe, and empires drew people and resources from far beyond the continent. Troops left by rail; newspapers promised a war many expected to be brief. Families said goodbye, not knowing what lay ahead. The map’s arrows reached far beyond the starting point. Colonial troops and supplies were pulled into a war that began in Europe. This was an imperial war, too. Ports and sea lanes became part of the effort.",
+      "meaning_vi": "Cuối mùa hè, các đội quân tiến qua châu Âu; đế quốc huy động con người và nguồn lực từ khắp nơi. Binh lính lên tàu hỏa, báo chí hứa hẹn một cuộc chiến ngắn. Các gia đình tiễn người thân mà không biết điều gì chờ phía trước. Mũi tên trên bản đồ vươn xa khỏi nơi khởi đầu. Lính thuộc địa và nguồn tiếp tế cũng bị cuốn vào cuộc chiến bắt đầu ở châu Âu. Đây cũng là một cuộc chiến của các đế quốc. Cảng biển và tuyến hàng hải trở thành một phần của nỗ lực chiến tranh.",
+      "delivery_direction": "Broaden into an epic scale without triumphalism. Keep the departures and families human. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the widening arrows provide scale.",
+      "sync_anchors": "Describe mobilization over the dock/newspaper montage; say two camps as the map groups; build scale with the arrows.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_18.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 149.58,
+      "tempo_factor": 1.01,
+      "audio_validation": {
+        "duration_seconds": 28.429083,
+        "slot_duration_seconds": 29.0,
+        "active_end_seconds_at_minus_50dbfs": 28.424417,
+        "trailing_silence_seconds": 0.004667,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.01,
+        "peak_float": 0.7483521,
+        "peak_dbfs": -2.52,
+        "max_memory_gb": 10.074,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P1_19",
+      "scene_ids": [
+        "SC14",
+        "SC15"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P1_19",
+      "start_frame_inclusive": 15450,
+      "end_frame_exclusive": 15812,
+      "start_seconds": 515.0,
+      "end_seconds_exclusive": 527.066667,
+      "slot_duration_seconds": 12.066667,
+      "audio_start_seconds": 515.0,
+      "visual_events": [
+        {
+          "time_seconds": 515.0,
+          "observed_in_rendered_master": true,
+          "event": "Wide Europe map and arrows continue."
+        },
+        {
+          "time_seconds": 520.43,
+          "observed_in_rendered_master": true,
+          "event": "SC15 begins; “HOME BY CHRISTMAS?” appears over the Marne setup."
+        }
+      ],
+      "on_screen_text": [
+        "HOME BY CHRISTMAS?"
+      ],
+      "narration_en": "They expected one quick campaign, a victory, and home by Christmas. Then the Marne came into view. The front was about to change the story.",
+      "meaning_vi": "Binh lính mong thắng nhanh và về nhà dịp Giáng sinh; trận Marne sắp thử thách lời hứa đó.",
+      "delivery_direction": "A quick, dry button on “home by Christmas,” then pivot to serious anticipation. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The “home by Christmas” confidence meets the reality of the coming battle.",
+      "sync_anchors": "Deliver “home by Christmas” as that question appears; pivot into the Marne setup.",
+      "audio_file": "production/voiceover_en/segments_v2/P1_19.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 151.21,
+      "tempo_factor": 0.8644,
+      "audio_validation": {
+        "duration_seconds": 9.981375,
+        "slot_duration_seconds": 12.066667,
+        "active_end_seconds_at_minus_50dbfs": 9.96975,
+        "trailing_silence_seconds": 0.011625,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.8644,
+        "peak_float": 0.516571,
+        "peak_dbfs": -5.74,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_01",
+      "scene_ids": [
+        "SC15"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_01",
+      "start_frame_inclusive": 15823,
+      "end_frame_exclusive": 16423,
+      "start_seconds": 527.433333,
+      "end_seconds_exclusive": 547.433333,
+      "slot_duration_seconds": 20.0,
+      "audio_start_seconds": 527.433333,
+      "visual_events": [
+        {
+          "time_seconds": 527.43,
+          "observed_in_rendered_master": true,
+          "event": "Marne map and German/French forces face one another."
+        },
+        {
+          "time_seconds": 531.0,
+          "observed_in_rendered_master": true,
+          "event": "“1st BATTLE OF THE MARNE” and “6–12 SEPTEMBER 1914.”"
+        },
+        {
+          "time_seconds": 541.0,
+          "observed_in_rendered_master": true,
+          "event": "The advance turns into a stalemate."
+        }
+      ],
+      "on_screen_text": [
+        "1st BATTLE OF THE MARNE"
+      ],
+      "narration_en": "German forces reached deep into France, toward Paris. French and British troops counterattacked at the Marne in September nineteen fourteen. German units fell back. The quick victory was gone, and France had held. There was no easy exit from the war. The retreat changed the western front.",
+      "meaning_vi": "Quân Đức tiến sâu vào Pháp nhưng bị quân Pháp và Anh phản công ở Marne tháng 9 năm 1914.",
+      "delivery_direction": "Forward-moving and clear; slight urgency on the counterattack, no victory-lap tone. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the failed quick victory sets the tone for stalemate.",
+      "sync_anchors": "Name the Marne and date over its title; describe the counterattack as the opposing armies face off.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_01.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 150.74,
+      "tempo_factor": 1.084,
+      "audio_validation": {
+        "duration_seconds": 18.781667,
+        "slot_duration_seconds": 20.0,
+        "active_end_seconds_at_minus_50dbfs": 18.769667,
+        "trailing_silence_seconds": 0.012,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.084,
+        "peak_float": 0.6187744,
+        "peak_dbfs": -4.17,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_02",
+      "scene_ids": [
+        "SC15",
+        "SC16"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_02",
+      "start_frame_inclusive": 16423,
+      "end_frame_exclusive": 17413,
+      "start_seconds": 547.433333,
+      "end_seconds_exclusive": 580.433333,
+      "slot_duration_seconds": 33.0,
+      "audio_start_seconds": 547.433333,
+      "visual_events": [
+        {
+          "time_seconds": 547.43,
+          "observed_in_rendered_master": true,
+          "event": "“STALEMATE” over opposing forces."
+        },
+        {
+          "time_seconds": 555.0,
+          "observed_in_rendered_master": true,
+          "event": "Front-line map draws northward."
+        },
+        {
+          "time_seconds": 559.9,
+          "observed_in_rendered_master": true,
+          "event": "Transition to map labeled “FROM SWITZERLAND TO THE NORTH SEA.”"
+        }
+      ],
+      "on_screen_text": [
+        "STALEMATE",
+        "FROM SWITZERLAND TO THE NORTH SEA."
+      ],
+      "narration_en": "Each side tried to outflank the other, pushing the front north. Trenches stretched from the Channel coast toward Switzerland. Soldiers dug in against artillery; the enemy answered with more trenches. Soon, the front was measured in yards, not miles. Behind that line came a contest of supply and endurance. The map showed the front, but not the danger soldiers faced each day. The line barely moved, while artillery, mud, and disease remained constant. Supply routes and reinforcements mattered as much as the trenches themselves.",
+      "meaning_vi": "Hai bên tìm cách vòng qua nhau và tạo nên tuyến chiến hào dài từ biển Manche đến Thụy Sĩ.",
+      "delivery_direction": "Explain the front’s expansion in one continuous thought. Mild dry observation on the map barely moving; do not make casualties a joke. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The map barely changes while the human cost keeps rising.",
+      "sync_anchors": "Explain the stalemate as labeled; describe the long front as the route draws from Switzerland to the North Sea.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_02.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 179.61,
+      "tempo_factor": 1.0848,
+      "audio_validation": {
+        "duration_seconds": 32.309042,
+        "slot_duration_seconds": 33.0,
+        "active_end_seconds_at_minus_50dbfs": 32.276458,
+        "trailing_silence_seconds": 0.032583,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0848,
+        "peak_float": 0.6717529,
+        "peak_dbfs": -3.46,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_03",
+      "scene_ids": [
+        "SC16",
+        "SC17"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_03",
+      "start_frame_inclusive": 17413,
+      "end_frame_exclusive": 18223,
+      "start_seconds": 580.433333,
+      "end_seconds_exclusive": 607.433333,
+      "slot_duration_seconds": 27.0,
+      "audio_start_seconds": 580.433333,
+      "visual_events": [
+        {
+          "time_seconds": 580.43,
+          "observed_in_rendered_master": true,
+          "event": "The western-front map holds with “NORTH SEA” and “SWITZERLAND.”"
+        },
+        {
+          "time_seconds": 590.0,
+          "observed_in_rendered_master": true,
+          "event": "The map gives way to trench imagery."
+        }
+      ],
+      "on_screen_text": [
+        "NORTH SEA"
+      ],
+      "narration_en": "A trench system meant more than one ditch. It had dugouts, timber, sandbags, firing steps, and drainage channels, often crowded with exhausted soldiers. Water and mud seeped in; rats and disease followed. Men worked, slept, and waited in the same exposed network, while artillery could interrupt any moment without warning. Rain and shelling could undo repairs by morning. Repairing a collapsed trench meant working under fire.",
+      "meaning_vi": "Chiến hào gồm hầm trú, bao cát, gỗ và lối thoát nước; bùn, chuột và bệnh tật bủa vây binh sĩ.",
+      "delivery_direction": "Grounded, tactile, and serious. Use connected speech and avoid horror-story theatrics. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; sensory details support comprehension.",
+      "sync_anchors": "Begin on the route map; move from the front line to trench life as the transition arrives.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_03.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 132.51,
+      "tempo_factor": 1.15,
+      "audio_validation": {
+        "duration_seconds": 26.289083,
+        "slot_duration_seconds": 27.0,
+        "active_end_seconds_at_minus_50dbfs": 26.277625,
+        "trailing_silence_seconds": 0.011458,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.15,
+        "peak_float": 0.5079041,
+        "peak_dbfs": -5.88,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_04",
+      "scene_ids": [
+        "SC17",
+        "SC18"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_04",
+      "start_frame_inclusive": 18223,
+      "end_frame_exclusive": 19063,
+      "start_seconds": 607.433333,
+      "end_seconds_exclusive": 635.433333,
+      "slot_duration_seconds": 28.0,
+      "audio_start_seconds": 607.433333,
+      "visual_events": [
+        {
+          "time_seconds": 597.7,
+          "observed_in_rendered_master": true,
+          "event": "Mud-filled trench and soldiers; rats enter the frame."
+        },
+        {
+          "time_seconds": 607.43,
+          "observed_in_rendered_master": true,
+          "event": "“MUD. RATS. BOREDOM.”"
+        },
+        {
+          "time_seconds": 618.0,
+          "observed_in_rendered_master": true,
+          "event": "A soldier reads a letter; “THE WORST CAMPING TRIP IN HISTORY.”"
+        }
+      ],
+      "on_screen_text": [
+        "MUD. RATS. BOREDOM.",
+        "THE WORST CAMPING TRIP IN HISTORY."
+      ],
+      "narration_en": "Meals came cold; clothes stayed damp; sleep arrived in fragments. Shells could land without warning. Far from home, small comforts mattered: dry socks, a familiar name in a letter, news from family. Letters brought a piece of home into the trench, but could not make it safe. Mail could take days to arrive, while the danger never let up. Then the routine began again. The next alarm could come at any moment.",
+      "meaning_vi": "Bữa ăn nguội lạnh, quần áo luôn ẩm, giấc ngủ bị chia vụn. Đạn pháo có thể rơi bất cứ lúc nào. Xa nhà, những điều nhỏ bé trở nên quý giá: đôi tất khô, cái tên thân quen trong thư, tin tức từ gia đình. Lá thư mang một phần quê nhà vào chiến hào nhưng không thể khiến nơi ấy an toàn. Thư có thể mất nhiều ngày mới tới. Rồi chuông báo động lại vang lên bất cứ lúc nào.",
+      "delivery_direction": "Restrained and empathetic; short breath pauses, no comedy at soldiers’ expense, maintain forward flow.",
+      "comedic_payoff": "The on-screen camping phrase is acknowledged as contrast, not used to minimize suffering.",
+      "sync_anchors": "Name mud/rats with those images; deliver the letter line as the soldier reads it.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_04.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 153.52,
+      "tempo_factor": 1.355,
+      "audio_validation": {
+        "duration_seconds": 27.293208,
+        "slot_duration_seconds": 28.0,
+        "active_end_seconds_at_minus_50dbfs": 27.266917,
+        "trailing_silence_seconds": 0.026292,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.355,
+        "peak_float": 0.4218445,
+        "peak_dbfs": -7.5,
+        "max_memory_gb": 12.884,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_05",
+      "scene_ids": [
+        "SC18"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_05",
+      "start_frame_inclusive": 19063,
+      "end_frame_exclusive": 19843,
+      "start_seconds": 635.433333,
+      "end_seconds_exclusive": 661.433333,
+      "slot_duration_seconds": 26.0,
+      "audio_start_seconds": 635.433333,
+      "visual_events": [
+        {
+          "time_seconds": 634.6,
+          "observed_in_rendered_master": true,
+          "event": "“OVER THE TOP”; British and French soldiers advance."
+        },
+        {
+          "time_seconds": 646.0,
+          "observed_in_rendered_master": true,
+          "event": "Machine guns fire across the field."
+        },
+        {
+          "time_seconds": 657.0,
+          "observed_in_rendered_master": true,
+          "event": "“OLD TACTICS. MODERN FIREPOWER.”"
+        }
+      ],
+      "on_screen_text": [
+        "OVER THE TOP",
+        "OLD TACTICS. MODERN FIREPOWER."
+      ],
+      "narration_en": "Between opposing trenches lay no man’s land: wire, craters, and open ground watched by machine guns and artillery. Crossing it exposed attackers to defenders with cover and prepared weapons. Sometimes a few yards were gained at enormous cost, only to be lost again. Industrial firepower had changed the battlefield faster than tactics could adapt. The front barely shifted, even when the losses did not stop.",
+      "meaning_vi": "No man’s land là vùng đất trống đầy dây thép gai, hố đạn và súng máy; vượt qua đó gây tổn thất khủng khiếp.",
+      "delivery_direction": "Sober and direct. Emphasize exposure and cost without graphic detail. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; exposure to machine-gun fire is the point.",
+      "sync_anchors": "Say “over the top” as the advance begins; reserve “modern firepower” for the machine-gun shot.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_05.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 155.75,
+      "tempo_factor": 1.0973,
+      "audio_validation": {
+        "duration_seconds": 25.297292,
+        "slot_duration_seconds": 26.0,
+        "active_end_seconds_at_minus_50dbfs": 25.289792,
+        "trailing_silence_seconds": 0.0075,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0973,
+        "peak_float": 0.7601318,
+        "peak_dbfs": -2.38,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_06",
+      "scene_ids": [
+        "SC18",
+        "SC19"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_06",
+      "start_frame_inclusive": 19843,
+      "end_frame_exclusive": 20293,
+      "start_seconds": 661.433333,
+      "end_seconds_exclusive": 676.433333,
+      "slot_duration_seconds": 15.0,
+      "audio_start_seconds": 661.433333,
+      "visual_events": [
+        {
+          "time_seconds": 661.43,
+          "observed_in_rendered_master": true,
+          "event": "The assault beat resolves toward a Verdun sign."
+        },
+        {
+          "time_seconds": 670.0,
+          "observed_in_rendered_master": true,
+          "event": "Street sign “VERDUN”; transition toward the gas section around 673.8."
+        }
+      ],
+      "on_screen_text": [
+        "VERDUN"
+      ],
+      "narration_en": "Verdun, in nineteen sixteen: months of fighting and devastating losses, with no quick breakthrough. The battle became a symbol of attrition. The front moved little as both armies poured in reinforcements and losses mounted.",
+      "meaning_vi": "Verdun, năm 1916: nhiều tháng giao tranh và tổn thất nặng nề mà không có đột phá nhanh. Trận chiến trở thành biểu tượng của chiến tranh tiêu hao. Mặt trận dịch chuyển rất ít, trong khi cả hai bên liên tục đưa quân tiếp viện vào cuộc chiến và tổn thất ngày càng tăng.",
+      "delivery_direction": "Grave and steady; brief emphasis on Verdun and attrition, no drawn-out delivery.",
+      "comedic_payoff": "No joke; Verdun marks attrition.",
+      "sync_anchors": "Introduce Verdun with the street sign; transition into the gas discussion only when masks appear.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_06.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 126.36,
+      "tempo_factor": 1.08,
+      "audio_validation": {
+        "duration_seconds": 14.950708,
+        "slot_duration_seconds": 15.0,
+        "active_end_seconds_at_minus_50dbfs": 14.91375,
+        "trailing_silence_seconds": 0.036958,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.08,
+        "peak_float": 0.5059814,
+        "peak_dbfs": -5.92,
+        "max_memory_gb": 10.074,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_07",
+      "scene_ids": [
+        "SC19"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_07",
+      "start_frame_inclusive": 20293,
+      "end_frame_exclusive": 21253,
+      "start_seconds": 676.433333,
+      "end_seconds_exclusive": 708.433333,
+      "slot_duration_seconds": 32.0,
+      "audio_start_seconds": 676.433333,
+      "visual_events": [
+        {
+          "time_seconds": 673.8,
+          "observed_in_rendered_master": true,
+          "event": "Gas-masked soldiers appear through battlefield haze."
+        },
+        {
+          "time_seconds": 678.0,
+          "observed_in_rendered_master": true,
+          "event": "“POISON GAS” and “A NEW KIND OF WAR.”"
+        },
+        {
+          "time_seconds": 699.0,
+          "observed_in_rendered_master": true,
+          "event": "Masks and gas remain the main visual subject."
+        }
+      ],
+      "on_screen_text": [
+        "POISON GAS"
+      ],
+      "narration_en": "By 1915, chemical weapons were making the battlefield more dangerous still. Gas could drift into trenches, injuring or killing soldiers with little warning. Masks became essential, but they were hard to use and gave imperfect protection. Soldiers had to keep them close and put them on quickly; even breathing required preparation. The technology changed quickly, and men had to adapt while under fire. Gas warnings left seconds to seal a mask correctly. The mask bought protection, but never made the front safe.",
+      "meaning_vi": "Khí độc khiến chiến trường thêm nguy hiểm; mặt nạ giúp bảo vệ nhưng không thể bảo đảm an toàn.",
+      "delivery_direction": "Serious, clear, and flowing; no theatrical or lingering delivery.",
+      "comedic_payoff": "No joke; even breathing becoming dangerous is stated plainly.",
+      "sync_anchors": "Say poison gas on the title; keep the facts aligned with masked soldiers and avoid extra imagery.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_07.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 133.47,
+      "tempo_factor": 1.107,
+      "audio_validation": {
+        "duration_seconds": 31.290583,
+        "slot_duration_seconds": 32.0,
+        "active_end_seconds_at_minus_50dbfs": 31.26875,
+        "trailing_silence_seconds": 0.021833,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.107,
+        "peak_float": 0.5054321,
+        "peak_dbfs": -5.93,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_08",
+      "scene_ids": [
+        "SC19",
+        "SC20"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_08",
+      "start_frame_inclusive": 21253,
+      "end_frame_exclusive": 22303,
+      "start_seconds": 708.433333,
+      "end_seconds_exclusive": 743.433333,
+      "slot_duration_seconds": 35.0,
+      "audio_start_seconds": 708.433333,
+      "visual_events": [
+        {
+          "time_seconds": 708.43,
+          "observed_in_rendered_master": true,
+          "event": "Transition from gas to the Mark I tank around 709.9."
+        },
+        {
+          "time_seconds": 713.0,
+          "observed_in_rendered_master": true,
+          "event": "“MARK I”; tank crosses the battlefield."
+        },
+        {
+          "time_seconds": 725.0,
+          "observed_in_rendered_master": true,
+          "event": "“ARMORED. SLOW. TERRIFYING.”"
+        }
+      ],
+      "on_screen_text": [
+        "MARK I",
+        "ARMORED. SLOW. TERRIFYING."
+      ],
+      "narration_en": "The British Mark One tank appeared in 1916, built to cross rough ground and barbed wire behind armor. It was slow, hot, noisy, and mechanically unreliable. It looked less like a sleek car than a metal box on tracks. It did not end the stalemate at once, but it changed what armies could attempt. Early models also broke down often, delaying the advance. Crews also fought heat, breakdowns, and poor visibility inside the armor. The word “tank” began as a cover name for the machine. The machine changed battlefield expectations.",
+      "meaning_vi": "Xe tăng Mark I của Anh xuất hiện năm 1916, được chế tạo để vượt địa hình gồ ghề và hàng rào thép gai. Nó chậm, nóng, ồn và thường hỏng hóc. Trông nó giống một chiếc hộp sắt chạy trên bánh xích hơn là một chiếc xe bóng bẩy. Nó chưa chấm dứt thế bế tắc, nhưng mở ra cách tác chiến mới. Kíp xe còn phải chịu nóng, hỏng máy và tầm nhìn kém. “Tank” ban đầu là tên gọi ngụy trang. Cỗ máy này làm thay đổi kỳ vọng về chiến trường.",
+      "delivery_direction": "Curious and energetic about the machine; allow a small visual smile on its boxy shape, never about injuries. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The tank’s boxy shape is a gentle visual joke; suffering is not the target.",
+      "sync_anchors": "Introduce the Mark I as the tank appears; describe its movement, then its limitations.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_08.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 139.86,
+      "tempo_factor": 1.147,
+      "audio_validation": {
+        "duration_seconds": 34.281083,
+        "slot_duration_seconds": 35.0,
+        "active_end_seconds_at_minus_50dbfs": 34.251167,
+        "trailing_silence_seconds": 0.029917,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.147,
+        "peak_float": 0.4173889,
+        "peak_dbfs": -7.59,
+        "max_memory_gb": 10.797,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_09",
+      "scene_ids": [
+        "SC21"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_09",
+      "start_frame_inclusive": 22303,
+      "end_frame_exclusive": 23173,
+      "start_seconds": 743.433333,
+      "end_seconds_exclusive": 772.433333,
+      "slot_duration_seconds": 29.0,
+      "audio_start_seconds": 743.433333,
+      "visual_events": [
+        {
+          "time_seconds": 740.4,
+          "observed_in_rendered_master": true,
+          "event": "Biplane enters before the cue’s nominal start."
+        },
+        {
+          "time_seconds": 743.43,
+          "observed_in_rendered_master": true,
+          "event": "“WAR TAKES TO THE SKY”; pilots and aircraft."
+        },
+        {
+          "time_seconds": 752.0,
+          "observed_in_rendered_master": true,
+          "event": "“SOME PILOTS EVEN WAVED.” followed by “THEN CAME THE GUNS.”"
+        },
+        {
+          "time_seconds": 767.0,
+          "observed_in_rendered_master": true,
+          "event": "“NEW WEAPONS. SAME DEADLOCK.”"
+        }
+      ],
+      "on_screen_text": [
+        "WAR TAKES TO THE SKY",
+        "SOME PILOTS EVEN WAVED.",
+        "NEW WEAPONS. SAME DEADLOCK."
+      ],
+      "narration_en": "Aircraft first scouted enemy positions and directed artillery. Some early pilots even waved at one another. Soon, they carried weapons and fought above the trenches. The sky became another front. Flight was new, but pilots were already fighting a war in it. Planes improved quickly, yet air power could not end the stalemate. Controlling the sky did not open the trenches. Photographs revealed trenches and supply routes hidden from ground observers.",
+      "meaning_vi": "Máy bay từ trinh sát chuyển sang chiến đấu trên không, nhưng vũ khí mới vẫn không phá được thế bế tắc.",
+      "delivery_direction": "Light, conversational opening on the waving pilots, then a clear tonal turn when guns appear. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The waving-pilot line gets a brief smile before the guns change the tone.",
+      "sync_anchors": "Start with aircraft and waving pilots; shift tone on the guns; conclude on same deadlock.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_09.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 150.49,
+      "tempo_factor": 0.8876,
+      "audio_validation": {
+        "duration_seconds": 28.277833,
+        "slot_duration_seconds": 29.0,
+        "active_end_seconds_at_minus_50dbfs": 28.252625,
+        "trailing_silence_seconds": 0.025208,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.8876,
+        "peak_float": 0.5762939,
+        "peak_dbfs": -4.79,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_10",
+      "scene_ids": [
+        "SC21",
+        "SC22"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_10",
+      "start_frame_inclusive": 23173,
+      "end_frame_exclusive": 23983,
+      "start_seconds": 772.433333,
+      "end_seconds_exclusive": 799.433333,
+      "slot_duration_seconds": 27.0,
+      "audio_start_seconds": 772.433333,
+      "visual_events": [
+        {
+          "time_seconds": 772.43,
+          "observed_in_rendered_master": true,
+          "event": "Aircraft beat closes; Russia map begins around 776.4."
+        },
+        {
+          "time_seconds": 780.0,
+          "observed_in_rendered_master": true,
+          "event": "Winter imagery and “THE ARMY IS EXHAUSTED.”"
+        },
+        {
+          "time_seconds": 788.0,
+          "observed_in_rendered_master": true,
+          "event": "“1917 — BOLSHEVIK REVOLUTION.”"
+        }
+      ],
+      "on_screen_text": [
+        "THE ARMY IS EXHAUSTED.",
+        "1917 — BOLSHEVIK REVOLUTION."
+      ],
+      "narration_en": "In Russia, years of war deepened shortages and unrest. The army was exhausted, food was scarce, and trust in the government was breaking down. Revolution in nineteen seventeen ended the monarchy; the Bolsheviks took power promising peace. Russia’s exit was now part of the war’s story, and the eastern front was changing shape. The Provisional Government kept fighting, frustrating those who wanted peace. That deepened divisions across the country.",
+      "meaning_vi": "Nhiều năm chiến tranh khiến nước Nga thiếu thốn và bất ổn. Quân đội kiệt sức, thực phẩm khan hiếm, niềm tin vào chính quyền suy sụp. Cách mạng năm 1917 chấm dứt chế độ quân chủ; người Bolshevik lên nắm quyền với lời hứa hòa bình. Việc Nga rút khỏi chiến tranh làm thay đổi mặt trận phía đông. Chính phủ Lâm thời vẫn tiếp tục chiến đấu, khiến những người muốn hòa bình bất mãn hơn. Điều đó làm chia rẽ trong nước sâu sắc thêm.",
+      "delivery_direction": "Serious and measured. State the revolution and hardship plainly; avoid simplifying Russia into a joke. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; focus on hardship and political change.",
+      "sync_anchors": "Bridge the aircraft beat to Russia; say 1917/Bolsheviks with the revolution card.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_10.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 143.23,
+      "tempo_factor": 1.3,
+      "audio_validation": {
+        "duration_seconds": 26.715792,
+        "slot_duration_seconds": 27.0,
+        "active_end_seconds_at_minus_50dbfs": 26.708833,
+        "trailing_silence_seconds": 0.006958,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.3,
+        "peak_float": 0.4892578,
+        "peak_dbfs": -6.21,
+        "max_memory_gb": 10.797,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_11",
+      "scene_ids": [
+        "SC22",
+        "SC23"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_11",
+      "start_frame_inclusive": 23983,
+      "end_frame_exclusive": 24553,
+      "start_seconds": 799.433333,
+      "end_seconds_exclusive": 818.433333,
+      "slot_duration_seconds": 19.0,
+      "audio_start_seconds": 799.433333,
+      "visual_events": [
+        {
+          "time_seconds": 799.43,
+          "observed_in_rendered_master": true,
+          "event": "“3 MARCH 1918 / BREST-LITOVSK PEACE.”"
+        },
+        {
+          "time_seconds": 807.0,
+          "observed_in_rendered_master": true,
+          "event": "“RUSSIA LEAVES THE WAR” and “GERMANY TURNS WEST.”"
+        },
+        {
+          "time_seconds": 815.9,
+          "observed_in_rendered_master": true,
+          "event": "U-boat scene begins."
+        }
+      ],
+      "on_screen_text": [
+        "3 MARCH 1918 / BREST-LITOVSK PEACE.",
+        "RUSSIA LEAVES THE WAR"
+      ],
+      "narration_en": "In March nineteen eighteen, Russia signed the Treaty of Brest-Litovsk and left the war. Germany shifted troops west, briefly concentrating its strength there. But American support was growing for the Allies. One front closed as another source of pressure arrived. That shift in manpower would soon matter.",
+      "meaning_vi": "Nga rút khỏi chiến tranh sau Hiệp ước Brest-Litovsk tháng 3 năm 1918, để Đức dồn quân sang phía Tây.",
+      "delivery_direction": "Clear, connected transition from Russia’s exit to Germany shifting west; restrained urgency. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The irony is structural: one front closes as the war’s pressure continues elsewhere.",
+      "sync_anchors": "Name Brest-Litovsk with its 3 March 1918 card; land Germany turns west on the map arrow before U-boats appear.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_11.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 129.31,
+      "tempo_factor": 1.0833,
+      "audio_validation": {
+        "duration_seconds": 18.289458,
+        "slot_duration_seconds": 19.0,
+        "active_end_seconds_at_minus_50dbfs": 18.2785,
+        "trailing_silence_seconds": 0.010958,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0833,
+        "peak_float": 0.5595703,
+        "peak_dbfs": -5.04,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_12",
+      "scene_ids": [
+        "SC23"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_12",
+      "start_frame_inclusive": 24553,
+      "end_frame_exclusive": 25573,
+      "start_seconds": 818.433333,
+      "end_seconds_exclusive": 852.433333,
+      "slot_duration_seconds": 34.0,
+      "audio_start_seconds": 818.433333,
+      "visual_events": [
+        {
+          "time_seconds": 818.43,
+          "observed_in_rendered_master": true,
+          "event": "German submarine and merchant-ship imagery."
+        },
+        {
+          "time_seconds": 825.0,
+          "observed_in_rendered_master": true,
+          "event": "“UNRESTRICTED SUBMARINE WARFARE.”"
+        },
+        {
+          "time_seconds": 844.0,
+          "observed_in_rendered_master": true,
+          "event": "“THE GAMBLE BACKFIRES / AMERICA WAS WATCHING.”"
+        }
+      ],
+      "on_screen_text": [
+        "UNRESTRICTED SUBMARINE WARFARE.",
+        "THE GAMBLE BACKFIRES / AMERICA WAS WATCHING."
+      ],
+      "narration_en": "German submarines attacked ships supplying Britain. In 1917, Germany resumed unrestricted warfare, endangering neutral ships and civilians. The United States had tried to stay out, but American vessels were now at risk. Britain feared losing vital supplies; Washington saw its maritime rights threatened. Then a secret German proposal gave America another reason to pay attention. Each attack on a neutral ship made staying out harder to defend. The gamble was costing Germany politically. Every sinking risked bringing neutral countries closer to joining the war.",
+      "meaning_vi": "Đức dùng tàu ngầm không hạn chế, đe dọa tàu trung lập và dân thường. Tàu Mỹ gặp nguy hiểm, còn một đề nghị ngoại giao bí mật càng kéo sự chú ý của Washington.",
+      "delivery_direction": "Explanatory and cautionary. Keep civilian risk serious. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; show how submarine policy increased the risk to civilians and neutrals.",
+      "sync_anchors": "Explain submarine policy over the attack sequence; land America watching at its headline.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_12.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 131.93,
+      "tempo_factor": 1.1263,
+      "audio_validation": {
+        "duration_seconds": 33.288667,
+        "slot_duration_seconds": 34.0,
+        "active_end_seconds_at_minus_50dbfs": 33.276625,
+        "trailing_silence_seconds": 0.012042,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.1263,
+        "peak_float": 0.4917908,
+        "peak_dbfs": -6.16,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_13",
+      "scene_ids": [
+        "SC23",
+        "SC24",
+        "SC25"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_13",
+      "start_frame_inclusive": 25573,
+      "end_frame_exclusive": 26743,
+      "start_seconds": 852.433333,
+      "end_seconds_exclusive": 891.433333,
+      "slot_duration_seconds": 39.0,
+      "audio_start_seconds": 852.433333,
+      "visual_events": [
+        {
+          "time_seconds": 852.43,
+          "observed_in_rendered_master": true,
+          "event": "Transition to “THE ZIMMERMANN TELEGRAM.”"
+        },
+        {
+          "time_seconds": 861.0,
+          "observed_in_rendered_master": true,
+          "event": "Berlin’s proposal to Mexico; Texas and New Mexico are named on the map."
+        },
+        {
+          "time_seconds": 875.0,
+          "observed_in_rendered_master": true,
+          "event": "Telegram interception/decode and message to Washington."
+        },
+        {
+          "time_seconds": 887.0,
+          "observed_in_rendered_master": true,
+          "event": "“NEUTRALITY IS HARDER TO HOLD.”"
+        }
+      ],
+      "on_screen_text": [
+        "THE ZIMMERMANN TELEGRAM.",
+        "NEUTRALITY IS HARDER TO HOLD."
+      ],
+      "narration_en": "In 1917, Germany sent Mexico a secret proposal: if the United States entered the war, Mexico should ally with Germany. Berlin promised support for reclaiming Texas, New Mexico, and Arizona. Britain intercepted and decoded the telegram, then shared it with Washington. When the message became public, the offer involving American territory hardened opinion. The plan depended on secrecy, but reached its intended audience the least helpful way. Mexico declined; it never became an alliance, and Germany’s proposal was conditional on U.S. entry. The disclosure made neutrality harder to defend. Washington now had less reason to trust Berlin.",
+      "meaning_vi": "Năm 1917, Đức gửi Mexico một đề nghị bí mật: nếu Hoa Kỳ tham chiến, Mexico nên liên minh với Đức. Berlin hứa giúp Mexico giành lại Texas, New Mexico và Arizona. Anh chặn và giải mã bức điện rồi chuyển cho Washington. Khi nội dung được công khai, đề nghị liên quan đến lãnh thổ Mỹ làm dư luận cứng rắn hơn. Kế hoạch cần được giữ bí mật, nhưng lại đến đúng người theo cách bất lợi nhất. Mexico từ chối; liên minh không thành và đề nghị chỉ có hiệu lực nếu Mỹ tham chiến. Bức điện khiến việc giữ trung lập khó biện minh hơn. Washington càng có ít lý do để tin Berlin.",
+      "delivery_direction": "Slight incredulity on the proposal, but do not caricature Mexico or the people involved. Keep names clear. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "The telegram’s secrecy failing is the dry payoff.",
+      "sync_anchors": "Name the telegram on its title; list Mexico/territory with the map; mention interception as the message is decoded and handed on.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_13.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 131.85,
+      "tempo_factor": 1.42,
+      "audio_validation": {
+        "duration_seconds": 36.545792,
+        "slot_duration_seconds": 39.0,
+        "active_end_seconds_at_minus_50dbfs": 36.54425,
+        "trailing_silence_seconds": 0.001542,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.42,
+        "peak_float": 0.5617371,
+        "peak_dbfs": -5.01,
+        "max_memory_gb": 12.613,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_14",
+      "scene_ids": [
+        "SC25"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_14",
+      "start_frame_inclusive": 26743,
+      "end_frame_exclusive": 27583,
+      "start_seconds": 891.433333,
+      "end_seconds_exclusive": 919.433333,
+      "slot_duration_seconds": 28.0,
+      "audio_start_seconds": 891.433333,
+      "visual_events": [
+        {
+          "time_seconds": 890.7,
+          "observed_in_rendered_master": true,
+          "event": "American port/troopship sequence begins."
+        },
+        {
+          "time_seconds": 898.0,
+          "observed_in_rendered_master": true,
+          "event": "US soldiers move through a welcoming crowd; “WELCOME AMERICAN FRIENDS!”"
+        },
+        {
+          "time_seconds": 912.0,
+          "observed_in_rendered_master": true,
+          "event": "“THE BALANCE BEGINS TO SHIFT.”"
+        }
+      ],
+      "on_screen_text": [
+        "WELCOME AMERICAN FRIENDS!",
+        "THE BALANCE BEGINS TO SHIFT."
+      ],
+      "narration_en": "On April sixth, 1917, the United States declared war on Germany. American troops and supplies crossed the Atlantic in growing numbers, strengthening an Allied side worn down by years of fighting. U.S. support did not end the war overnight, but it began to shift the balance. Reinforcements and American industry gave the Allies a stronger position on the Western Front as more forces arrived. Their impact would grow in the months ahead.",
+      "meaning_vi": "Mỹ tuyên chiến với Đức ngày 6 tháng 4 năm 1917; quân và nguồn lực Mỹ dần làm thay đổi cán cân.",
+      "delivery_direction": "Hopeful but controlled; describe the shift in resources without implying an immediate victory. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the visual welcome and resource shift carry the beat.",
+      "sync_anchors": "Say the US declaration as troopships appear; land the balance shift on its headline.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_14.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 166.67,
+      "tempo_factor": 1.0571,
+      "audio_validation": {
+        "duration_seconds": 27.281792,
+        "slot_duration_seconds": 28.0,
+        "active_end_seconds_at_minus_50dbfs": 27.244292,
+        "trailing_silence_seconds": 0.0375,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.0571,
+        "peak_float": 0.4982605,
+        "peak_dbfs": -6.05,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_15",
+      "scene_ids": [
+        "SC25",
+        "SC26"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_15",
+      "start_frame_inclusive": 27583,
+      "end_frame_exclusive": 28303,
+      "start_seconds": 919.433333,
+      "end_seconds_exclusive": 943.433333,
+      "slot_duration_seconds": 24.0,
+      "audio_start_seconds": 919.433333,
+      "visual_events": [
+        {
+          "time_seconds": 919.43,
+          "observed_in_rendered_master": true,
+          "event": "Welcome/troop-arrival imagery continues briefly."
+        },
+        {
+          "time_seconds": 926.7,
+          "observed_in_rendered_master": true,
+          "event": "German 1918 protest crowd and signs: “KEIN BROT MEHR!”, “NIEDER MIT DEM KRIEG!”, “GENUG OPFER!”"
+        },
+        {
+          "time_seconds": 938.0,
+          "observed_in_rendered_master": true,
+          "event": "Kaiser abdication/collapse imagery leads toward the armistice."
+        }
+      ],
+      "on_screen_text": [
+        "KEIN BROT MEHR!"
+      ],
+      "narration_en": "American troops and supplies were arriving. Germany’s forces were running short by nineteen eighteen; shortages at home and exhaustion at the front deepened. Allied offensives pushed forward. Public unrest grew, and Kaiser Wilhelm the Second abdicated as the imperial system collapsed. Germany was now looking for a way to stop the war. At home, the blockade and shortages intensified hardship.",
+      "meaning_vi": "Năm 1918, Đức thiếu nguồn lực, gặp phản công và bất ổn trong nước; Wilhelm II thoái vị.",
+      "delivery_direction": "Sober and tightening. No comedic line over shortages, unrest, or abdication. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the collapse is not played for laughs.",
+      "sync_anchors": "Begin with American resources while welcome imagery remains; shift to German shortages/protests after the transition.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_15.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 152.34,
+      "tempo_factor": 1.1917,
+      "audio_validation": {
+        "duration_seconds": 23.299833,
+        "slot_duration_seconds": 24.0,
+        "active_end_seconds_at_minus_50dbfs": 23.2845,
+        "trailing_silence_seconds": 0.015333,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.1917,
+        "peak_float": 0.7198181,
+        "peak_dbfs": -2.86,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_16",
+      "scene_ids": [
+        "SC26"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_16",
+      "start_frame_inclusive": 28303,
+      "end_frame_exclusive": 28933,
+      "start_seconds": 943.433333,
+      "end_seconds_exclusive": 964.433333,
+      "slot_duration_seconds": 21.0,
+      "audio_start_seconds": 943.433333,
+      "visual_events": [
+        {
+          "time_seconds": 943.43,
+          "observed_in_rendered_master": true,
+          "event": "German officer leaves carrying luggage; “DAS ENDE!” and “HOLLAND.”"
+        },
+        {
+          "time_seconds": 955.0,
+          "observed_in_rendered_master": true,
+          "event": "Armistice signing at Compiègne; “11 NOVEMBER 1918.”"
+        },
+        {
+          "time_seconds": 962.0,
+          "observed_in_rendered_master": true,
+          "event": "Transition toward the peace conference."
+        }
+      ],
+      "on_screen_text": [
+        "DAS ENDE!",
+        "11 NOVEMBER 1918."
+      ],
+      "narration_en": "Germany’s political order was collapsing, and its army was pulling back. On November eleventh, nineteen eighteen, the armistice took effect at Compiègne. Guns fell silent on the western front after four years of war. A ceasefire stopped the fighting; it did not settle the peace. Peace negotiations lay ahead.",
+      "meaning_vi": "Đình chiến có hiệu lực ngày 11 tháng 11 năm 1918 tại Compiègne; tiếng súng dừng lại sau hơn bốn năm.",
+      "delivery_direction": "Slow slightly and stay solemn for the armistice date and silence. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; let the armistice land.",
+      "sync_anchors": "Bridge the retreat/exit image; time the armistice date to the Compiègne signing card; keep the final peace sentence after the guns stop.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_16.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 143.29,
+      "tempo_factor": 1.037,
+      "audio_validation": {
+        "duration_seconds": 19.583875,
+        "slot_duration_seconds": 21.0,
+        "active_end_seconds_at_minus_50dbfs": 19.575333,
+        "trailing_silence_seconds": 0.008542,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.037,
+        "peak_float": 0.5901794,
+        "peak_dbfs": -4.58,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_17",
+      "scene_ids": [
+        "SC26",
+        "SC27"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_17",
+      "start_frame_inclusive": 28933,
+      "end_frame_exclusive": 29413,
+      "start_seconds": 964.433333,
+      "end_seconds_exclusive": 980.433333,
+      "slot_duration_seconds": 16.0,
+      "audio_start_seconds": 964.433333,
+      "visual_events": [
+        {
+          "time_seconds": 964.43,
+          "observed_in_rendered_master": true,
+          "event": "SC27 conference room begins; Versailles settlement visuals."
+        },
+        {
+          "time_seconds": 970.0,
+          "observed_in_rendered_master": true,
+          "event": "Map/territory changes and treaty terms are introduced."
+        }
+      ],
+      "on_screen_text": [],
+      "narration_en": "At Versailles, the victors negotiated a peace settlement. Germany lost territory and colonies; new borders reshaped millions of lives. The treaty aimed to prevent another war, but remained controversial. Reparations and military limits stayed central disputes.",
+      "meaning_vi": "Tại Versailles, các nước thắng trận đàm phán thỏa thuận mới. Đức mất lãnh thổ và thuộc địa; những điều khoản vẫn gây tranh cãi.",
+      "delivery_direction": "Measured and reflective; let the map change carry the weight. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; the map change carries the consequence.",
+      "sync_anchors": "Begin as the conference room appears; mention the territorial changes over the map/treaty visuals.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_17.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 131.02,
+      "tempo_factor": 1.2346,
+      "audio_validation": {
+        "duration_seconds": 14.389667,
+        "slot_duration_seconds": 16.0,
+        "active_end_seconds_at_minus_50dbfs": 14.375958,
+        "trailing_silence_seconds": 0.013708,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.2346,
+        "peak_float": 0.5678101,
+        "peak_dbfs": -4.92,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_18",
+      "scene_ids": [
+        "SC27"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_18",
+      "start_frame_inclusive": 29413,
+      "end_frame_exclusive": 29803,
+      "start_seconds": 980.433333,
+      "end_seconds_exclusive": 993.433333,
+      "slot_duration_seconds": 13.0,
+      "audio_start_seconds": 980.433333,
+      "visual_events": [
+        {
+          "time_seconds": 980.43,
+          "observed_in_rendered_master": true,
+          "event": "“ARTICLE 231 • RESPONSIBILITY CLAUSE / LEGAL BASIS FOR REPARATIONS.”"
+        },
+        {
+          "time_seconds": 989.0,
+          "observed_in_rendered_master": true,
+          "event": "The treaty’s military and reparations terms remain on screen."
+        }
+      ],
+      "on_screen_text": [
+        "ARTICLE 231 • RESPONSIBILITY CLAUSE / LEGAL BASIS FOR REPARATIONS."
+      ],
+      "narration_en": "Article 231 set out responsibility for war losses and provided a legal basis for reparations. The treaty also sharply limited Germany’s army and weapons. Its wording carried legal and political weight.",
+      "meaning_vi": "Điều 231 làm cơ sở pháp lý cho bồi thường chiến tranh; hòa ước cũng giới hạn quân đội và vũ khí Đức.",
+      "delivery_direction": "Precise, neutral legal explanation. Do not overstate Article 231 as a standalone moral confession. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; keep the legal distinction accurate.",
+      "sync_anchors": "Say Article 231 with the responsibility card; explain reparations and military limits while that panel is visible.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_18.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 132.35,
+      "tempo_factor": 1.1239,
+      "audio_validation": {
+        "duration_seconds": 12.29,
+        "slot_duration_seconds": 13.0,
+        "active_end_seconds_at_minus_50dbfs": 12.275708,
+        "trailing_silence_seconds": 0.014292,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.1239,
+        "peak_float": 0.5545654,
+        "peak_dbfs": -5.12,
+        "max_memory_gb": 12.443,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_19",
+      "scene_ids": [
+        "SC27",
+        "SC28"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_19",
+      "start_frame_inclusive": 29803,
+      "end_frame_exclusive": 30583,
+      "start_seconds": 993.433333,
+      "end_seconds_exclusive": 1019.433333,
+      "slot_duration_seconds": 26.0,
+      "audio_start_seconds": 993.433333,
+      "visual_events": [
+        {
+          "time_seconds": 993.43,
+          "observed_in_rendered_master": true,
+          "event": "“REMEMBERED AS ‘WAR GUILT’.”"
+        },
+        {
+          "time_seconds": 1002.0,
+          "observed_in_rendered_master": true,
+          "event": "“DEFEAT • IMPOSED TERMS • POLITICAL CRISIS.”"
+        },
+        {
+          "time_seconds": 1013.0,
+          "observed_in_rendered_master": true,
+          "event": "“THE TREATY SHAPED THE PEACE.”"
+        }
+      ],
+      "on_screen_text": [
+        "REMEMBERED AS ‘WAR GUILT’.",
+        "DEFEAT • IMPOSED TERMS • POLITICAL CRISIS.",
+        "THE TREATY SHAPED THE PEACE."
+      ],
+      "narration_en": "Article 231 became known in Germany as the war guilt clause, though its legal role was to establish responsibility for reparations. Territorial losses, military limits, and economic hardship fed resentment. Versailles shaped the postwar order, but it was not the sole cause of the next war. The years between the wars had many forces at work. Those disputes shaped politics throughout the fragile republic.",
+      "meaning_vi": "Điều khoản bị nhớ đến như “điều khoản tội lỗi chiến tranh”; các điều khoản hòa ước góp phần làm gia tăng bất mãn, nhưng không phải nguyên nhân duy nhất của cuộc chiến sau này.",
+      "delivery_direction": "Balanced and sober. Explain resentment without claiming Versailles alone caused the next war. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
+      "comedic_payoff": "No joke; nuance is the payoff.",
+      "sync_anchors": "Say war-guilt only as the remembered phrase appears; land the nuance on “not the sole cause.”",
+      "audio_file": "production/voiceover_en/segments_v2/P2_19.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 147.89,
+      "tempo_factor": 1.2296,
+      "audio_validation": {
+        "duration_seconds": 25.302417,
+        "slot_duration_seconds": 26.0,
+        "active_end_seconds_at_minus_50dbfs": 25.291625,
+        "trailing_silence_seconds": 0.010792,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 1.2296,
+        "peak_float": 0.5971069,
+        "peak_dbfs": -4.48,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_20",
+      "scene_ids": [
+        "SC28"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_20",
+      "start_frame_inclusive": 30583,
+      "end_frame_exclusive": 31213,
+      "start_seconds": 1019.433333,
+      "end_seconds_exclusive": 1040.433333,
+      "slot_duration_seconds": 21.0,
+      "audio_start_seconds": 1019.433333,
+      "visual_events": [
+        {
+          "time_seconds": 1019.43,
+          "observed_in_rendered_master": true,
+          "event": "SC28 opens on a grieving woman reading a letter in a cemetery; “THE WAR ENDED. THE GRIEF DID NOT.”"
+        },
+        {
+          "time_seconds": 1031.0,
+          "observed_in_rendered_master": true,
+          "event": "A soldier sits by a grave; “THE WAR TO END ALL WARS?”"
+        }
+      ],
+      "on_screen_text": [
+        "THE WAR ENDED. THE GRIEF DID NOT.",
+        "THE WAR TO END ALL WARS?"
+      ],
+      "narration_en": "Grief went home with survivors; millions died, and many returned wounded or traumatized. Empires fell, borders shifted, and a generation carried the cost. People hoped this was the war to end all wars, but that hope would be tested again.",
+      "meaning_vi": "Nỗi đau theo những người sống sót trở về; hàng triệu người chết, nhiều người khác mang thương tật hoặc sang chấn. Các đế chế sụp đổ, biên giới dịch chuyển và cả một thế hệ gánh chịu hậu quả. Người ta hy vọng đây sẽ là cuộc chiến chấm dứt mọi cuộc chiến, nhưng hy vọng ấy rồi cũng bị thử thách.",
+      "delivery_direction": "Somber and humane, but connected and forward-moving. Use brief breath pauses only; do not add long dramatic silences or a punchline cadence.",
+      "comedic_payoff": "No joke; end on grief and lived consequences.",
+      "sync_anchors": "Start on the woman’s letter; leave a beat after “grief”; move to the soldier/grave with the war-to-end-all-wars line.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_20.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 129.1,
+      "tempo_factor": 0.92,
+      "audio_validation": {
+        "duration_seconds": 18.409792,
+        "slot_duration_seconds": 21.0,
+        "active_end_seconds_at_minus_50dbfs": 18.339583,
+        "trailing_silence_seconds": 0.070208,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.92,
+        "peak_float": 0.5458679,
+        "peak_dbfs": -5.26,
+        "max_memory_gb": 12.613,
+        "status": "GENERATED"
+      }
+    },
+    {
+      "id": "P2_21",
+      "scene_ids": [
+        "SC28"
+      ],
+      "source_timing_reference": "production/voiceover_vi_kit/narration_vi.json:P2_21",
+      "start_frame_inclusive": 31213,
+      "end_frame_exclusive": 31625,
+      "start_seconds": 1040.433333,
+      "end_seconds_exclusive": 1054.166667,
+      "slot_duration_seconds": 13.733333,
+      "audio_start_seconds": 1040.433333,
+      "visual_events": [
+        {
+          "time_seconds": 1040.43,
+          "observed_in_rendered_master": true,
+          "event": "“NEVER AGAIN? / A promise history would test.”"
+        },
+        {
+          "time_seconds": 1048.0,
+          "observed_in_rendered_master": true,
+          "event": "End card: “THE STORY CONTINUES. / PART TWO — COMING NEXT.”"
+        }
+      ],
+      "on_screen_text": [
+        "NEVER AGAIN? / A promise history would test.",
+        "THE STORY CONTINUES. / PART TWO — COMING NEXT."
+      ],
+      "narration_en": "Never again—that was the hope. The loss remained long after the guns fell silent. History tested it twenty years later. The hope did not hold. The story continues in Part Two.",
+      "meaning_vi": "Hy vọng không bao giờ lặp lại chiến tranh bị lịch sử thử thách; câu chuyện sẽ tiếp tục ở Phần Hai.",
+      "delivery_direction": "Reflective but concise; keep the ending moving and leave only a short end-card beat.",
+      "comedic_payoff": "No joke; the hopeful promise is the handoff.",
+      "sync_anchors": "Land “never again” with its card; finish the handoff as the Part Two end card appears.",
+      "audio_file": "production/voiceover_en/segments_v2/P2_21.wav",
+      "audio_status": "GENERATED",
+      "baseline_delivery_wpm": 114.86,
+      "tempo_factor": 0.8881,
+      "audio_validation": {
+        "duration_seconds": 12.367667,
+        "slot_duration_seconds": 13.733333,
+        "active_end_seconds_at_minus_50dbfs": 12.333,
+        "trailing_silence_seconds": 0.034667,
+        "sample_rate": 24000,
+        "channels": 1,
+        "tempo_factor": 0.8881,
+        "peak_float": 0.6147461,
+        "peak_dbfs": -4.23,
+        "max_memory_gb": 12.522,
+        "status": "GENERATED"
+      }
+    }
+  ],
+  "audio_revision": "V2 pacing correction: 44 English Ryan cues; cue-level pitch-preserving tempo normalization based on measured WAV durations; visual master and timing unchanged. Listening-dependent quality remains unverified."
+}

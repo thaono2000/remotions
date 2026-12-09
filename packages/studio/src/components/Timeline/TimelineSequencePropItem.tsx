@@ -1,0 +1,665 @@
+import {
+	isSchemaFieldHoldOnly,
+	isSchemaFieldKeyframable,
+} from '@remotion/studio-shared';
+import React, {useCallback, useContext, useMemo} from 'react';
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusKeyframed,
+	CanUpdateSequencePropStatusStatic,
+	InteractivitySchema,
+	SequencePropsSubscriptionKey,
+} from 'remotion';
+import {Internals} from 'remotion';
+import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
+import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {formatContextForAgents} from '../../helpers/format-file-location';
+import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
+import {openOriginalPositionInEditorAtProperty} from '../../helpers/open-in-editor';
+import type {
+	SchemaFieldInfo,
+	TimelineFieldOnDragValueChange,
+	TimelineFieldOnSave,
+} from '../../helpers/timeline-layout';
+import {ContextMenu} from '../ContextMenu';
+import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
+import type {ComboboxValue} from '../NewComposition/ComboBox';
+import {useEditorOpening} from '../use-default-editor-info';
+import {callAddSequenceKeyframe} from './call-add-keyframe';
+import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
+import {getKeyframeDisplayOffset} from './get-timeline-keyframes';
+import {saveSequenceProps} from './save-sequence-prop';
+import {isTimelineFieldStacked} from './timeline-field-row-layout';
+import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
+import {TimelineFieldRowContent} from './TimelineFieldRowContent';
+import {
+	shouldShowTimelineKeyframeControls,
+	TimelineKeyframeControls,
+	type TimelineKeyframeControlsMode,
+} from './TimelineKeyframeControls';
+import {TimelineKeyframedValue} from './TimelineKeyframedValue';
+import {TimelineLayerEyeSpacer} from './TimelineLayerEye';
+import {TimelineRowChrome} from './TimelineRowChrome';
+import {
+	TimelineFieldValue,
+	TimelineNonEditableStatus,
+} from './TimelineSchemaField';
+import {useTimelineRowSelection} from './TimelineSelection';
+import {Transform3DModeContext} from './Transform3DModeContext';
+
+const fieldRowBase: React.CSSProperties = {};
+
+const inlineSourceFieldRow: React.CSSProperties = {
+	alignItems: 'stretch',
+	display: 'flex',
+	minWidth: 0,
+	width: '100%',
+};
+
+const computedSourceFieldRow: React.CSSProperties = {
+	boxSizing: 'border-box',
+	paddingInline: INSPECTOR_PANEL_HORIZONTAL_PADDING,
+};
+
+const isKeyframedStatus = (
+	status: CanUpdateSequencePropStatus,
+): status is CanUpdateSequencePropStatusKeyframed => {
+	return status.status === 'keyframed';
+};
+
+const isResettableStatus = ({
+	status,
+	defaultValue,
+}: {
+	readonly status: CanUpdateSequencePropStatus;
+	readonly defaultValue: unknown;
+}) => {
+	if (defaultValue === undefined) {
+		return false;
+	}
+
+	if (status.status === 'keyframed') {
+		return true;
+	}
+
+	if (status.status === 'computed') {
+		return false;
+	}
+
+	const effectiveCodeValue = status.codeValue ?? defaultValue;
+	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
+};
+
+const Value: React.FC<{
+	readonly field: SchemaFieldInfo;
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly validatedLocation: CodePosition;
+	readonly schema: InteractivitySchema;
+	readonly propStatus: CanUpdateSequencePropStatusStatic;
+}> = ({field, nodePath, validatedLocation, schema, propStatus}) => {
+	const {getDragOverrides} = useContext(
+		Internals.VisualModeDragOverridesContext,
+	);
+	const {setDragOverrides, clearDragOverrides} = useContext(
+		Internals.VisualModeSettersContext,
+	);
+	const dragOverrideValue = useMemo(() => {
+		return nodePath === null
+			? undefined
+			: (getDragOverrides(nodePath) ?? {})[field.key];
+	}, [getDragOverrides, nodePath, field.key]);
+
+	const effectiveValue = Internals.getEffectiveVisualModeValue({
+		propStatus,
+		dragOverrideValue,
+		defaultValue: field.fieldSchema.default,
+		shouldResortToDefaultValueIfUndefined: true,
+	});
+
+	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const clientId =
+		previewServerState.type === 'connected'
+			? previewServerState.clientId
+			: null;
+
+	const onSave = useCallback<TimelineFieldOnSave>(
+		(value, options) => {
+			if (!clientId) {
+				return Promise.reject(new Error('Not connected to studio server'));
+			}
+
+			const defaultValue =
+				field.fieldSchema.type === 'text-content'
+					? null
+					: field.fieldSchema.default !== undefined
+						? JSON.stringify(field.fieldSchema.default)
+						: null;
+
+			const stringifiedValue = JSON.stringify(value);
+			const fieldLabel = field.description ?? field.key;
+
+			if (value === propStatus.codeValue) {
+				return Promise.resolve();
+			}
+
+			if (
+				defaultValue === stringifiedValue &&
+				propStatus.codeValue === undefined
+			) {
+				return Promise.resolve();
+			}
+
+			return saveSequenceProps({
+				addedKeyframes: null,
+				movedKeyframes: null,
+				changes: [
+					{
+						fileName: validatedLocation.source,
+						nodePath,
+						fieldKey: field.key,
+						value,
+						defaultValue,
+						schema,
+						sourceEdit: options?.sourceEdit,
+					},
+				],
+				setPropStatuses,
+				clientId,
+				undoLabel: `Update ${fieldLabel}`,
+				redoLabel: `Update ${fieldLabel} again`,
+			});
+		},
+		[
+			propStatus,
+			clientId,
+			field.description,
+			field.fieldSchema.default,
+			field.fieldSchema.type,
+			field.key,
+			nodePath,
+			schema,
+			setPropStatuses,
+			validatedLocation,
+		],
+	);
+
+	const onDragValueChange = useCallback<TimelineFieldOnDragValueChange>(
+		(value) => {
+			if (nodePath === null) {
+				throw new Error('Cannot drag value');
+			}
+
+			setDragOverrides(
+				nodePath,
+				field.key,
+				Internals.makeStaticDragOverride(value),
+			);
+		},
+		[setDragOverrides, nodePath, field.key],
+	);
+
+	const onDragEnd = useCallback(() => {
+		if (nodePath === null) {
+			throw new Error('Cannot clear drag value');
+		}
+
+		clearDragOverrides(nodePath);
+	}, [clearDragOverrides, nodePath]);
+
+	return (
+		<TimelineFieldValue
+			field={field}
+			propStatus={propStatus}
+			onSave={onSave}
+			onDragValueChange={onDragValueChange}
+			onDragEnd={onDragEnd}
+			effectiveValue={effectiveValue}
+			scaleLockNodePath={nodePath}
+		/>
+	);
+};
+
+type TimelineSequenceKeyframedValueBaseProps = {
+	readonly field: SchemaFieldInfo;
+	readonly fileName: string;
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly schema: InteractivitySchema;
+	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+};
+
+type TimelineSequenceKeyframedValueProps =
+	TimelineSequenceKeyframedValueBaseProps &
+		(
+			| {
+					readonly sourceFrame: number;
+					readonly keyframeDisplayOffset?: never;
+			  }
+			| {
+					readonly sourceFrame?: never;
+					readonly keyframeDisplayOffset: number;
+			  }
+		);
+
+type TimelineSequenceKeyframedValueAtSourceFrameProps = Pick<
+	TimelineSequenceKeyframedValueBaseProps,
+	'field' | 'nodePath' | 'propStatus'
+> & {
+	readonly sourceFrame: number;
+	readonly dragOverrideValue:
+		| ReturnType<typeof Internals.makeKeyframedDragOverride>
+		| undefined;
+	readonly onSave: (value: unknown, frame: number) => Promise<void>;
+	readonly onDragValueChangeAtFrame: (
+		value: unknown,
+		sourceFrame: number,
+	) => void;
+	readonly onDragEnd: () => void;
+};
+
+const TimelineSequenceKeyframedValueAtSourceFrame: React.FC<
+	TimelineSequenceKeyframedValueAtSourceFrameProps
+> = ({
+	field,
+	nodePath,
+	propStatus,
+	sourceFrame,
+	dragOverrideValue,
+	onSave,
+	onDragValueChangeAtFrame,
+	onDragEnd,
+}) => {
+	const onDragValueChange = useCallback<TimelineFieldOnDragValueChange>(
+		(value) => onDragValueChangeAtFrame(value, sourceFrame),
+		[onDragValueChangeAtFrame, sourceFrame],
+	);
+
+	return (
+		<TimelineKeyframedValue
+			field={field}
+			propStatus={propStatus}
+			sourceFrame={sourceFrame}
+			dragOverrideValue={dragOverrideValue}
+			onSave={onSave}
+			onDragValueChange={onDragValueChange}
+			onDragEnd={onDragEnd}
+			scaleLockNodePath={nodePath}
+		/>
+	);
+};
+
+const TimelineSequenceKeyframedValueAtCurrentFrame: React.FC<
+	Omit<TimelineSequenceKeyframedValueAtSourceFrameProps, 'sourceFrame'> & {
+		readonly keyframeDisplayOffset: number;
+	}
+> = ({keyframeDisplayOffset, ...props}) => {
+	const timelinePosition = Internals.Timeline.useTimelinePosition();
+	const resolvedKeyframeDisplayOffset = getKeyframeDisplayOffset({
+		propStatus: props.propStatus,
+		keyframeDisplayOffset,
+	});
+
+	return (
+		<TimelineSequenceKeyframedValueAtSourceFrame
+			{...props}
+			sourceFrame={timelinePosition - resolvedKeyframeDisplayOffset}
+		/>
+	);
+};
+
+const TimelineSequenceKeyframedValueUnmemoized: React.FC<
+	TimelineSequenceKeyframedValueProps
+> = (props) => {
+	const {field, fileName, nodePath, schema, propStatus} = props;
+	const {getDragOverrides} = useContext(
+		Internals.VisualModeDragOverridesContext,
+	);
+	const {setPropStatuses, setDragOverrides, clearDragOverrides} = useContext(
+		Internals.VisualModeSettersContext,
+	);
+	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const clientId =
+		previewServerState.type === 'connected'
+			? previewServerState.clientId
+			: null;
+
+	const dragOverrideValue = useMemo(() => {
+		return (getDragOverrides(nodePath) ?? {})[field.key];
+	}, [getDragOverrides, nodePath, field.key]);
+
+	const onSaveKeyframed = useCallback(
+		(value: unknown, frame: number) => {
+			if (!clientId) {
+				return Promise.reject(new Error('Not connected to studio server'));
+			}
+
+			return callAddSequenceKeyframe({
+				fileName,
+				nodePath,
+				fieldKey: field.key,
+				sourceFrame: frame,
+				value,
+				schema,
+				setPropStatuses,
+				clientId,
+			});
+		},
+		[clientId, field.key, fileName, nodePath, schema, setPropStatuses],
+	);
+
+	const onKeyframedDragValueChangeAtFrame = useCallback(
+		(value: unknown, sourceFrame: number) => {
+			setDragOverrides(
+				nodePath,
+				field.key,
+				Internals.makeKeyframedDragOverride({
+					status: propStatus,
+					frame: sourceFrame,
+					value,
+					defaultEasing: isSchemaFieldHoldOnly({
+						schema,
+						key: field.key,
+					})
+						? {type: 'step1'}
+						: undefined,
+				}),
+			);
+		},
+		[propStatus, field.key, nodePath, schema, setDragOverrides],
+	);
+
+	const onKeyframedDragEnd = useCallback(() => {
+		clearDragOverrides(nodePath);
+	}, [clearDragOverrides, nodePath]);
+
+	const valueProps = {
+		field,
+		nodePath,
+		propStatus,
+		dragOverrideValue,
+		onSave: onSaveKeyframed,
+		onDragValueChangeAtFrame: onKeyframedDragValueChangeAtFrame,
+		onDragEnd: onKeyframedDragEnd,
+	};
+
+	return props.sourceFrame !== undefined ? (
+		<TimelineSequenceKeyframedValueAtSourceFrame
+			{...valueProps}
+			sourceFrame={props.sourceFrame}
+		/>
+	) : (
+		<TimelineSequenceKeyframedValueAtCurrentFrame
+			{...valueProps}
+			keyframeDisplayOffset={props.keyframeDisplayOffset}
+		/>
+	);
+};
+
+export const TimelineSequenceKeyframedValue = React.memo(
+	TimelineSequenceKeyframedValueUnmemoized,
+);
+
+export const TimelineSequencePropItem: React.FC<{
+	readonly field: SchemaFieldInfo;
+	readonly validatedLocation: CodePosition;
+	readonly rowDepth: number;
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly schema: InteractivitySchema;
+	readonly keyframeDisplayOffset: number;
+	readonly keyframeControlsMode: TimelineKeyframeControlsMode;
+	readonly runtimeValue: unknown;
+}> = ({
+	field,
+	validatedLocation,
+	rowDepth,
+	nodePath,
+	nodePathInfo,
+	schema,
+	keyframeDisplayOffset,
+	keyframeControlsMode,
+	runtimeValue,
+}) => {
+	const {propStatuses: visualModePropStatuses} = useContext(
+		Internals.VisualModePropStatusesContext,
+	);
+	const {getDragOverrides} = useContext(
+		Internals.VisualModeDragOverridesContext,
+	);
+	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const {canOpenInEditor, defaultEditorId} = useEditorOpening(
+		previewServerState.type === 'connected',
+	);
+	const selection = useTimelineRowSelection(nodePathInfo);
+	const transform3DMode = useContext(Transform3DModeContext);
+	const propStatusesForOverride = Internals.getPropStatusesCtx(
+		visualModePropStatuses,
+		nodePath,
+	);
+	const propStatus = propStatusesForOverride?.[field.key] ?? null;
+
+	const dragOverrideValue = useMemo(() => {
+		return (getDragOverrides(nodePath) ?? {})[field.key];
+	}, [getDragOverrides, nodePath, field.key]);
+
+	const keyframable = isSchemaFieldKeyframable({
+		schema,
+		key: field.key,
+	});
+	const keyframeControls =
+		propStatus !== null &&
+		(keyframeControlsMode === 'inspector'
+			? keyframable
+			: shouldShowTimelineKeyframeControls({
+					propStatus,
+					selected: selection.selected,
+					keyframable,
+				})) ? (
+			<TimelineKeyframeControls
+				fieldKey={field.key}
+				propStatus={propStatus}
+				nodePath={nodePath}
+				fileName={validatedLocation.source}
+				keyframeDisplayOffset={keyframeDisplayOffset}
+				defaultValue={field.fieldSchema.default}
+				dragOverrideValue={dragOverrideValue}
+				schema={schema}
+				effectIndex={null}
+				nodePathInfo={nodePathInfo}
+				mode={keyframeControlsMode}
+			/>
+		) : null;
+
+	const style = useMemo((): React.CSSProperties => {
+		return isTimelineFieldStacked({field, transform3DMode})
+			? fieldRowBase
+			: {...fieldRowBase, height: field.rowHeight};
+	}, [field, transform3DMode]);
+
+	const canResetToDefault = useMemo(() => {
+		if (!propStatus || propStatus.status === 'computed') {
+			return false;
+		}
+
+		return isResettableStatus({
+			status: propStatus,
+			defaultValue: field.fieldSchema.default,
+		});
+	}, [propStatus, field.fieldSchema.default]);
+
+	const canPerformReset =
+		previewServerState.type === 'connected' &&
+		propStatus !== null &&
+		propStatus.status !== 'computed';
+	const canShowReset =
+		canPerformReset && field.fieldSchema.default !== undefined;
+
+	const onReset = useCallback(() => {
+		if (
+			!canShowReset ||
+			!canResetToDefault ||
+			previewServerState.type !== 'connected' ||
+			propStatus === null
+		) {
+			return;
+		}
+
+		const defaultValue =
+			field.fieldSchema.default !== undefined
+				? JSON.stringify(field.fieldSchema.default)
+				: null;
+		const fieldLabel = field.description ?? field.key;
+
+		saveSequenceProps({
+			addedKeyframes: null,
+			movedKeyframes: null,
+			changes: getSequencePropResetChanges({
+				fileName: validatedLocation.source,
+				nodePath,
+				fieldKey: field.key,
+				value: field.fieldSchema.default,
+				defaultValue,
+				schema,
+			}),
+			setPropStatuses,
+			clientId: previewServerState.clientId,
+			undoLabel: `Reset ${fieldLabel}`,
+			redoLabel: `Reapply ${fieldLabel}`,
+		});
+	}, [
+		canResetToDefault,
+		canShowReset,
+		field.description,
+		field.fieldSchema.default,
+		field.key,
+		nodePath,
+		previewServerState,
+		schema,
+		setPropStatuses,
+		validatedLocation.source,
+		propStatus,
+	]);
+
+	const getContextMenuItems = useCallback((): ComboboxValue[] => {
+		if (selection.selectable) {
+			selection.onSelect({shiftKey: false, toggleKey: false});
+		}
+
+		return [
+			getCopyContextForAgentsMenuItem({
+				contextForAgents: formatContextForAgents({
+					location: validatedLocation,
+					name: `Property "${field.key}"`,
+					root: window.remotion_cwd,
+				}),
+			}),
+			{
+				type: 'divider',
+				id: 'copy-context-for-agents-divider',
+			},
+			{
+				type: 'item',
+				id: 'reset-sequence-field',
+				keyHint: null,
+				label: 'Reset',
+				leftItem: null,
+				disabled: !canShowReset,
+				onClick: onReset,
+				quickSwitcherLabel: null,
+				subMenu: null,
+				value: 'reset-sequence-field',
+			},
+		];
+	}, [canShowReset, field.key, onReset, selection, validatedLocation]);
+
+	const onPropertyDoubleClick = useCallback<
+		React.MouseEventHandler<HTMLDivElement>
+	>(
+		(event) => {
+			if (!canOpenInEditor || !defaultEditorId) {
+				return;
+			}
+
+			event.stopPropagation();
+			openOriginalPositionInEditorAtProperty({
+				editorId: defaultEditorId,
+				originalPosition: validatedLocation,
+				property: field.key.split('.').at(-1) ?? field.key,
+			}).catch(() => undefined);
+		},
+		[canOpenInEditor, defaultEditorId, field.key, validatedLocation],
+	);
+
+	if (propStatus === null) {
+		return null;
+	}
+
+	const fieldValue = isKeyframedStatus(propStatus) ? (
+		<TimelineSequenceKeyframedValue
+			field={field}
+			fileName={validatedLocation.source}
+			nodePath={nodePath}
+			schema={schema}
+			propStatus={propStatus}
+			keyframeDisplayOffset={keyframeDisplayOffset}
+		/>
+	) : propStatus.status === 'static' ? (
+		<Value
+			field={field}
+			nodePath={nodePath}
+			validatedLocation={validatedLocation}
+			schema={schema}
+			propStatus={propStatus}
+		/>
+	) : (
+		<TimelineNonEditableStatus
+			propStatus={propStatus}
+			field={field}
+			runtimeValue={runtimeValue}
+			validatedLocation={validatedLocation}
+		/>
+	);
+
+	if (field.typeName === 'asset' && field.key === 'src') {
+		return (
+			<div
+				style={{
+					...inlineSourceFieldRow,
+					...(propStatus.status === 'computed' ? computedSourceFieldRow : null),
+					...style,
+				}}
+			>
+				{fieldValue}
+			</div>
+		);
+	}
+
+	const row = (
+		<TimelineRowChrome
+			depth={rowDepth}
+			eye={<TimelineLayerEyeSpacer />}
+			keyframeControls={keyframeControls}
+			arrow={<TimelineExpandArrowSpacer />}
+			style={style}
+			selected={selection.selected}
+			selectable={selection.selectable}
+			onSelect={selection.onSelect}
+			onDoubleClick={onPropertyDoubleClick}
+			showSelectedBackground
+			containsSelection={false}
+			outerHeight={null}
+		>
+			<TimelineFieldRowContent
+				field={field}
+				rowDepth={rowDepth}
+				selected={selection.selected}
+			>
+				{fieldValue}
+			</TimelineFieldRowContent>
+		</TimelineRowChrome>
+	);
+
+	return <ContextMenu getItems={getContextMenuItems}>{row}</ContextMenu>;
+};

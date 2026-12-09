@@ -1,0 +1,143 @@
+{
+  "identity": "germany-officer-b",
+  "family": "M-large",
+  "generatedBy": "scripts/build-character-rig.py",
+  "heads": {
+    "smug": {
+      "source": "assets/russia_idle.png",
+      "sha256": "8229f5573e296fe81cf4450381c5161dbde52791d77a1c4960cdfcc693ce4241",
+      "file": "heads/smug.png",
+      "size": [
+        529,
+        600
+      ],
+      "chin": [
+        295,
+        591
+      ],
+      "faceWidth": 386
+    }
+  },
+  "bodies": {
+    "idle": {
+      "source": "assets/russia_idle.png",
+      "sha256": "8229f5573e296fe81cf4450381c5161dbde52791d77a1c4960cdfcc693ce4241",
+      "file": "bodies/idle.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        547,
+        599
+      ],
+      "faceWidth": 386,
+      "fixedHead": false
+    },
+    "explain": {
+      "source": "assets/russia_explain.png",
+      "sha256": "e557c581474a8056a6fea7d47bb02eeb8f9800057f11a0462a43b9a812b6b265",
+      "file": "bodies/explain.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        533,
+        602
+      ],
+      "faceWidth": 390,
+      "fixedHead": false
+    },
+    "react": {
+      "source": "assets/russia_react.png",
+      "sha256": "207b47bf9dde6b330340564b30178b38210b593cc3c567d9216c966c8bbaee58",
+      "file": "bodies/react.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        494,
+        601
+      ],
+      "faceWidth": 396,
+      "fixedHead": false
+    },
+    "point": {
+      "source": "assets/russia_point.png",
+      "sha256": "0356f5e85e830d188cf25cb94dc6092b6ad0c75aafbfc70a1b535a20b6fbb2bb",
+      "file": "bodies/point.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        434,
+        590
+      ],
+      "faceWidth": 391,
+      "fixedHead": false
+    },
+    "arms_crossed": {
+      "source": "assets/russia_crossed_arms.png",
+      "sha256": "08b458dbebb04bcc7aa3836c591b55006f58062b9f136aeb366753363ab359a9",
+      "file": "bodies/arms_crossed.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        544,
+        598
+      ],
+      "faceWidth": 385,
+      "fixedHead": false
+    },
+    "step_01": {
+      "source": "assets/russia_step_01.png",
+      "sha256": "bafcd5d7a88aec182fdf1992a16bdc6a0d7f8be0fef8c9a0327fb9ef95d35e8f",
+      "file": "bodies/step_01.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        563,
+        618
+      ],
+      "faceWidth": 404,
+      "fixedHead": false
+    },
+    "step_02": {
+      "source": "assets/russia_step_02.png",
+      "sha256": "0cb79ca0d2dfa6a802f9a72191ed602b59f64922d6e6016d6abcaac7b7bf70ba",
+      "file": "bodies/step_02.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        557,
+        615
+      ],
+      "faceWidth": 403,
+      "fixedHead": false
+    },
+    "salute": {
+      "source": "assets/russia_salute.png",
+      "sha256": "b67bbc7407a889e3f9a6086558854539fe172e106f51fa72ffe4200390b7d170",
+      "file": "bodies/salute.png",
+      "size": [
+        1086,
+        1448
+      ],
+      "neck": [
+        563,
+        592
+      ],
+      "faceWidth": 361,
+      "fixedHead": true
+    }
+  }
+}

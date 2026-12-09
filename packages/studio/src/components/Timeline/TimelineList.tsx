@@ -1,0 +1,66 @@
+import React from 'react';
+import {BACKGROUND} from '../../helpers/colors';
+import {TimelineSequenceItem} from './TimelineSequenceItem';
+import {
+	type TimelineVirtualRow,
+	useTimelineVirtualization,
+} from './TimelineVirtualization';
+
+const container: React.CSSProperties = {
+	flex: 1,
+	background: BACKGROUND,
+	position: 'relative',
+};
+
+const noConnectedCompositions: readonly never[] = [];
+
+const TimelineListTrack: React.FC<{
+	readonly row: TimelineVirtualRow;
+}> = React.memo(({row}) => {
+	const {afterDropLineOffset, siblingIndex, track} = row;
+
+	return (
+		<TimelineSequenceItem
+			afterDropLineOffset={afterDropLineOffset}
+			siblingIndex={siblingIndex}
+			connectedCompositions={
+				track.connectedCompositions ?? noConnectedCompositions
+			}
+			nestedDepth={track.depth}
+			sequence={track.sequence}
+			nodePathInfo={track.nodePathInfo}
+			keyframeDisplayOffset={track.keyframeDisplayOffset}
+			sequenceFrameOffset={track.sequenceFrameOffset}
+			numberOfHiddenDuplicates={Math.max(
+				0,
+				(track.displayGroup?.numberOfSequences ?? 1) - 1,
+			)}
+			showProvisionalVisibilityToggle={
+				track.nodePathInfo === null && track.displayGroup !== null
+			}
+		/>
+	);
+});
+
+export const TimelineList: React.FC = () => {
+	const {rows, tracksEnd, virtualItems} = useTimelineVirtualization();
+
+	return (
+		<div style={{...container, height: tracksEnd}}>
+			{virtualItems.map((virtualItem) => (
+				<div
+					key={virtualItem.key}
+					style={{
+						height: virtualItem.size,
+						left: 0,
+						position: 'absolute',
+						top: virtualItem.start,
+						width: '100%',
+					}}
+				>
+					<TimelineListTrack row={rows[virtualItem.index]} />
+				</div>
+			))}
+		</div>
+	);
+};

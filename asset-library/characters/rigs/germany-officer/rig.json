@@ -1,0 +1,171 @@
+{
+  "identity": "germany-officer",
+  "family": "M-large",
+  "generatedBy": "scripts/build-character-rig.py",
+  "heads": {
+    "stern": {
+      "source": "assets/germany_idle.png",
+      "sha256": "702c0a39b29a104a41a132a13e6be1980dc52bfe0816e841f3cc7bb865d8229a",
+      "file": "heads/stern.png",
+      "size": [
+        502,
+        591
+      ],
+      "chin": [
+        278,
+        582
+      ],
+      "faceWidth": 359
+    },
+    "talking": {
+      "source": "assets/germany_talk.png",
+      "sha256": "798d689ffcc5692532db9338bf0051235bda72eaee51778cd31153ac623f3398",
+      "file": "heads/talking.png",
+      "size": [
+        507,
+        591
+      ],
+      "chin": [
+        283,
+        582
+      ],
+      "faceWidth": 360
+    },
+    "shouting": {
+      "source": "assets/germany_angry.png",
+      "sha256": "38c2baf2f19ca4747f2e8d543a8da0e24a840494423db53b28fde74602f7daf6",
+      "file": "heads/shouting.png",
+      "size": [
+        508,
+        596
+      ],
+      "chin": [
+        286,
+        587
+      ],
+      "faceWidth": 368
+    }
+  },
+  "bodies": {
+    "idle": {
+      "source": "assets/germany_idle.png",
+      "sha256": "702c0a39b29a104a41a132a13e6be1980dc52bfe0816e841f3cc7bb865d8229a",
+      "file": "bodies/idle.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        527,
+        605
+      ],
+      "faceWidth": 359,
+      "fixedHead": false
+    },
+    "talk": {
+      "source": "assets/germany_talk.png",
+      "sha256": "798d689ffcc5692532db9338bf0051235bda72eaee51778cd31153ac623f3398",
+      "file": "bodies/talk.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        498,
+        592
+      ],
+      "faceWidth": 360,
+      "fixedHead": false
+    },
+    "angry": {
+      "source": "assets/germany_angry.png",
+      "sha256": "38c2baf2f19ca4747f2e8d543a8da0e24a840494423db53b28fde74602f7daf6",
+      "file": "bodies/angry.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        536,
+        599
+      ],
+      "faceWidth": 368,
+      "fixedHead": false
+    },
+    "point": {
+      "source": "assets/germany_point.png",
+      "sha256": "0795f797b4f21b5d3030271ad8aa99b764781dba0c40558ed8ba5a3fabff4e94",
+      "file": "bodies/point.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        500,
+        616
+      ],
+      "faceWidth": 367,
+      "fixedHead": false
+    },
+    "present": {
+      "source": "assets/germany_present.png",
+      "sha256": "6c98348b541d9b08cdd633d4bcaaa32ee3e9df1c5b0590d0263cd90418c4f185",
+      "file": "bodies/present.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        491,
+        602
+      ],
+      "faceWidth": 364,
+      "fixedHead": false
+    },
+    "step_01": {
+      "source": "assets/germany_step_01.png",
+      "sha256": "1e1808147561d22e0813204c75f2e7cc558c0d352de9ebb4b02f084e647bdabc",
+      "file": "bodies/step_01.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        551,
+        609
+      ],
+      "faceWidth": 368,
+      "fixedHead": false
+    },
+    "step_02": {
+      "source": "assets/germany_step_02.png",
+      "sha256": "8606f63ae3089f13c82901d32dceae341ec95f86a00b7d19516d445393cf88ff",
+      "file": "bodies/step_02.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        535,
+        594
+      ],
+      "faceWidth": 362,
+      "fixedHead": false
+    },
+    "salute": {
+      "source": "assets/germany_salute.png",
+      "sha256": "0317a75e7c187093af2ac02e63a62540e4770ed014e73a64bf7cb06f0de559a5",
+      "file": "bodies/salute.png",
+      "size": [
+        1122,
+        1402
+      ],
+      "neck": [
+        586,
+        596
+      ],
+      "faceWidth": 347,
+      "fixedHead": true
+    }
+  }
+}

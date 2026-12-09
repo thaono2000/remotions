@@ -1,0 +1,157 @@
+{
+  "identity": "france-officer",
+  "family": "M",
+  "generatedBy": "scripts/build-character-rig.py",
+  "heads": {
+    "surprised": {
+      "source": "assets/french_react.png",
+      "sha256": "151de9470181f3e1b58b6f39c276aeb0c12ae0b0edd61f84ebfbf43e98889d3a",
+      "file": "heads/surprised.png",
+      "size": [
+        360,
+        370
+      ],
+      "chin": [
+        204,
+        361
+      ],
+      "faceWidth": 285
+    },
+    "stern": {
+      "source": "assets/french_point.png",
+      "sha256": "7c0aa409530b1f2d3273f2b866fb7cb5a89ef212a990d4b9156bcb22f3f1db97",
+      "file": "heads/stern.png",
+      "size": [
+        341,
+        362
+      ],
+      "chin": [
+        186,
+        353
+      ],
+      "faceWidth": 283
+    }
+  },
+  "bodies": {
+    "idle": {
+      "source": "assets/french_idle.png",
+      "sha256": "da6252db5f040085b801cafb9d5d93ac489211292755a1c2fc363aae0b41ef15",
+      "file": "bodies/idle.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        508,
+        378
+      ],
+      "faceWidth": 277,
+      "fixedHead": false
+    },
+    "talk": {
+      "source": "assets/french_talk.png",
+      "sha256": "b8b80fea5387fab5774237c875296610ddb1f9b23f6526785b2fc58c81e872b2",
+      "file": "bodies/talk.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        520,
+        384
+      ],
+      "faceWidth": 279,
+      "fixedHead": false
+    },
+    "react": {
+      "source": "assets/french_react.png",
+      "sha256": "151de9470181f3e1b58b6f39c276aeb0c12ae0b0edd61f84ebfbf43e98889d3a",
+      "file": "bodies/react.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        431,
+        389
+      ],
+      "faceWidth": 285,
+      "fixedHead": false
+    },
+    "point": {
+      "source": "assets/french_point.png",
+      "sha256": "7c0aa409530b1f2d3273f2b866fb7cb5a89ef212a990d4b9156bcb22f3f1db97",
+      "file": "bodies/point.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        403,
+        397
+      ],
+      "faceWidth": 283,
+      "fixedHead": false
+    },
+    "arms_crossed": {
+      "source": "assets/french_arms_crossed.png",
+      "sha256": "be107036e644b185491a6b03fd27af78ab2651e7247c689143f7c75427d188db",
+      "file": "bodies/arms_crossed.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        509,
+        363
+      ],
+      "faceWidth": 265,
+      "fixedHead": false
+    },
+    "step_01": {
+      "source": "assets/french_step_01.png",
+      "sha256": "d6e1769e0a7c8ece11bb0d989446e7c666292c7bf889363a5f41edb1c914b0a3",
+      "file": "bodies/step_01.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        522,
+        384
+      ],
+      "faceWidth": 288,
+      "fixedHead": false
+    },
+    "step_02": {
+      "source": "assets/french_step_02.png",
+      "sha256": "0390a753adc683758fe7649335bb5c8a89c8ab9d5921386851d4641bb00f8346",
+      "file": "bodies/step_02.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        515,
+        367
+      ],
+      "faceWidth": 268,
+      "fixedHead": false
+    },
+    "salute": {
+      "source": "assets/french_salute.png",
+      "sha256": "f16d99081763329b270f04817d5aa38bf2dae98c6c6f13845120e0ca4b5a224a",
+      "file": "bodies/salute.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        517,
+        365
+      ],
+      "faceWidth": 261,
+      "fixedHead": true
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "identity": "austria-hungary-officer",
+  "family": "M",
+  "generatedBy": "scripts/build-character-rig.py",
+  "heads": {
+    "stern": {
+      "source": "assets/austria-hungary_idle.png",
+      "sha256": "4730daa9217ed185cb7b785dd912db91f396489d595c67d6e60338a3015853ac",
+      "file": "heads/stern.png",
+      "size": [
+        350,
+        380
+      ],
+      "chin": [
+        194,
+        371
+      ],
+      "faceWidth": 283
+    },
+    "wary": {
+      "source": "assets/austria-hungary_react.png",
+      "sha256": "46a036b0788249ba792ebe968726ae2d34f2c203fdfabc0b95181e4b9b3981c2",
+      "file": "heads/wary.png",
+      "size": [
+        349,
+        367
+      ],
+      "chin": [
+        202,
+        358
+      ],
+      "faceWidth": 267
+    }
+  },
+  "bodies": {
+    "idle": {
+      "source": "assets/austria-hungary_idle.png",
+      "sha256": "4730daa9217ed185cb7b785dd912db91f396489d595c67d6e60338a3015853ac",
+      "file": "bodies/idle.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        497,
+        402
+      ],
+      "faceWidth": 283,
+      "fixedHead": false
+    },
+    "react": {
+      "source": "assets/austria-hungary_react.png",
+      "sha256": "46a036b0788249ba792ebe968726ae2d34f2c203fdfabc0b95181e4b9b3981c2",
+      "file": "bodies/react.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        423,
+        384
+      ],
+      "faceWidth": 267,
+      "fixedHead": false
+    },
+    "talk": {
+      "source": "assets/austria-hungary_talk.png",
+      "sha256": "1393d590c3e854e4215744b72a3d44b2fe5fc0deb989e71cdd4fcb6414be1ebc",
+      "file": "bodies/talk.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        515,
+        370
+      ],
+      "faceWidth": 262,
+      "fixedHead": false
+    },
+    "point": {
+      "source": "assets/austria-hungary_point.png",
+      "sha256": "cad402550c31195b8e441ca67991df2efe4925e93ea7e2180760d74b73b1608d",
+      "file": "bodies/point.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        438,
+        392
+      ],
+      "faceWidth": 269,
+      "fixedHead": false
+    },
+    "arms_crossed": {
+      "source": "assets/austria-hungary_arms_crossed.png",
+      "sha256": "6c8a3eaa7969fe00a0edfad7dc1661bb3f4c27e5f6078d4822d624decfaa6575",
+      "file": "bodies/arms_crossed.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        486,
+        377
+      ],
+      "faceWidth": 270,
+      "fixedHead": false
+    },
+    "step_01": {
+      "source": "assets/austria-hungary_step_01.png",
+      "sha256": "09d5e2ccfc270b4f09594cb5ca9f15ed7f884a871afb7c15f69418d434168600",
+      "file": "bodies/step_01.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        519,
+        371
+      ],
+      "faceWidth": 259,
+      "fixedHead": false
+    },
+    "step_02": {
+      "source": "assets/austria-hungary_step_02.png",
+      "sha256": "10782e7a0e827c82db047d4dc05b02e13253da7c53a67d86564b47f13aa93ba8",
+      "file": "bodies/step_02.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        511,
+        395
+      ],
+      "faceWidth": 286,
+      "fixedHead": false
+    },
+    "salute": {
+      "source": "assets/austria-hungary_salute.png",
+      "sha256": "5364c24eb124c30d7848529aef28f84800d1a903e17950c89109b73889e85096",
+      "file": "bodies/salute.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "neck": [
+        525,
+        370
+      ],
+      "faceWidth": 259,
+      "fixedHead": true
+    }
+  }
+}

@@ -116,3 +116,7 @@ Dashboard now has two additional sections. Trending: open YouTube/X/Truth Social
 Use New Video's content/idea textarea for existing material, a Vietnamese outline or an original script draft. From Trending choose a topic and relevant channel lessons to prefill the form; creation saves content in project.json and research.md and, when selected, research-brief.json. No automatic approval or script synthesis. Existing scripts remain editable separately.
 
 Local research records persist in studio/research-local.json (Git-ignored); seed includes a sourced seasonal Christmas Truce candidate, not a verified live trend. Import a JSON object with topics and studies (see templates/research-seed.json and research.test.mjs). Source metrics, dates and notes must be supplied from actual observation. Run node studio/research.test.mjs.
+
+### Local research/dashboard verification
+
+Run `node studio/research.test.mjs` for validation, scoring and parser fixtures, then `node studio/dashboard.test.mjs` for actual local HTTP startup, research routes, content field, canonical image response and action-token guard. This starts a temporary loopback server and performs read-only checks (no real feed request, project creation or render). Review the actual browser screens and explicitly test live feeds and new episode creation before production use. Pattern Library groups actual video observations by hook, title/thumbnail, narrative structure, pacing, humor and visuals; it does not claim private engagement metrics or automatically watch videos.

@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import {spawn} from 'node:child_process';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const studio=path.dirname(fileURLToPath(import.meta.url));
+const probe=net.createServer();
+await new Promise((resolve,reject)=>{probe.once('error',reject);probe.listen(0,'127.0.0.1',resolve)});
+const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+const base='http://127.0.0.1:'+port;
+const child=spawn(process.execPath,[path.join(studio,'app.mjs')],{env:{...process.env,STUDIO_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+let log='';child.stdout.on('data',x=>log+=x);child.stderr.on('data',x=>log+=x);
+try{
+ let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;try{const r=await fetch(base,{signal:AbortSignal.timeout(500)});if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
+ assert.ok(ready,'Dashboard failed to start: '+log);
+ const response=await fetch(base);assert.match(await response.text(),/Remotion Simplified Studio/);
+ const js=await (await fetch(base+'/app.js')).text();assert.match(js,/Trending Research/);assert.match(js,/Channel Research/);assert.match(js,/content-idea/);
+ const state=await (await fetch(base+'/api/state')).json();assert.ok(state.gallery.length>0);assert.ok(state.token);
+ const research=await (await fetch(base+'/api/research')).json();assert.ok(research.channels.length>=5);assert.ok(Array.isArray(research.topics));assert.ok(Array.isArray(research.patterns));
+ const a=state.gallery.find(x=>x.id==='british_wwi_officer_meme_character');assert.ok(a);
+ const image=await fetch(base+a.image);assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);const pixels=Buffer.from(await image.arrayBuffer());assert.equal(pixels.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ const blocked=await fetch(base+'/api/research/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'trends'})});assert.equal(blocked.status,400);
+ console.log('PASS: live dashboard HTTP, research endpoints, content field, canonical PNG response and action-token guard. No data written; no feed or render invoked.');
+}finally{child.kill();await new Promise(resolve=>{if(child.exitCode!==null||child.signalCode!==null)resolve();else child.once('close',resolve)})}

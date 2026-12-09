@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {assetIndex,safeId,validateScript,insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
-import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize} from './research.mjs';
+import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const STUDIO=path.join(ROOT,'studio'), PROJECTS=path.join(STUDIO,'projects');
@@ -24,7 +24,7 @@ const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
 function saveResearch(data){atomicJson(researchFile,data)}
 function researchState(){
- const r=loadResearch();return {...r,channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies)};
+ const r=loadResearch();return {...r,channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
 }
 let active=null;
 let jobs=[];
@@ -154,7 +154,7 @@ const server=http.createServer(async(req,res)=>{
         const dir=episodeDir(c.id),file=path.join(dir,'project.json'),project=read(file);
         atomicJson(file,{...project,productionBrief:{...c,...(brief?{research:brief.research,hook:brief.hook,thumbnail:brief.thumbnail}:{})}});
         const notes=path.join(dir,'research.md');
-        if(c.content||brief)fs.appendFileSync(notes,'\n## Draft content / ý tưởng\\n\n'+c.content+'\n'+(brief?'\n## Research evidence and reference lessons\n\n'+JSON.stringify(brief.research,null,2)+'\n':''));
+        if(c.content||brief)fs.appendFileSync(notes,'\n## Draft content / ý tưởng\n\n'+c.content+'\n'+(brief?'\n## Research evidence and reference lessons\n\n'+JSON.stringify(brief.research,null,2)+'\n':''));
         if(brief)atomicJson(path.join(dir,'research-brief.json'),{...brief,topic:c.topic,period:c.period,content:c.content});
       });return json(res,202,job);
     }

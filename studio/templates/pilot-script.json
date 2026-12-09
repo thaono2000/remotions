@@ -1,0 +1,16 @@
+{
+  "groups": [
+    {
+      "id": "G01",
+      "vi": "Năm 1914. Nước Anh rất tự hào về hạm đội của mình. Rồi một đối thủ mới xuất hiện. Đức cũng muốn có những con tàu lớn. Một cách tuyệt vời để khiến hàng xóm mất ngủ.",
+      "en": "In 1914, Britain was rather proud of its navy. Then a new rival showed up. Germany wanted big ships too. A wonderful way to keep the neighbors awake.",
+      "direction": "Wry, conversational. Emphasize 'new rival' and deliver the last sentence as a dry punchline."
+    },
+    {
+      "id": "G02",
+      "vi": "Anh nhìn sang. Đức bảo: chỉ để tự vệ thôi! Vậy Anh cũng tự vệ bằng cách đóng thêm tàu. Cuộc cạnh tranh cứ thế nóng lên.",
+      "en": "Britain looked over. Germany said, 'It's just self-defense!' So Britain did some self-defending of its own. The rivalry kept heating up.",
+      "direction": "Subtle dialogue contrast and playful sarcasm. Stay coherent; no long pauses."
+    }
+  ]
+}

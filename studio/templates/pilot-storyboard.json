@@ -1,0 +1,150 @@
+{
+  "note": "DRAFT example only. Replace provisional at seconds with observed speech anchors after listening to Ryan. This is a technical test using existing WWI artwork, not a new approved episode.",
+  "scenes": [
+    {
+      "id": "SC01",
+      "groups": [
+        {
+          "id": "G01",
+          "beats": [
+            {
+              "id": "B01",
+              "at": 0,
+              "meaning": "Britain and its dockyard",
+              "background": "bg_london_dockyard",
+              "actors": [
+                {
+                  "role": "britain",
+                  "asset": "british_wwi_officer_meme_character",
+                  "x": 0.24,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 12,
+                  "label": "BRITAIN"
+                }
+              ],
+              "title": "EUROPE, 1914"
+            },
+            {
+              "id": "B02",
+              "at": 4,
+              "meaning": "Germany joins the rivalry",
+              "background": "bg_london_dockyard",
+              "actors": [
+                {
+                  "role": "britain",
+                  "asset": "british_wwi_officer_meme_character",
+                  "x": 0.24,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "BRITAIN"
+                },
+                {
+                  "role": "germany",
+                  "asset": "germany_idle",
+                  "x": 0.76,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 12,
+                  "label": "GERMANY"
+                }
+              ],
+              "title": "A NEW RIVAL"
+            },
+            {
+              "id": "B03",
+              "at": 8,
+              "meaning": "Britain reacts to the growing rivalry",
+              "background": "bg_london_dockyard",
+              "actors": [
+                {
+                  "role": "britain",
+                  "asset": "skeptical_british_wwi_officer_cartoon",
+                  "x": 0.24,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "BRITAIN"
+                },
+                {
+                  "role": "germany",
+                  "asset": "germany_idle",
+                  "x": 0.76,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "GERMANY"
+                }
+              ],
+              "title": ""
+            }
+          ]
+        },
+        {
+          "id": "G02",
+          "beats": [
+            {
+              "id": "B01",
+              "at": 0,
+              "meaning": "Britain reacts; Germany presents its excuse",
+              "background": "bg_london_dockyard",
+              "actors": [
+                {
+                  "role": "britain",
+                  "asset": "skeptical_british_wwi_officer_cartoon",
+                  "x": 0.24,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "BRITAIN"
+                },
+                {
+                  "role": "germany",
+                  "asset": "germany_idle",
+                  "x": 0.76,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "GERMANY",
+                  "pose": {
+                    "asset": "germany_point",
+                    "atFrame": 20
+                  }
+                }
+              ],
+              "title": ""
+            },
+            {
+              "id": "B02",
+              "at": 5,
+              "meaning": "The rivalry continues",
+              "background": "bg_london_dockyard",
+              "actors": [
+                {
+                  "role": "britain",
+                  "asset": "british_wwi_officer_meme_character",
+                  "x": 0.24,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "BRITAIN"
+                },
+                {
+                  "role": "germany",
+                  "asset": "germany_point",
+                  "x": 0.76,
+                  "ground": 0.94,
+                  "height": 0.65,
+                  "enterFrames": 0,
+                  "label": "GERMANY"
+                }
+              ],
+              "title": "THE NAVAL RIVALRY"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

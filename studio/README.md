@@ -1,0 +1,67 @@
+# Remotion Simplified Studio V1
+
+New production path, independent of the legacy WWI compositions. The original assets and scenes remain unchanged. Run commands from the repository root on the Mac.
+
+## First run
+
+Requirements: Node.js 20+, Bun and existing Remotion example workspace dependencies; FFmpeg/ffprobe; Python 3.10+ with mlx-audio, mlx and numpy on Apple Silicon. Reuse the local environment that generated WWI English Ryan V2. Install the pinned MLX model separately if needed. No paid API or remote synthesis is used. No GitHub Actions or new dependencies are installed by the CLI.
+
+    node studio/core.test.mjs
+    node studio/cli.mjs help
+    node studio/cli.mjs pilot STUDIO_PILOT
+
+The pilot uses existing approved Britain/Germany assets from the registry. It is a new, draft technical test, not a modification of WWI, not an approved voice performance. Review the bilingual script before any generation. The supplied beat timestamps are provisional and must be corrected against the real audio.
+
+To create a different topic:
+
+    node studio/cli.mjs new EP002 "The Fall of Rome" "Late antiquity"
+
+The episode scaffold includes research.md, script.json, storyboard.json, asset-requests.json, variants.json, voice.config.json, approvals.json, a pinned registry snapshot and project.json. Nothing is automatically approved.
+
+## Production sequence
+
+1. Research facts and cite sources in research.md; write script.json with groups containing id, vi (Vietnamese review), en (native English adaptation), direction (delivery). First approve Vietnamese content, then the English adaptation. Fictional dialogue must not be mistaken for authentic quotations.
+2. Generate Ryan locally and listen to raw WAVs. Correct text/phrasing or delivery direction before approval. Do not force speech to preallocated slots.
+3. After approval, edit storyboard.json to map groups, explicit actors/assets, semantic beats and observed audio anchors. A beat starts at an actual spoken anchor in seconds, relative to its group. First beat at zero. No arbitrary fixed scene durations. The engine measures every WAV and rounds up to the next video frame, never truncating speech.
+4. Audit assets. Reuse approved originals; create missing artwork externally with the reference images and Style Bible, then register only after visual comparison and explicit user approval.
+5. Plan, review storyboard, render stills, inspect, render beat previews, inspect, full 540p preview, inspect, final 1080p, inspect and explicitly lock.
+
+Example commands (replace approval evidence with actual user decision, do not copy the placeholders blindly):
+
+    node studio/cli.mjs approve EP002 vi "USER: Vietnamese script approved in review..."
+    node studio/cli.mjs approve EP002 en "USER: English adaptation approved..."
+    node studio/cli.mjs voice EP002
+    node studio/cli.mjs approve EP002 voice "USER: listened to all Ryan WAVs, approved delivery..."
+    node studio/cli.mjs assets EP002
+    node studio/cli.mjs plan EP002
+    node studio/cli.mjs approve EP002 storyboard "USER: actual audio anchors and artwork approved..."
+    node studio/cli.mjs stills EP002
+    node studio/cli.mjs approve EP002 stills "USER: inspected the actual stills..."
+    node studio/cli.mjs beats EP002
+    node studio/cli.mjs approve EP002 beats "USER: inspected beat previews..."
+    node studio/cli.mjs preview EP002
+    node studio/cli.mjs approve EP002 preview "USER: watched and listened to full preview..."
+    node studio/cli.mjs final EP002
+    node studio/cli.mjs approve EP002 final "USER: final audio/visual and rights review approved..."
+    node studio/cli.mjs lock EP002
+    node studio/cli.mjs verify EP002
+
+If the installed Python environment differs, set STUDIO_PYTHON to its executable. If the checkpoint is not in the default cache, set RYAN_MODEL_PATH to the exact pinned snapshot directory. Do not substitute another speaker or use paid APIs. The license of the exact model/conversion and artwork must be reviewed before publication. See the existing WWI Ryan manifest for the checkpoint previously used. The pinned config is episode-specific; changes require reapproval.
+
+Use "node studio/cli.mjs status EP002" to see blocked/stale stages. Use "node studio/cli.mjs scene EP002 SC01" for an isolated 540p scene preview after storyboard approval. The final composition is rendered in one pass so audio is not stitched from separate AAC files.
+
+All generated assets, QA, audio and video live under studio/projects/EP002, not the legacy renders or source files. The render entrypoint is packages/example/src/studio-v1/index.tsx; it uses existing Remotion dependencies and a validated timeline passed via props. Default 1920×1080, 30fps; previews at scale .5.
+
+## Approvals and integrity
+
+Approvals hash the actual stage inputs and artifacts. Script changes invalidate downstream approvals. Asset paths and SHA-256 are verified before planning/rendering. New variants are scoped to an episode; shared registry files and originals are never written by the CLI. LOCK is an explicit user gate, not an automatic quality claim; verify detects changed dependencies. Keep generated audio, renders, timeline and QA with the local project or back them up: they are intentionally ignored by Git.
+
+Machine validation checks technical properties and actual decoded MP4s. It cannot judge comedic timing, distortion, pronunciation, visual quality, historical truth or semantic continuity. Those checks require actual listening and viewing. See QA_PROTOCOL.md. A valid time slot is not proof of correct synchronization.
+
+## What V1 does and does not do
+
+Implemented: new episode scaffold; bilingual script gates; local Ryan pipeline/cache; measured audio plan; explicit registry resolution and hash checks; per-episode asset variants; data-driven Remotion composition; map-local overlay/camera transform; grounded cutouts/pose swap/label, timed prop reveals, scene/full renders; still/beat/preview/final gates; MP4 decode/frame QA; explicit LOCK.
+
+Not automatic: research, factual verification, writing quality, costume/pose/background generation, alpha cleanup, visual comparisons, native accent listening, speech anchor annotation, natural deformation, frame-parity with legacy scenes, music/SFX mixing. No old WWI scene is migrated. New topics must supply actual topic-specific artwork; no placeholder or text-only art is silently substituted. The existing layered character rig is left available but is not automatically used by the new compositor until its artwork anchors and variants are verified.
+
+This branch is an implementation candidate, not a claim that the pilot was rendered or that Ryan was listened to on the Mac. See ENGINE_MIGRATION_REPORT.md.

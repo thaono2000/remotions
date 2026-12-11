@@ -10,5 +10,6 @@
   "localImageWorkflowAudited": false,
   "imageLicenseEvidence": "",
   "modelLicenseEvidence": "",
-  "existingArtworkLicenseEvidence": ""
+  "existingArtworkLicenseEvidence": "",
+  "poseAnchorFile": ""
 }

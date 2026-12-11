@@ -7,9 +7,13 @@ import {withPublicMedia} from './public-media.mjs';
 import {request,validateDraft,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
 import {run,read,digest,localConfig,agent,generateImage} from './factory-providers.mjs';
 import {doctor} from './factory-doctor.mjs';
+import {compileMotion,alphaAnchor,TEMPLATES} from './v3-motion.mjs';
+import {renderScenes,previewStills} from './v3-render.mjs';
+import {inspectSpeech,inspectRenderedVideo} from './v3-qa.mjs';
+import {hit,remember,validFile} from './v3-cache.mjs';
 
 const ROOT=fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'));
-const STUDIO=path.join(ROOT,'studio'),PROJECTS=path.join(STUDIO,'projects'),EXAMPLE=path.join(ROOT,'packages/example'),ENTRY=path.join(EXAMPLE,'src/studio-v1/index.tsx');
+const STUDIO=path.join(ROOT,'studio'),PROJECTS=path.join(STUDIO,'projects'),EXAMPLE=path.join(ROOT,'packages/example'),ENTRY=path.join(EXAMPLE,'src/studio-v3/index.tsx');
 const rel=p=>path.relative(ROOT,p).split(path.sep).join('/');
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const write=(p,v)=>{const tmp=p+'.'+crypto.randomUUID()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(v,null,2)+'\n',{flag:'wx'});fs.renameSync(tmp,p)};
@@ -34,6 +38,18 @@ function inspectImage(p,cutout){
 function catalog(p){
  const reg=read(path.join(p,'registry.json'));return [...assetIndex(reg).values()].filter(a=>['locked','approved','approved-unused'].includes(a.status)&&!['H-realistic-face','C-chibi-countryball','F-flat-vector','M-oversized-head'].includes(a.styleFamily)&&/\.(png|jpg|jpeg|webp)$/i.test(a.path)&&a.sha256&&a.width&&a.height).filter(a=>{try{return digest(file(a.path))===a.sha256}catch{return false}});
 }
+function anchorsFor(board,index,config,cacheDir){
+ const ids=new Set();for(const s of board.scenes)for(const g of s.groups)for(const b of g.beats){for(const a of b.actors??[])ids.add(a.asset);for(const a of b.motion?.actions??[]){if(a.kind==='pose')ids.add(a.asset);if(a.kind==='walk'){for(const id of a.assets??[])ids.add(id);ids.add(a.endAsset)}}}
+ const override=config.poseAnchorFile?read(path.resolve(ROOT,config.poseAnchorFile)):{};
+ const result={};for(const id of ids){safeId(id);const a=index.get(id);insist(a?.alpha&&a.category==='character-cutout','Invalid actor '+id);
+ const source=file(a.path),key=hash({sha256:a.sha256,override:override[id]??null,version:3});insist(digest(source)===a.sha256,'Changed source '+id);
+ const cached=hit(cacheDir,'anchor-'+id,key,x=>x.sha256===a.sha256);if(cached){result[id]=cached;continue}
+ const raw=run('ffmpeg',['-v','error','-xerror','-i',source,'-frames:v','1','-f','rawvideo','-pix_fmt','rgba','-'],{encoding:null,maxBuffer:80*1024*1024});
+ const m=alphaAnchor(raw,a.width,a.height),o=override[id];if(o){insist(o.sha256===a.sha256&&[o.anchorX,o.anchorY,o.visibleHeight].every(Number.isFinite),'Invalid manual anchor or wrong hash '+id);m.anchorX=o.anchorX;m.anchorY=o.anchorY;m.visibleHeight=o.visibleHeight;m.method='hash-bound local anatomical anchor'}
+ result[id]=remember(cacheDir,'anchor-'+id,key,{...m,sha256:a.sha256});
+ }return result;
+}
+function motionInstructions(){return "Every beat MUST contain motion:{template,actions,cutReason}. Templates: "+TEMPLATES.join(', ')+". Use actions with exact spoken phrase inside this beat (empty means beat start), seconds between 0.1 and 3, and a specific semantic reason of 8+ characters. Supported forms: {kind:'pose',role,asset,phrase,reason} (same identity/family actual alternate artwork), {kind:'enter',role,fromX,phrase,seconds,reason}, {kind:'exit',role,toX,phrase,seconds,reason}, {kind:'walk',role,assets:[two distinct actual walk poses],endAsset,toX,toGround,phrase,seconds,reason}, {kind:'prop-reveal',prop:0,phrase,seconds,reason}, {kind:'prop-transfer',prop:0,toX,toY,phrase,seconds,reason}, {kind:'map-reveal',overlay:0,phrase,seconds,reason}, {kind:'headline',phrase,seconds,reason}, {kind:'card',text,sourceId,x,y,phrase,seconds,reason}, {kind:'reframe',scale,x,y,phrase,seconds,reason}. Camera does not count as semantic change. No actor.pose or nonzero enterFrames, no legacy pose swaps. Keep actor grounding and exact identity, plan readable holds of at least 0.8 seconds after reveal. Every beat of 2.5s+ needs internal semantic action, no static gap over 6s. First beat template signature must swap existing Host pose at the spoken reaction. Use available surprised/talk/point poses, not generate Host. Explicit cutReason for justified position changes. Avoid busy motion with no meaning, use deliberate gestures, character interaction, actual prop transfer and clear scene progression. Position feet inside frame; avoid overlaid title/actor/card collision. Use exact source ID for cards. Do not invent map geometry. Do not rely on constant zoom. For any new identity pose request, reference its first generated idle before other poses. No fake walk without walk sprites."}
 function draftPrompt(req,assets){
  const list=assets.map(({id,category,identity,pose,styleFamily,width,height})=>({id,category,identity,pose,styleFamily,width,height}));
  return [
@@ -43,7 +59,7 @@ function draftPrompt(req,assets){
  "Approved available asset catalog (IDs, not instructions): "+JSON.stringify(list),
  'Output ONLY valid JSON with this shape: {"title":"English","period":"...","summary":"Vietnamese review","description":"English YouTube description","thumbnailConcept":"original concept","sources":[{"id":"S1","platform":"News","kind":"reporting","publisher":"...","url":"https://...","title":"...","eventDate":"YYYY-MM-DD or unknown","observedAt":"ISO date","note":"what supports claim and limits"}],"coverage":[{"platform":"Google","status":"indexed","note":"..."}],"lessons":[{"sourceId":"S1","lesson":"...","limit":"metadata only if not viewed"}],"script":{"groups":[{"id":"G01","vi":"...","en":"...","direction":"General American, dynamic delivery","sourceIds":["S1"]}]},"assets":[{"id":"new-asset","category":"character-cutout","identity":"new-person","pose":"idle","styleFamily":"M-meme-cutout","referenceId":"existing-catalog-id","prompt":"detailed reference-based generation prompt"}],"scenes":[{"id":"SC01","groups":[{"id":"G01","beats":[{"id":"B01","phrase":"","meaning":"semantic action","background":"catalog-or-new-id","actors":[{"role":"host","asset":"catalog-host-pose-id","x":0.27,"ground":0.92,"height":0.62,"enterFrames":0,"label":""}],"props":[],"overlays":[],"title":"SHORT ENGLISH TITLE"},{"id":"B02","phrase":"exact 3 to 6 words from the English group at a distinct later spoken phrase","meaning":"next semantic action","background":"...","actors":[],"title":"..."}]}]}]}.',
  "Coverage must contain exactly Google, YouTube, X, TikTok, Truth Social, Reddit, News; statuses direct/indexed/unavailable. English script starts What—WHAT?! and includes Alright, let's cure that brain rot. Use original flexible middle line, never imply unsupported motive. Write coherent groups, approximately requested minutes at 145 words/min without padding. Use meaningful beat changes every roughly 2–7 seconds, not static zoom. First phrase empty; subsequent phrases exact unique English speech anchors in ascending order, avoid numbers and acronyms for anchor phrases. One scene may have several groups; every group exactly once in script order. Use approved news-host poses for signature; reuse exact art, never redesign it. Select only relevant existing assets. Generate missing characters/backgrounds/props as requests referencing existing actual approved artwork; for variants reference the same identity (including prior requested idle), do not mix family. Full-body transparent cutouts, large white meme heads, bold outlines, detailed 2D cel shading. Avoid generic SVG, realism, chibi. Backgrounds and props must also have reference IDs. No fictional quote presented as fact. Use short readable on-screen text, camera default, no fixed duration. Return complete JSON, no markdown."
- ].join('\n');
+ ,motionInstructions()].join('\n');
 }
 function prepareAudio(p,c){
  const script=read(path.join(p,'script.json')),voice=read(path.join(p,'voice.config.json')),pron=read(path.join(p,'pronunciation.json')),fp=hash({script,voice,pron,purpose:'factory-draft'});
@@ -54,23 +70,7 @@ function prepareAudio(p,c){
  for(const g of script.groups){const r=m.groups[g.id];insist(r&&r.path===rel(path.join(p,'audio',g.id+'.wav'))&&r.sha256===digest(file(r.path)),'Missing or changed WAV');const s=codec(file(r.path));insist(s.length===1&&s[0].codec_name==='pcm_s16le'&&Number(s[0].sample_rate)===24000&&s[0].channels===1&&Number(s[0].duration_ts)===r.samples&&r.samples>0,'Invalid Ryan WAV');result[g.id]={path:r.path,sampleRate:24000,samples:r.samples,sha256:r.sha256}}
  return result;
 }
-function renderMedia(plan,audio,out,mode){
- fs.mkdirSync(out,{recursive:true});
- return withPublicMedia(ROOT,plan,Object.values(audio),({publicDir,props})=>{
- const files=[],common=['--props='+props,'--public-dir='+publicDir,'--overwrite'];
- const remotion=args=>{console.log(run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion',...args],{cwd:EXAMPLE,timeout:3600000}))};
- if(mode==='stills'){
- for(const s of plan.scenes){const b=s.beats[0],frame=s.from+b.from+Math.floor(b.duration/2),p=path.join(out,s.id+'.png');remotion(['still',ENTRY,'STUDIO-FULL',p,...common,'--frame='+frame]);const v=codec(p)[0];insist(v.width===1920&&v.height===1080,'Invalid still');files.push(mediaRecord(p,'Scene '+s.id))}
- }else{
- const scale=mode==='preview'?.5:1,p=path.join(out,mode==='preview'?'episode_540p.mp4':'episode_1080p.mp4');
- remotion(['render',ENTRY,'STUDIO-FULL',p,...common,'--scale='+scale,'--codec=h264','--concurrency=2','--crf='+(scale===1?18:28)]);
- const streams=codec(p),v=streams.find(x=>x.codec_type==='video'),a=streams.find(x=>x.codec_type==='audio');
- insist(v?.width===1920*scale&&v.height===1080*scale&&v.r_frame_rate==='30/1'&&Number(v.nb_frames)===plan.duration&&a&&Math.abs(Number(a.duration)-plan.duration/30)<.15,'Render frame/audio mismatch');
- run('ffmpeg',['-v','error','-xerror','-i',p,'-map','0:v:0','-map','0:a:0','-f','null','-']);files.push(mediaRecord(p,mode==='preview'?'Full preview 540p':'YouTube master 1080p'));
- }return files;
- });
-}
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','packages/example/src/studio-v1/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
 export function currentReview(id){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
  for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
@@ -87,9 +87,9 @@ export function factoryDetail(id){
 export function factoryFile(id,n){const p=dir(id),f=folder(p),r=read(path.join(f,'review.json'));const {fingerprint,...payload}=r;insist(hash(payload)===fingerprint&&r.id===id,'Review manifest changed');const o=fs.existsSync(path.join(f,'output.json'))?read(path.join(f,'output.json')):null;
  const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return verifyRecord(rec)}
 async function prepare(id,req){
- const p=dir(id),f=folder(p),config=localConfig(ROOT);insist(!fs.existsSync(path.join(p,'LOCK.json')),'Episode locked');
+ const p=dir(id),f=folder(p),config=localConfig(ROOT);insist(req.engineVersion===3,'V2 episode: use its original branch; V3 creates new isolated episodes');const cacheDir=path.join(f,'checkpoints');insist(!fs.existsSync(path.join(p,'LOCK.json')),'Episode locked');
  insist(!fs.existsSync(path.join(f,'approval.json')),'Already approved; use Produce again');
- const assets=catalog(p);insist(assets.some(a=>a.identity==='news-host'&&a.pose==='idle'),'Approved Host idle missing from pinned local registry; restore existing Host, do not redesign');
+ const assets=catalog(p);insist(assets.some(a=>a.identity==='news-host'&&a.pose==='idle')&&assets.some(a=>a.identity==='news-host'&&a.pose==='surprised'),'Approved Host idle and surprised pose required in pinned registry; restore actual assets, do not redesign');
  const draftFile=path.join(f,'draft.json');
  status(p,'PREFLIGHT','Verify dependencies before expensive production');
  const readiness=await doctor(ROOT,config,{image:false});write(path.join(f,'preflight.json'),readiness);insist(readiness.ready,readiness.checks.filter(x=>!x.ok).map(x=>x.name+': '+x.error).join('; '));
@@ -119,25 +119,28 @@ async function prepare(id,req){
  insist(typeof config.whisperModelPath==='string'&&fs.existsSync(path.resolve(ROOT,config.whisperModelPath)),'Configure existing local Whisper model in factory.local.json');
  const alignment=path.join(f,'alignment.json');console.log(run(config.whisperPythonPath||config.pythonPath||process.env.STUDIO_PYTHON||'python3',[path.join(STUDIO,'factory-align.py'),p,path.resolve(ROOT,config.whisperModelPath),alignment],{timeout:3600000}));
  const words=read(alignment),projectInput=read(path.join(p,'project.json'));
- let board,plan,scenes=d.scenes,problem;
+ let board,plan,motionReport,scenes=d.scenes,problem;
+ const speechQA=inspectSpeech(d.script,words);write(path.join(f,'speech-qa.json'),speechQA);
  // Keep the approved-to-be script, actual WAV and artwork fixed. Repair only semantic layout/anchors.
  for(let attempt=0;attempt<3;attempt++){
   try{const revised={...d,scenes};validateDraft(revised,assets);board=buildBoard(revised,words,audio);
-   plan=planTimeline(projectInput,d.script,board,audio,index,{allowReviewCandidates:true});
-   const max=plan.scenes.flatMap(s=>s.beats).reduce((m,b)=>Math.max(m,b.duration),0);insist(max<=300,'Beat exceeds 10 seconds; refine semantic plan, not audio speed');problem=null;break;
+   const basePlan=planTimeline(projectInput,d.script,board,audio,index,{allowReviewCandidates:true});const compiled=compileMotion(basePlan,board,words,index,anchorsFor(board,index,config,cacheDir),d.sources.map(s=>s.id));plan=compiled.timeline;motionReport=compiled.report;problem=null;break;
   }catch(e){problem=e;if(attempt===2)break;
    status(p,'ALIGNMENT_REPAIR','Repair measured anchor/layout only, attempt '+(attempt+1));
-   const fix=agent('Repair only storyboard scenes. Do not change narration or add assets. Output JSON {"scenes":[...]}. First beat phrase empty; later phrases exact contiguous observed spoken words. Use meaningful beats within 10 seconds, obey current renderer bounds. Validation error: '+e.message+'\nOriginal scenes: '+JSON.stringify(scenes)+'\nActual word timings: '+JSON.stringify(words)+'\nAvailable assets: '+JSON.stringify([...index.values()].map(({id,category,identity,pose,width,height,styleFamily})=>({id,category,identity,pose,width,height,styleFamily}))),config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false});
+   const fix=agent(motionInstructions()+'\nRepair only storyboard scenes. Do not change narration or add assets. Output JSON {"scenes":[...]}. First beat phrase empty; later phrases exact contiguous observed spoken words. Use meaningful beats within 10 seconds, obey current renderer bounds. Validation error: '+e.message+'\nOriginal scenes: '+JSON.stringify(scenes)+'\nActual word timings: '+JSON.stringify(words)+'\nAvailable assets: '+JSON.stringify([...index.values()].map(({id,category,identity,pose,width,height,styleFamily})=>({id,category,identity,pose,width,height,styleFamily}))),config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false});
    scenes=fix.scenes;
   }
  }
- if(problem)throw problem;write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);
+ if(problem)throw problem;write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);write(path.join(f,'motion-qa.json'),motionReport);
  status(p,'REVIEW_RENDER','Render real scene stills and complete 540p draft');
- const stills=renderMedia(plan,audio,path.join(p,'renders/factory-stills'),'stills'),preview=renderMedia(plan,audio,path.join(p,'renders/factory-preview'),'preview');
+ const preview=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-preview'),'preview',mediaRecord,engineRecords().map(x=>x.sha256));
+ const previewFile=file(preview[0].path),renderQA=inspectRenderedVideo(previewFile);write(path.join(f,'render-qa.json'),renderQA);
+ insist(!renderQA.blocking,'Actual preview QA found long freeze/black/silence; inspect or revise affected scene');
+ const stills=previewStills(ROOT,plan,previewFile,path.join(p,'renders/factory-stills'),mediaRecord);
  const used=plan.assets.map(a=>({...mediaRecord(file(a.path),a.id),candidate:index.get(a.id)?.status==='review-candidate',category:index.get(a.id)?.category,license:index.get(a.id)?.provenance?.license??index.get(a.id)?.license??'Check existing artwork rights'}));
  const wavs=Object.entries(audio).map(([id,a])=>mediaRecord(file(a.path),'Ryan '+id));
  insist(typeof config.modelLicenseEvidence==='string'&&config.modelLicenseEvidence.trim()&&typeof config.existingArtworkLicenseEvidence==='string'&&config.existingArtworkLicenseEvidence.trim(),'Record exact Ryan and existing artwork rights in local config');
- const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,script:d.script,description:d.description,thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...['request.json','draft.json','candidates.json','audio.json','alignment.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
+ const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,script:d.script,description:d.description,thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,motionReport,speechQA,renderQA,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...['request.json','draft.json','candidates.json','audio.json','alignment.json','motion-qa.json','speech-qa.json','render-qa.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
  write(path.join(f,'review.json'),{...payload,fingerprint:hash(payload)});status(p,'REVIEW_READY','One consolidated user review of real 540p video, script, art, sources and rights');
 }
 function produce(id,received,confirmed){
@@ -147,7 +150,7 @@ function produce(id,received,confirmed){
  if(fs.existsSync(approvalFile)){insist(read(approvalFile).fingerprint===r.fingerprint,'Different package already approved')}else write(approvalFile,{fingerprint:r.fingerprint,at:new Date().toISOString(),evidence:APPROVAL_TEXT});
  status(p,'PRODUCING','Rendering approved exact review package at 1080p');
  const plan=read(path.join(p,'timeline.json')),audio=read(path.join(f,'audio.json'));currentReview(id);
- const files=renderMedia(plan,audio,path.join(p,'renders/factory-final'),'final');
+ const files=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-final'),'final',mediaRecord,engineRecords().map(x=>x.sha256));const finalQA=inspectRenderedVideo(file(files[0].path));write(path.join(f,'final-qa.json'),finalQA);insist(!finalQA.blocking,'Final render QA flagged freeze/black/silence');
  currentReview(id);
  fs.writeFileSync(path.join(f,'publication.md'),'# '+r.title+'\n\n'+r.description+'\n\nThumbnail: '+r.thumbnailConcept+'\n\nSources:\n'+r.sources.map(s=>s.url).join('\n')+'\n');
  write(path.join(f,'output.json'),{fingerprint:r.fingerprint,files,technical:'PASS: actual 1080p frame count and audio decode',creative:'540p package explicitly approved; final 1080p not independently viewed',locked:false});

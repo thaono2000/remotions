@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {request,speechAnchors,approveReview} from './factory-core.mjs';
+import {replaceTokens} from './factory-providers.mjs';
+assert.equal(request({keyword:'test',minutes:8}).minutes,8);
+assert.throws(()=>request({keyword:''}));
+assert.deepEqual(speechAnchors([{phrase:'',id:'a'},{phrase:'New rates',id:'b'}],[{word:'Hello',start:0},{word:'New',start:2},{word:'rates',start:2.4}],5),[{id:'a',at:0},{id:'b',at:2}]);
+assert.throws(()=>speechAnchors([{phrase:''},{phrase:'missing'}],[{word:'Hello',start:0}],4));
+assert.throws(()=>approveReview('a'.repeat(64),'b'.repeat(64),true));
+assert.throws(()=>approveReview('a'.repeat(64),'a'.repeat(64),false));
+assert.equal(approveReview('a'.repeat(64),'a'.repeat(64),true),true);
+const seen=new Set();assert.deepEqual(replaceTokens({a:'__SEED__',b:['__PROMPT__','fixed']},{__SEED__:3,__PROMPT__:'example'},seen),{a:3,b:['example','fixed']});assert.equal(seen.size,2);
+console.log('PASS factory unit fixtures');

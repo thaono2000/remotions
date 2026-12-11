@@ -83,7 +83,8 @@ export function factoryDetail(id){
  if(fs.existsSync(path.join(f,'output.json'))){const o=read(path.join(f,'output.json'));try{for(const r of o.files)verifyRecord(r);result.output=o}catch(e){result.outputError=e.message}}
  return result;
 }
-export function factoryFile(id,n){const d=factoryDetail(id),r=[...(d.review?.media??[]),...(d.output?.files??[])].find(x=>x.path===n);insist(r,'Media not in current review/output');return verifyRecord(r)}
+export function factoryFile(id,n){const p=dir(id),f=folder(p),r=read(path.join(f,'review.json'));const {fingerprint,...payload}=r;insist(hash(payload)===fingerprint&&r.id===id,'Review manifest changed');const o=fs.existsSync(path.join(f,'output.json'))?read(path.join(f,'output.json')):null;
+ const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return verifyRecord(rec)}
 async function prepare(id,req){
  const p=dir(id),f=folder(p),config=localConfig(ROOT);insist(!fs.existsSync(path.join(p,'LOCK.json')),'Episode locked');
  insist(!fs.existsSync(path.join(f,'approval.json')),'Already approved; use Produce again');
@@ -113,9 +114,20 @@ async function prepare(id,req){
  status(p,'ALIGNMENT','Measure actual spoken word timestamps locally');
  insist(typeof config.whisperModelPath==='string'&&fs.existsSync(path.resolve(ROOT,config.whisperModelPath)),'Configure existing local Whisper model in factory.local.json');
  const alignment=path.join(f,'alignment.json');console.log(run(config.whisperPythonPath||config.pythonPath||process.env.STUDIO_PYTHON||'python3',[path.join(STUDIO,'factory-align.py'),p,path.resolve(ROOT,config.whisperModelPath),alignment],{timeout:3600000}));
- const board=buildBoard(d,read(alignment),audio);write(path.join(p,'storyboard.json'),board);
- const plan=planTimeline(read(path.join(p,'project.json')),d.script,board,audio,index,{allowReviewCandidates:true});write(path.join(p,'timeline.json'),plan);
- const max=plan.scenes.flatMap(s=>s.beats).reduce((m,b)=>Math.max(m,b.duration),0);insist(max<=300,'Beat exceeds 10 seconds; refine semantic plan, not audio speed');
+ const words=read(alignment),projectInput=read(path.join(p,'project.json'));
+ let board,plan,scenes=d.scenes,problem;
+ // Keep the approved-to-be script, actual WAV and artwork fixed. Repair only semantic layout/anchors.
+ for(let attempt=0;attempt<3;attempt++){
+  try{const revised={...d,scenes};validateDraft(revised,assets);board=buildBoard(revised,words,audio);
+   plan=planTimeline(projectInput,d.script,board,audio,index,{allowReviewCandidates:true});
+   const max=plan.scenes.flatMap(s=>s.beats).reduce((m,b)=>Math.max(m,b.duration),0);insist(max<=300,'Beat exceeds 10 seconds; refine semantic plan, not audio speed');problem=null;break;
+  }catch(e){problem=e;if(attempt===2)break;
+   status(p,'ALIGNMENT_REPAIR','Repair measured anchor/layout only, attempt '+(attempt+1));
+   const fix=agent('Repair only storyboard scenes. Do not change narration or add assets. Output JSON {"scenes":[...]}. First beat phrase empty; later phrases exact contiguous observed spoken words. Use meaningful beats within 10 seconds, obey current renderer bounds. Validation error: '+e.message+'\nOriginal scenes: '+JSON.stringify(scenes)+'\nActual word timings: '+JSON.stringify(words)+'\nAvailable assets: '+JSON.stringify([...index.values()].map(({id,category,identity,pose,width,height,styleFamily})=>({id,category,identity,pose,width,height,styleFamily}))),config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false});
+   scenes=fix.scenes;
+  }
+ }
+ if(problem)throw problem;write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);
  status(p,'REVIEW_RENDER','Render real scene stills and complete 540p draft');
  const stills=renderMedia(plan,audio,path.join(p,'renders/factory-stills'),'stills'),preview=renderMedia(plan,audio,path.join(p,'renders/factory-preview'),'preview');
  const used=plan.assets.map(a=>({...mediaRecord(file(a.path),a.id),candidate:index.get(a.id)?.status==='review-candidate',category:index.get(a.id)?.category,license:index.get(a.id)?.provenance?.license??index.get(a.id)?.license??'Check existing artwork rights'}));
@@ -140,7 +152,11 @@ function produce(id,received,confirmed){
 async function main(){
  const [cmd,id,arg]=process.argv.slice(2);safeId(id);insist(id.startsWith('AUTO-'),'Factory only');
  if(cmd==='start'){const req=request(JSON.parse(arg));insist(!fs.existsSync(path.join(PROJECTS,id)),'Episode already exists');console.log(run(process.execPath,[path.join(STUDIO,'cli.mjs'),'new',id,req.keyword,'Research pending']));const p=dir(id);fs.mkdirSync(folder(p));write(path.join(folder(p),'request.json'),req);status(p,'CREATED','Factory episode created')}
- const p=dir(id);try{if(cmd==='start'||cmd==='resume')await prepare(id,read(path.join(folder(p),'request.json')));else if(cmd==='produce')produce(id,arg,true);else throw Error('Unknown factory action')}
- catch(e){status(p,'BLOCKED',e.message);throw e}
+ const p=dir(id),lock=path.join(folder(p),'run.lock');
+ // An interrupted server must not launch a second writer while the worker is alive.
+ if(fs.existsSync(lock)){const pid=Number(fs.readFileSync(lock,'utf8'));let alive=true;try{process.kill(pid,0)}catch(e){if(e.code==='ESRCH')alive=false}insist(!alive,'Factory worker already running; do not start a duplicate');fs.unlinkSync(lock)}
+ fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
+ try{if(cmd==='start'||cmd==='resume')await prepare(id,read(path.join(folder(p),'request.json')));else if(cmd==='produce')produce(id,arg,true);else throw Error('Unknown factory action')}
+ catch(e){status(p,'BLOCKED',e.message);throw e}finally{fs.rmSync(lock,{force:true})}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){try{await main()}catch(e){console.error('BLOCKED: '+e.message);process.exitCode=1}}

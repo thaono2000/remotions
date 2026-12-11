@@ -6,6 +6,9 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {assetIndex,safeId,validateScript,insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
+import {factoryList,factoryDetail,factoryFile,currentReview} from './factory.mjs';
+import {request as factoryRequest,approveReview} from './factory-core.mjs';
+import {localConfig} from './factory-providers.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -56,6 +59,17 @@ function sendFile(res,file,type){
   const stat=fs.statSync(file);insist(stat.isFile(),'Not a file');
   res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);
 }
+function sendFactoryMedia(req,res,file,type){
+ const size=fs.statSync(file).size,r=req.headers.range;
+ if(!r)return sendFile(res,file,type);
+ const m=/^bytes=(\d+)-(\d*)$/.exec(r);
+ const start=m?Number(m[1]):-1,end=m&&m[2]?Math.min(Number(m[2]),size-1):size-1;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||end>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+ res.writeHead(206,{'Content-Type':type,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store'});fs.createReadStream(file,{start,end}).pipe(res);
+}
+function factoryOverview(){
+ const c=localConfig(ROOT);return {episodes:factoryList(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+}
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
   insist(req.headers['content-type']?.split(';')[0]==='application/json','Expected JSON');
@@ -85,7 +99,7 @@ function episodeDetail(id){
 }
 function requireEditable(id){
   insist(!active,'Wait until the current local job finishes');
-  const dir=episodeDir(id);insist(!fs.existsSync(path.join(dir,'LOCK.json')),'Episode is LOCKED');return dir;
+  const dir=episodeDir(id);insist(!id.startsWith('AUTO-'),'Factory-managed episode; use consolidated Factory review');insist(!fs.existsSync(path.join(dir,'LOCK.json')),'Episode is LOCKED');return dir;
 }
 function smokeFiles(){
   const dir=path.join(STUDIO,'smoke-output');
@@ -102,6 +116,13 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/')return sendFile(res,path.join(WEB,'index.html'),'text/html; charset=utf-8');
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
       if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
+      if(p==='/api/factory')return json(res,200,factoryOverview());
+      if(p.startsWith('/api/factory/media/')){
+        const id=decodeURIComponent(p.slice('/api/factory/media/'.length)),name=url.searchParams.get('path');
+        const file=factoryFile(id,name);insist(/\.(png|jpg|jpeg|webp|mp4|wav)$/i.test(file),'Unsupported factory media');
+        return sendFactoryMedia(req,res,file,mime(file));
+      }
+      if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
       if(p==='/api/research')return json(res,200,researchState());
       if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
       if(p.startsWith('/api/image/')){
@@ -124,6 +145,22 @@ const server=http.createServer(async(req,res)=>{
     insist(req.method==='POST'&&req.headers['x-studio-token']===token,'Invalid local action token');
     insist(req.headers.origin==='http://127.0.0.1:'+port||req.headers.origin==='http://localhost:'+port,'Same-origin action required');
     const b=await body(req);
+    if(p==='/api/factory/start'){
+      insist(!active,'Another local job is running');
+      const input=factoryRequest(b),id='AUTO-'+crypto.randomBytes(8).toString('hex');
+      const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
+      return json(res,202,{id,job});
+    }
+    if(p==='/api/factory/resume'){
+      insist(!active,'Another local job is running');const d=factoryDetail(b.id);
+      insist(!d.review&&!d.output,'Review exists; use Approve & Produce');
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Resume',[path.join(STUDIO,'factory.mjs'),'resume',b.id])});
+    }
+    if(p==='/api/factory/produce'){
+      insist(!active,'Another local job is running');const r=currentReview(b.id);
+      approveReview(r.fingerprint,b.fingerprint,b.confirmed);
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Approve & Produce',[path.join(STUDIO,'factory.mjs'),'produce',b.id,r.fingerprint])});
+    }
     if(p==='/api/research/topic'){
       const value=normalizeTopic(b),r=loadResearch();const id=b.id??crypto.randomBytes(8).toString('hex');safeId(id);
       const existing=r.topics.findIndex(t=>t.id===id);if(b.id)insist(existing>=0,'Unknown topic');
@@ -168,7 +205,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(p==='/api/smoke-check')return json(res,202,startJob('Visual smoke test',[path.join(STUDIO,'smoke.mjs'),'check']));
     if(p==='/api/action'){
-      safeId(b.id);episodeDir(b.id);
+      safeId(b.id);episodeDir(b.id);insist(!b.id.startsWith('AUTO-'),'Use Factory for automated episodes');
       insist(allowedActions.includes(b.action),'Unsupported action');
       return json(res,202,startJob(b.id+' · '+b.action,[path.join(STUDIO,'cli.mjs'),b.action,b.id]));
     }

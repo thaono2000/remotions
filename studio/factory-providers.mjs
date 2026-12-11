@@ -4,12 +4,13 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {insist} from './core.mjs';
+import {fileDigest} from './public-media.mjs';
 export function run(cmd,args,options={}){
  const r=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:64*1024*1024,timeout:options.timeout??3600000,...options});
  insist(!r.error&&r.status===0,cmd+' failed: '+(r.error?.message||String(r.stderr??'').slice(-2500)||r.status));return r.stdout;
 }
 export const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-export const digest=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+export const digest=fileDigest;
 export function localConfig(root){const p=path.join(root,'studio/factory.local.json');return fs.existsSync(p)?read(p):{}}
 function agentEnv(){const env={...process.env};for(const k of Object.keys(env))if(/(?:API[_-]?KEY|ACCESS[_-]?TOKEN|CODEX_API_KEY)/i.test(k))delete env[k];return env}
 export function codexReady(c){
@@ -19,7 +20,7 @@ export function codexReady(c){
  // CLI may print to stderr; require positive OAuth identification from both streams.
  return cmd;
 }
-export function agent(prompt,c,trace){
+export function agent(prompt,c,trace,{requireSearch=true}={}){
  const env=agentEnv(),cmd=c.codexPath||'codex';
  insist(c.includedCodexQuota===true,'Confirm included Codex allowance; no paid fallback');
  const login=spawnSync(cmd,['login','status'],{env,encoding:'utf8',timeout:15000});
@@ -27,12 +28,12 @@ export function agent(prompt,c,trace){
  const work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-'));
  try{
  const out=path.join(work,'answer.json');
- const r=spawnSync(cmd,['-c','web_search="live"','-c','model_provider="openai"','-a','never','exec','--skip-git-repo-check','--sandbox','read-only','--json','--output-last-message',out,'-'],{cwd:work,env,input:prompt,encoding:'utf8',timeout:900000,maxBuffer:64*1024*1024});
+ const r=spawnSync(cmd,['-c','web_search="'+(requireSearch?'live':'disabled')+'"','-c','model_provider="openai"','-a','never','exec','--skip-git-repo-check','--sandbox','read-only','--json','--output-last-message',out,'-'],{cwd:work,env,input:prompt,encoding:'utf8',timeout:900000,maxBuffer:64*1024*1024});
  const events=(r.stdout??'').split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
  const searches=events.filter(e=>e.type==='item.completed'&&e.item?.type==='web_search').map(e=>({query:e.item.query??'',action:e.item.action??null}));
  fs.writeFileSync(trace,JSON.stringify({exit:r.status,searches,sourceResults:'Codex CLI trace exposes search actions, not independent verification of result URLs'},null,2));
  insist(!r.error&&r.status===0&&fs.existsSync(out),'Codex failed or quota exhausted. No paid fallback. '+(r.error?.message||String(r.stderr??'').slice(-1800)));
- insist(searches.length>0,'No actual web search events recorded');
+ if(requireSearch)insist(searches.length>0,'No actual web search events recorded');
  return JSON.parse(fs.readFileSync(out,'utf8').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
  }finally{fs.rmSync(work,{recursive:true,force:true})}
 }

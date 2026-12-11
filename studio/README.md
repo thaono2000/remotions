@@ -1,3 +1,9 @@
+## AI Video Factory — default workflow (V2 candidate)
+
+Open the existing dashboard with `node studio/app.mjs`. Factory is now the first/default page. Enter a keyword, select duration and click **Research & Generate**. The runner creates a new isolated AUTO-* episode, searches current public sources through the existing signed-in Codex CLI, writes bilingual narration and an original visual plan, generates missing reference-based assets through an audited local ComfyUI workflow, runs Ryan locally, extracts word timestamps via a local Whisper checkpoint, validates the measured Remotion timeline and produces real stills and a full 540p review video. The single review includes source coverage, script, actual artwork, WAVs and the MP4. **Approve & Produce 1080p** binds the exact package fingerprint to the user decision and renders the master. No auto LOCK or upload. No manual stage approvals for Factory episodes; the legacy CLI remains available for older episodes.
+
+One-time backend setup is required: see [AI Factory setup](docs/AI_FACTORY.md). Do not call the pipeline end-to-end verified until the actual local integration test succeeds. Source access and local model capability are not assumed.
+
 # Remotion Simplified Studio V1
 
 New production path, independent of the legacy WWI compositions. The original assets and scenes remain unchanged. Run commands from the repository root on the Mac.

@@ -1,0 +1,98 @@
+[
+  {
+    "id": "host-news-idle",
+    "category": "character-cutout",
+    "styleFamily": "R-illustrated",
+    "identity": "news-host",
+    "pose": "idle",
+    "referenceId": "scene_p3_06_schlieffen_map_action",
+    "description": "New original adult presenter, oversized off-white head, black outline, charcoal blazer, white open-collar shirt, full shoes."
+  },
+  {
+    "id": "host-news-surprised",
+    "category": "character-cutout",
+    "styleFamily": "R-illustrated",
+    "identity": "news-host",
+    "pose": "surprised",
+    "referenceId": "scene_p3_06_schlieffen_map_action",
+    "description": "Same host with raised brows, surprised mouth; preserve face and clothing; use approved idle variant as reference after review."
+  },
+  {
+    "id": "host-news-explain",
+    "category": "character-cutout",
+    "styleFamily": "R-illustrated",
+    "identity": "news-host",
+    "pose": "point",
+    "referenceId": "scene_p3_06_schlieffen_map_action",
+    "description": "Same host explanatory pose, same ground anchor; use approved idle as reference after review."
+  },
+  {
+    "id": "trump-modern-idle",
+    "category": "character-cutout",
+    "styleFamily": "R-illustrated",
+    "identity": "donald-trump-modern",
+    "pose": "idle",
+    "referenceId": "scene_p3_06_schlieffen_map_action",
+    "description": "Editorial caricature, swept light hair, navy suit, red tie; neutral expression, canonical head."
+  },
+  {
+    "id": "fed-chair-modern-idle",
+    "category": "character-cutout",
+    "styleFamily": "R-illustrated",
+    "identity": "fed-chair-modern",
+    "pose": "idle",
+    "referenceId": "scene_p3_06_schlieffen_map_action",
+    "description": "Editorial illustration of Kevin Warsh, dark hair, modern suit, neutral pose."
+  },
+  {
+    "id": "bakery-owner-idle",
+    "category": "character-cutout",
+    "styleFamily": "R-illustrated",
+    "identity": "fictional-bakery-owner",
+    "pose": "idle",
+    "referenceId": "scene_p3_06_schlieffen_map_action",
+    "description": "Fictional shop owner in apron, canonical style."
+  },
+  {
+    "id": "bg-news-studio",
+    "category": "background",
+    "styleFamily": "P-painterly-environment",
+    "description": "Illustrated news workroom, clear ground and muted palette."
+  },
+  {
+    "id": "bg-fed-meeting",
+    "category": "background",
+    "styleFamily": "P-painterly-environment",
+    "description": "Illustrative committee room; no fake real meeting or vote."
+  },
+  {
+    "id": "bg-bakery",
+    "category": "background",
+    "styleFamily": "P-painterly-environment",
+    "description": "Small modern bakery, readable ground."
+  },
+  {
+    "id": "prop-rate-dial",
+    "category": "prop",
+    "styleFamily": "R-illustrated",
+    "description": "Transparent illustrated dial, labels added by Remotion."
+  },
+  {
+    "id": "prop-oven",
+    "category": "prop",
+    "styleFamily": "R-illustrated",
+    "description": "Transparent cel-shaded bakery oven."
+  },
+  {
+    "id": "prop-thermostat",
+    "category": "prop",
+    "styleFamily": "R-illustrated",
+    "description": "Transparent thermostat analogy prop."
+  },
+  {
+    "id": "prop-phone",
+    "category": "prop",
+    "styleFamily": "R-illustrated",
+    "description": "Transparent phone with blank screen for source labels."
+  }
+]

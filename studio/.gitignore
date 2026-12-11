@@ -1,0 +1,11 @@
+projects/*/audio/
+projects/*/renders/
+projects/*/qa/
+projects/*/timeline.json
+projects/*/LOCK.json
+__pycache__/
+*.tmp
+smoke-output/
+research-local.json
+factory.local.json
+projects/AUTO-*/

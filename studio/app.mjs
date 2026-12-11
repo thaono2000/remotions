@@ -1,0 +1,222 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {spawn} from 'node:child_process';
+import {assetIndex,safeId,validateScript,insist} from './core.mjs';
+import {fileDigest} from './public-media.mjs';
+import {factoryList,factoryDetail,factoryFile,currentReview} from './factory.mjs';
+import {request as factoryRequest,approveReview} from './factory-core.mjs';
+import {localConfig} from './factory-providers.mjs';
+import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
+
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const STUDIO=path.join(ROOT,'studio'), PROJECTS=path.join(STUDIO,'projects');
+const WEB=path.join(STUDIO,'web');
+const allowedStages=['vi','en','voice','storyboard','stills','beats','preview','final'];
+const allowedActions=['voice','assets','brief-assets','plan','stills','beats','preview','final','status','verify'];
+const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+const approved=a=>['locked','approved','approved-unused'].includes(a.status);
+const token=crypto.randomBytes(24).toString('hex');
+const registry=read(path.join(ROOT,'asset-library/asset-registry.json'));
+const index=assetIndex(registry);
+const gallery=[...index.values()].filter(a=>/\.(png|jpe?g|webp)$/i.test(a.path)).map(a=>({id:a.id,category:a.category,identity:a.identity,pose:a.pose,styleFamily:a.styleFamily,status:a.status,width:a.width,height:a.height,image:'/api/image/'+encodeURIComponent(a.id),approved:approved(a)}));
+const config=read(path.join(STUDIO,'ryan.config.json'));
+const researchFile=path.join(STUDIO,'research-local.json');
+function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
+function saveResearch(data){atomicJson(researchFile,data)}
+function researchState(){
+ const r=loadResearch();return {...r,channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+}
+let active=null;
+let jobs=[];
+function contained(base,p){
+  const realBase=fs.realpathSync(base),real=fs.realpathSync(p),r=path.relative(realBase,real);
+  insist(r&&r!=='..'&&!r.startsWith('..'+path.sep)&&!path.isAbsolute(r),'Path outside allowed directory');
+  return real;
+}
+function episodeDir(id){safeId(id);return contained(PROJECTS,path.join(PROJECTS,id))}
+function listEpisodes(){
+  if(!fs.existsSync(PROJECTS))return [];
+  return fs.readdirSync(PROJECTS,{withFileTypes:true}).filter(e=>e.isDirectory()&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(e.name)).flatMap(e=>{
+    try{const dir=episodeDir(e.name),p=read(path.join(dir,'project.json'));return [{...p,locked:fs.existsSync(path.join(dir,'LOCK.json'))}]}catch{return []}
+  });
+}
+export function normalizeConfig(body){
+  safeId(body.id);
+  const topic=typeof body.topic==='string'?body.topic.trim():'',period=typeof body.period==='string'?body.period.trim():'';
+  insist(topic&&topic.length<=240&&period&&period.length<=120,'Topic and historical period are required');
+  insist(['5–8','12–15','15–20'].includes(body.duration),'Select a target duration');
+  insist(['light','balanced','high'].includes(body.humor),'Select humor level');
+  insist(body.format==='16:9','V1 only supports YouTube 16:9');
+  const content=body.content??'';insist(typeof content==='string'&&content.length<=30000,'Content must be text up to 30,000 characters');
+  return {id:body.id,topic,period,targetMinutes:body.duration,humor:body.humor,format:'16:9',language:'English',reviewLanguage:'Vietnamese',narrator:'Ryan',characterStyle:'WWI Canonical',content:content.trim()};
+}
+function atomicJson(p,value){const t=p+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';fs.writeFileSync(t,JSON.stringify(value,null,2)+'\n',{flag:'wx'});fs.renameSync(t,p)}
+function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value))}
+function sendFile(res,file,type){
+  const stat=fs.statSync(file);insist(stat.isFile(),'Not a file');
+  res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);
+}
+function sendFactoryMedia(req,res,file,type){
+ const size=fs.statSync(file).size,r=req.headers.range;
+ if(!r)return sendFile(res,file,type);
+ const m=/^bytes=(\d+)-(\d*)$/.exec(r);
+ const start=m?Number(m[1]):-1,end=m&&m[2]?Math.min(Number(m[2]),size-1):size-1;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||end>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+ res.writeHead(206,{'Content-Type':type,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store'});fs.createReadStream(file,{start,end}).pipe(res);
+}
+function factoryOverview(){
+ const c=localConfig(ROOT);return {episodes:factoryList(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+}
+function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
+async function body(req){
+  insist(req.headers['content-type']?.split(';')[0]==='application/json','Expected JSON');
+  let data='';for await(const chunk of req){data+=chunk.toString();insist(Buffer.byteLength(data)<=2*1024*1024,'Request too large')}
+  return JSON.parse(data);
+}
+function startJob(label,args,onSuccess=null){
+  insist(!active,'Another local job is running');
+  const job={id:crypto.randomBytes(8).toString('hex'),label,status:'running',log:'',started:new Date().toISOString()};
+  jobs=[job,...jobs].slice(0,20);active=job;
+  const child=spawn(process.execPath,args,{cwd:ROOT,env:process.env,stdio:['ignore','pipe','pipe']});
+  const append=x=>{job.log=(job.log+x.toString()).slice(-60000)};
+  child.stdout.on('data',append);child.stderr.on('data',append);
+  child.on('error',e=>{append(e.message);job.status='failed';active=null});
+  child.on('close',code=>{if(job.status==='failed')return;try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{job.finished=new Date().toISOString();active=null}});
+  return job;
+}
+function episodeDetail(id){
+  const dir=episodeDir(id),get=name=>read(contained(dir,path.join(dir,name)));
+  const outputs=[];
+  for(const [folder,files] of [['audio',null],['renders/stills',null],['renders/beats',null],['renders/preview',null],['renders/final',null]]){
+    const p=path.join(dir,folder);if(!fs.existsSync(p))continue;
+    for(const e of fs.readdirSync(p,{withFileTypes:true}))if(e.isFile()&&/\.(wav|mp4|png)$/i.test(e.name)){outputs.push({name:folder+'/'+e.name,url:'/api/output/'+encodeURIComponent(id)+'/'+folder+'/'+encodeURIComponent(e.name)})}
+  }
+  const project=get('project.json');
+  return {project,script:get('script.json'),storyboard:get('storyboard.json'),approvals:get('approvals.json'),research:fs.readFileSync(contained(dir,path.join(dir,'research.md')),'utf8'),locked:fs.existsSync(path.join(dir,'LOCK.json')),outputs};
+}
+function requireEditable(id){
+  insist(!active,'Wait until the current local job finishes');
+  const dir=episodeDir(id);insist(!id.startsWith('AUTO-'),'Factory-managed episode; use consolidated Factory review');insist(!fs.existsSync(path.join(dir,'LOCK.json')),'Episode is LOCKED');return dir;
+}
+function smokeFiles(){
+  const dir=path.join(STUDIO,'smoke-output');
+  return ['frame_0.png','frame_30.png','frame_60.png','frame_89.png','STUDIO-SMOKE_540p.mp4','qa.json'].filter(n=>fs.existsSync(path.join(dir,n))).map(n=>({name:n,url:'/api/smoke/'+n}));
+}
+const server=http.createServer(async(req,res)=>{
+  try{
+    const port=server.address().port;
+    insist(req.headers.host==='127.0.0.1:'+port||req.headers.host==='localhost:'+port,'Localhost only');
+    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    const url=new URL(req.url,'http://127.0.0.1:'+port),p=url.pathname;
+    if(req.method==='GET'){
+      if(p==='/')return sendFile(res,path.join(WEB,'index.html'),'text/html; charset=utf-8');
+      if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
+      if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
+      if(p==='/api/factory')return json(res,200,factoryOverview());
+      if(p.startsWith('/api/factory/media/')){
+        const id=decodeURIComponent(p.slice('/api/factory/media/'.length)),name=url.searchParams.get('path');
+        const file=factoryFile(id,name);insist(/\.(png|jpg|jpeg|webp|mp4|wav)$/i.test(file),'Unsupported factory media');
+        return sendFactoryMedia(req,res,file,mime(file));
+      }
+      if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
+      if(p==='/api/research')return json(res,200,researchState());
+      if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
+      if(p.startsWith('/api/image/')){
+        const id=decodeURIComponent(p.slice('/api/image/'.length)),a=index.get(id);
+        insist(a&&gallery.some(x=>x.id===id),'Unknown image');
+        const file=contained(ROOT,path.join(ROOT,a.path));insist(fileDigest(file)===a.sha256,'Asset hash mismatch: '+id);return sendFile(res,file,mime(file));
+      }
+      if(p.startsWith('/api/episode/'))return json(res,200,episodeDetail(decodeURIComponent(p.slice('/api/episode/'.length))));
+      if(p.startsWith('/api/smoke/')){
+        const item=smokeFiles().find(f=>f.url===p);insist(item,'Unknown smoke output');
+        const dir=path.join(STUDIO,'smoke-output');const file=contained(dir,path.join(dir,item.name));return sendFile(res,file,mime(file));
+      }
+      if(p.startsWith('/api/output/')){
+        const parts=p.slice('/api/output/'.length).split('/').map(decodeURIComponent),id=parts.shift(),name=parts.join('/');
+        const item=episodeDetail(id).outputs.find(f=>f.name===name);insist(item,'Unknown episode output');
+        const dir=episodeDir(id),file=contained(dir,path.join(dir,name));return sendFile(res,file,mime(file));
+      }
+      return json(res,404,{error:'Not found'});
+    }
+    insist(req.method==='POST'&&req.headers['x-studio-token']===token,'Invalid local action token');
+    insist(req.headers.origin==='http://127.0.0.1:'+port||req.headers.origin==='http://localhost:'+port,'Same-origin action required');
+    const b=await body(req);
+    if(p==='/api/factory/start'){
+      insist(!active,'Another local job is running');
+      const input=factoryRequest(b),id='AUTO-'+crypto.randomBytes(8).toString('hex');
+      const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
+      return json(res,202,{id,job});
+    }
+    if(p==='/api/factory/resume'){
+      insist(!active,'Another local job is running');const d=factoryDetail(b.id);
+      insist(!d.review&&!d.output,'Review exists; use Approve & Produce');
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Resume',[path.join(STUDIO,'factory.mjs'),'resume',b.id])});
+    }
+    if(p==='/api/factory/produce'){
+      insist(!active,'Another local job is running');const r=currentReview(b.id);
+      approveReview(r.fingerprint,b.fingerprint,b.confirmed);
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Approve & Produce',[path.join(STUDIO,'factory.mjs'),'produce',b.id,r.fingerprint])});
+    }
+    if(p==='/api/research/topic'){
+      const value=normalizeTopic(b),r=loadResearch();const id=b.id??crypto.randomBytes(8).toString('hex');safeId(id);
+      const existing=r.topics.findIndex(t=>t.id===id);if(b.id)insist(existing>=0,'Unknown topic');
+      const entry={...value,id};if(existing>=0)r.topics[existing]=entry;else r.topics.push(entry);saveResearch(r);return json(res,200,{id});
+    }
+    if(p==='/api/research/evidence'){
+      const r=loadResearch(),t=r.topics.find(t=>t.id===b.id);insist(t,'Unknown topic');insist(t.evidence.length<30,'Evidence limit');
+      t.evidence.push(normalizeEvidence(b.evidence));saveResearch(r);return json(res,200,{saved:true});
+    }
+    if(p==='/api/research/study'){
+      const value=normalizeStudy(b),r=loadResearch();const id=crypto.randomBytes(8).toString('hex');r.studies.push({...value,id});saveResearch(r);return json(res,200,{id});
+    }
+    if(p==='/api/research/import'){
+      insist(Array.isArray(b.topics??[])&&Array.isArray(b.studies??[])&&(b.topics??[]).length<=50&&(b.studies??[]).length<=100,'Invalid import');
+      const topics=(b.topics??[]).map(t=>({...normalizeTopic(t),id:crypto.randomBytes(8).toString('hex')}));
+      const studies=(b.studies??[]).map(t=>({...normalizeStudy(t),id:crypto.randomBytes(8).toString('hex')}));
+      const r=loadResearch();r.topics.push(...topics);r.studies.push(...studies);saveResearch(r);return json(res,200,{topics:topics.length,studies:studies.length});
+    }
+    if(p==='/api/research/refresh'){
+      const key=b.kind==='trends'?'trends':b.id;
+      const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);return json(res,200,value);
+    }
+    if(p==='/api/new'){
+      const c=normalizeConfig(b);insist(!fs.existsSync(path.join(PROJECTS,c.id)),'Episode already exists');
+      let brief=null;
+      if(b.researchTopicId){const r=loadResearch(),t=r.topics.find(t=>t.id===b.researchTopicId);insist(t,'Research topic not found');brief=makeBrief(t,r.studies.filter(s=>(b.studyIds??[]).includes(s.id)));}
+      const job=startJob('Create '+c.id,[path.join(STUDIO,'cli.mjs'),'new',c.id,c.topic,c.period],()=>{
+        const dir=episodeDir(c.id),file=path.join(dir,'project.json'),project=read(file);
+        atomicJson(file,{...project,productionBrief:{...c,...(brief?{research:brief.research,hook:brief.hook,thumbnail:brief.thumbnail}:{})}});
+        const notes=path.join(dir,'research.md');
+        if(c.content||brief)fs.appendFileSync(notes,'\n## Draft content / ý tưởng\n\n'+c.content+'\n'+(brief?'\n## Research evidence and reference lessons\n\n'+JSON.stringify(brief.research,null,2)+'\n':''));
+        if(brief)atomicJson(path.join(dir,'research-brief.json'),{...brief,topic:c.topic,period:c.period,content:c.content});
+      });return json(res,202,job);
+    }
+    if(p==='/api/save'){
+      const dir=requireEditable(b.id);
+      if(b.kind==='script'){validateScript(b.value,false);atomicJson(contained(dir,path.join(dir,'script.json')),b.value)}
+      else if(b.kind==='storyboard'){insist(Array.isArray(b.value?.scenes),'Storyboard requires scenes array');atomicJson(contained(dir,path.join(dir,'storyboard.json')),b.value)}
+      else if(b.kind==='research'){insist(typeof b.value==='string','Research must be text');fs.writeFileSync(contained(dir,path.join(dir,'research.md')),b.value)}
+      else throw Error('Unsupported edit');
+      return json(res,200,{saved:true});
+    }
+    if(p==='/api/smoke-check')return json(res,202,startJob('Visual smoke test',[path.join(STUDIO,'smoke.mjs'),'check']));
+    if(p==='/api/action'){
+      safeId(b.id);episodeDir(b.id);insist(!b.id.startsWith('AUTO-'),'Use Factory for automated episodes');
+      insist(allowedActions.includes(b.action),'Unsupported action');
+      return json(res,202,startJob(b.id+' · '+b.action,[path.join(STUDIO,'cli.mjs'),b.action,b.id]));
+    }
+    if(p==='/api/approve'){
+      requireEditable(b.id);insist(allowedStages.includes(b.stage),'Unknown approval stage');
+      insist(b.confirmed===true&&typeof b.evidence==='string'&&b.evidence.trim().length>=8&&b.evidence.length<=2000,'Explicit review confirmation and evidence required');
+      return json(res,202,startJob(b.id+' · approve '+b.stage,[path.join(STUDIO,'cli.mjs'),'approve',b.id,b.stage,b.evidence]));
+    }
+    return json(res,404,{error:'Not found'});
+  }catch(e){if(!res.headersSent)json(res,400,{error:e.message});else res.destroy()}
+});
+const port=Number(process.env.STUDIO_PORT||4317);
+insist(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid STUDIO_PORT');
+server.listen(port,'127.0.0.1',()=>console.log('Remotion Simplified Studio: http://127.0.0.1:'+port+'\nSeparate dashboard; leave this terminal open. Ctrl+C to stop.'));

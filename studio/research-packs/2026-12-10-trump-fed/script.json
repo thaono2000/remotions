@@ -1,0 +1,52 @@
+{
+  "groups": [
+    {
+      "id": "G01",
+      "vi": "Cái… CÁI GÌ CƠ?! Nếu bạn nghĩ cáo buộc mới nhất của Trump chỉ là một màn tranh cãi chính trị thông thường, thì bạn đang bỏ lỡ bức tranh lớn hơn. Nào, để tôi giúp bạn chữa cái brainrot đó. Ngày 9/12, Trump muốn giảm lãi suất nhưng Fed lại tăng. Tại sao tổng thống không thể gọi điện và ra lệnh giảm lãi suất?",
+      "en": "What—WHAT?! If you think Trump's latest accusation is just another random political rant, you're missing the bigger picture. Alright, let's cure that brain rot. On December ninth, President Trump wanted lower interest rates. The Federal Reserve went in the opposite direction. So why can't the president just pick up the phone and order a rate cut?",
+      "direction": "Surprised double What; playful brain rot tag; shift into curious reporting."
+    },
+    {
+      "id": "G02",
+      "vi": "Ngày 9/12/2026, Fed nâng phạm vi lãi suất mục tiêu thêm 0,25 điểm phần trăm, lên 4 đến 4,25%. Trump sau đó đăng bài trên Truth Social cáo buộc Fed gây hại cho nền kinh tế. Fed giải thích rằng họ muốn kiềm chế lạm phát. Hãy phân biệt quyết định đã được xác nhận với lời cáo buộc: phát biểu đó không chứng minh Fed cố tình phá hoại nền kinh tế.",
+      "en": "First, separate the decision from the accusation. On December ninth, twenty twenty-six, the Fed raised its target range by a quarter of a percentage point, to four through four and a quarter percent. Trump then accused the central bank of harming the economy in a Truth Social post. The Fed's stated concern was inflation. The accusation itself doesn't establish an intention to sabotage the economy.",
+      "direction": "Clear reporting, deliberate numbers; distinguish fact from allegation."
+    },
+    {
+      "id": "G03",
+      "vi": "Hãy tưởng tượng bạn mở tiệm bánh, muốn mua thêm lò nướng nhưng phải vay tiền. Vay rẻ hơn có thể giúp mở rộng kinh doanh. Vay đắt hơn thì lò mới có thể phải chờ. Cộng hàng triệu quyết định tương tự lại, chúng ta thấy vì sao lãi suất quan trọng. Nhưng Fed không đặt mức lãi suất cụ thể cho mọi khoản vay: ngân hàng, rủi ro tín dụng và thị trường cũng có vai trò. Chiếc lò không đi kèm mã giảm giá thần kỳ từ Fed.",
+      "en": "Imagine you own a bakery. You want another oven, but you'll need a loan. If borrowing is cheaper, expanding might make sense. If borrowing is expensive, that shiny new oven might have to wait. Multiply decisions like that across millions of households and businesses, and you can see why interest rates matter. But the Fed doesn't set the exact rate on every mortgage or business loan. Banks, credit risk, and financial markets have a say, too. Sadly, the oven does not come with a magic Federal Reserve discount code.",
+      "direction": "Conversational analogy; dry punchline."
+    },
+    {
+      "id": "G04",
+      "vi": "Vậy tại sao không giảm lãi suất mãi? Tín dụng rẻ có thể khuyến khích chi tiêu. Nếu nhu cầu tăng nhanh hơn nguồn cung, giá có thể tăng. Tăng lãi suất có thể giảm sức ép lạm phát bằng cách làm chậm vay và chi tiêu, nhưng cũng có thể khiến tăng trưởng và tuyển dụng chậm lại. Hiệu ứng cần thời gian. Fed không có công tắc lập tức làm thực phẩm rẻ hơn. Nó giống bộ điều nhiệt trong một tòa nhà rất phức tạp.",
+      "en": "So why not just keep cutting rates forever? Cheaper credit can encourage more spending. If demand grows faster than the economy can supply goods and services, prices can rise. Higher rates can take some pressure off inflation by slowing borrowing and spending. The trade-off? Growth and hiring can slow, too. And there is no magical button that instantly makes groceries cheaper after a Fed meeting. Monetary policy works with delays. Think of it less like a light switch and more like a thermostat in a very large, very complicated building.",
+      "direction": "Comic question then balanced explanation. Emphasize trade-off."
+    },
+    {
+      "id": "G05",
+      "vi": "Quốc hội giao cho Fed các mục tiêu trong đó có ổn định giá cả và việc làm tối đa, cùng quyền độc lập trong thực hiện chính sách tiền tệ. Tổng thống đề cử lãnh đạo và thành viên hội đồng theo quy trình có sự phê chuẩn của Thượng viện, nhưng không trực tiếp quyết định mức lãi suất mỗi cuộc họp. Quyết định này do FOMC thực hiện. Nhà Trắng và Fed có trách nhiệm khác nhau.",
+      "en": "Here's where economics becomes politics. Congress gave the Federal Reserve goals that include stable prices and maximum employment, along with independence in how it carries out monetary policy. The president nominates governors and the chair through a process involving Senate confirmation. But the president does not personally set the policy rate at each meeting. Those decisions are made by the Federal Open Market Committee, or F-O-M-C. The White House and the Fed have different responsibilities. That's the distinction at the heart of this story.",
+      "direction": "Explain F-O-M-C as individual letters; neutral."
+    },
+    {
+      "id": "G06",
+      "vi": "Điều đó không có nghĩa Fed luôn đúng hay tổng thống không được chỉ trích. Người ủng hộ giảm lãi suất lo chi phí vay cản trở mua nhà và đầu tư. Người ủng hộ thắt chặt lo lạm phát kéo dài làm suy giảm sức mua. Cả hai vấn đề cần được xem xét dựa trên dữ liệu. Một bài đăng và một quyết định tăng lãi suất không đủ để dự báo chính xác điều gì sẽ xảy ra.",
+      "en": "None of that means the Fed is always right, or that a president is forbidden from criticizing it. The case for lower rates is that expensive credit can discourage home buying and business investment. The case for tighter policy is that persistent inflation can erode purchasing power and become harder to control. Both concerns matter. The real question is what the data say about those competing objectives. One social media post and one rate decision cannot tell us exactly what will happen next.",
+      "direction": "Thoughtful, even-handed; no prediction."
+    },
+    {
+      "id": "G07",
+      "vi": "Các khoản vay mới, tiền tiết kiệm và chi phí vốn của doanh nghiệp có thể chịu tác động. Nhưng khoản vay lãi suất cố định đang tồn tại không tự động đổi lãi suất sau một cuộc họp Fed. Tác động phụ thuộc hợp đồng, ngân hàng và thị trường. Một quyết định tại Washington phải qua nhiều tầng mới tới ví tiền của bạn.",
+      "en": "Outside Washington, new borrowing can be affected by financial conditions. Savers may see changes in the returns they earn. Businesses reconsider the cost of funding an expansion. An existing fixed-rate loan, however, doesn't automatically change its rate just because the Fed held a meeting. The effects depend on the lender, the contract, and wider markets. A decision in Washington can travel through quite a few layers before it reaches your wallet.",
+      "direction": "Relatable, precise, no financial recommendations."
+    },
+    {
+      "id": "G08",
+      "vi": "Trump chỉ trích Fed sau khi Fed tăng lãi suất. Fed giải thích bằng mục tiêu kiềm chế lạm phát. Tổng thống không trực tiếp đặt lãi suất vì Fed có quyền độc lập trong thực hiện chính sách tiền tệ. Đánh giá hiệu quả cần dữ liệu tiếp theo. Lần tới thấy tiêu đề Trump đối đầu Fed, hãy phân biệt lời cáo buộc, quyết định thực tế và bằng chứng về tác động. Brainrot: đã giảm bớt.",
+      "en": "So Trump criticized the Fed after it raised rates. The Fed explained its decision in terms of inflation concerns. And Congress gave the central bank operational independence, which is why the president cannot simply set that rate. Whether the policy achieves its objectives requires subsequent evidence. Next time a Trump-versus-the-Fed headline pops up, remember three things: the claim, the actual decision, and the evidence about its effects. Brain rot: slightly reduced.",
+      "direction": "Three rhythmic stresses; dry signature callback."
+    }
+  ]
+}

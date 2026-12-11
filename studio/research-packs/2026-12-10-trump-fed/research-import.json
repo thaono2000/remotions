@@ -1,0 +1,85 @@
+{
+  "topics": [
+    {
+      "title": "Trump vs. the Fed: Why Can't the President Just Cut Interest Rates?",
+      "period": "United States, December 2026",
+      "kind": "Current affairs / economics explained",
+      "content": "Phân biệt cáo buộc Trump và quyết định Fed ngày 9/12; giải thích lãi suất bằng tiệm bánh, khoản vay, bộ điều nhiệt; FOMC và quyền độc lập; chi phí vay, lạm phát và tác động đến đời sống; kết bằng claim/decision/evidence. Ryan English, review VI. Không quy kết động cơ. YouTube có video thời sự, Truth Social có bản lưu, X chưa xác minh. Không gọi là top trending.",
+      "hook": "What—WHAT?! If you think Trump's latest accusation is just another random political rant, you're missing the bigger picture. Alright, let's cure that brain rot. On December ninth, President Trump wanted lower interest rates. The Federal Reserve went in the opposite direction. So why can't the president just pick up the phone and order a rate cut?",
+      "thumbnail": "WHO CONTROLS RATES? — Trump and Fed committee with a rate dial",
+      "ratings": {
+        "demand": 3,
+        "fit": 5,
+        "longevity": 5,
+        "feasibility": 3,
+        "competition": 4
+      },
+      "evidence": [
+        {
+          "platform": "Truth Social",
+          "url": "https://www.trumpstruth.org/statuses/43919",
+          "title": "Trump's Dec 9 post — independent archive",
+          "note": "Archive of allegation; not proof of motive. Direct live platform and engagement not verified.",
+          "observedAt": "2026-12-10",
+          "eventDate": "2026-12-09",
+          "metric": ""
+        },
+        {
+          "platform": "Primary source",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+          "title": "FOMC statement Dec 9",
+          "note": "Official quarter-point hike, target 4–4.25%.",
+          "observedAt": "2026-12-10",
+          "eventDate": "2026-12-09",
+          "metric": ""
+        },
+        {
+          "platform": "Other",
+          "url": "https://www.marketscreener.com/news/fed-raises-rates-by-quarter-percentage-point-sees-multiple-hikes-in-2027-ce7850dbda8af326",
+          "title": "Reuters — Fed rate decision",
+          "note": "Independent reporting of decision and call for cut.",
+          "observedAt": "2026-12-10",
+          "eventDate": "2026-12-09",
+          "metric": ""
+        },
+        {
+          "platform": "Other",
+          "url": "https://apnews.com/article/0fc218e17a32a2ec3a4d9d17aee0137b",
+          "title": "AP — Fed raises rates despite pressure",
+          "note": "Independent reporting on inflation rationale and criticism.",
+          "observedAt": "2026-12-10",
+          "eventDate": "2026-12-09",
+          "metric": ""
+        },
+        {
+          "platform": "YouTube",
+          "url": "https://www.youtube.com/watch?v=1IhwmApDcO4",
+          "title": "ABC News — Trump presses Fed to cut rates",
+          "note": "Metadata observed; not proof of platform-wide trending.",
+          "observedAt": "2026-12-10",
+          "eventDate": "2026-12-09",
+          "metric": ""
+        },
+        {
+          "platform": "Primary source",
+          "url": "https://www.federalreserve.gov/aboutthefed/fedexplained/monetary-policy.htm",
+          "title": "Fed — monetary policy",
+          "note": "Institutional goals and policy mechanism.",
+          "observedAt": "2026-12-10",
+          "eventDate": "Background",
+          "metric": ""
+        },
+        {
+          "platform": "Primary source",
+          "url": "https://www.federalreserve.gov/faqs/about_12799.htm",
+          "title": "Fed — independence",
+          "note": "Operational independence and goals.",
+          "observedAt": "2026-12-10",
+          "eventDate": "Background",
+          "metric": ""
+        }
+      ]
+    }
+  ],
+  "studies": []
+}

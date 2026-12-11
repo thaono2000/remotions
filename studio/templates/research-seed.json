@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "topics": [
+    {
+      "id": "christmas-truce-1914",
+      "title": "The Christmas Truce of 1914",
+      "period": "Western Front, December 1914",
+      "kind": "Seasonal / history",
+      "content": "Mở bằng nghịch lý những người lính đối địch tạm ngừng chiến đấu giữa mùa đông 1914. Giải thích bối cảnh, các cuộc đình chiến tự phát ở một số khu vực, việc hát, trao đổi quà và gặp gỡ; phân biệt lời kể về bóng đá với huyền thoại một trận đấu chung. Vì sao đình chiến không lan ra toàn chiến tuyến và chiến tranh tiếp tục? Kết thúc bằng sự tương phản giữa nhân tính và chiến tranh. 5–8 phút; Ryan; nhân vật WWI gốc, cần kiểm tra asset mùa đông. Không dùng lời thoại hư cấu như lời trích dẫn thật.",
+      "hook": "For a brief moment in the winter of 1914, some soldiers stopped fighting the people they had been told were their enemies.",
+      "thumbnail": "CHRISTMAS, 1914",
+      "ratings": {
+        "demand": 3,
+        "fit": 5,
+        "longevity": 4,
+        "feasibility": 5,
+        "competition": 3
+      },
+      "evidence": [
+        {
+          "platform": "Primary source",
+          "url": "https://www.theworldwar.org/learn/about-wwi/christmas-during-world-war-i",
+          "title": "National WWI Museum — Christmas During World War I",
+          "observedAt": "2026-12-10T00:00:00+07:00",
+          "eventDate": "December 1914",
+          "metric": "",
+          "note": "Historical context and limited scope; seasonal idea, not verified platform trending."
+        },
+        {
+          "platform": "Primary source",
+          "url": "https://www.nam.ac.uk/explore/christmas-ww1",
+          "title": "National Army Museum — A First World War Christmas",
+          "observedAt": "2026-12-10T00:00:00+07:00",
+          "eventDate": "December 1914",
+          "metric": "",
+          "note": "Historical background; verify anecdotes before scripting."
+        }
+      ]
+    }
+  ],
+  "studies": [],
+  "feeds": {}
+}

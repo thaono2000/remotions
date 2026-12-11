@@ -3,7 +3,7 @@ export const PLATFORMS=['Google','YouTube','X','TikTok','Truth Social','Reddit',
 export const APPROVAL_TEXT='I reviewed the complete script, actual artwork, Ryan audio, visual preview and rights, and approve production of this exact package.';
 const text=(s,max)=>{insist(typeof s==='string'&&s.trim()&&s.length<=max,'Missing or excessive text');return s.trim()};
 export function request(b){
- return {engineVersion:3,keyword:text(b.keyword,300),minutes:[5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
+ return {engineVersion:3,keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
 }
 export function validateDraft(d,catalog){
  insist(d&&typeof d==='object','Draft object required');

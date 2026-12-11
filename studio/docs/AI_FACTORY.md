@@ -25,3 +25,7 @@ Remote validation is syntax parsing and pure unit fixtures only. No local provid
 References: Codex CLI https://learn.chatgpt.com/docs/cli/reference ; ComfyUI example https://github.com/Comfy-Org/ComfyUI/blob/master/script_examples/websockets_api_example.py .
 
 Preflight: run `node studio/factory-doctor.mjs` once after configuring the providers. It checks executables, auth mode, local checkpoints/dependencies, workflow placeholders, ComfyUI connectivity and presence of rights evidence, but not inference quality or quota balance. The preparation worker runs the dependency check before research; it checks the image backend if new images are required. The actual 540p review is required before the single final-production approval.
+
+## V3 branch addendum
+
+Read [AI_FACTORY_V3.md](AI_FACTORY_V3.md). It is authoritative for V3 workflow and animation. V2-era setup below remains the provider contract. The new fields poseAnchorFile, researchConcurrency and parallelLocalStages are optional; no provider is presumed configured. Use v3-check.mjs for local acceptance.

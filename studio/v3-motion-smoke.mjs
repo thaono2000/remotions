@@ -21,8 +21,8 @@ for(const a of all){const p=path.join(root,a.path);insist(digest(p)===a.sha256,'
 const sequences=[
  {start:idle,next:surprise,title:'WHAT—WHAT?!',template:'signature'},
  {start:surprise,next:talk,title:'THE QUESTION',template:'reaction'},
- {start:talk,next:point,title:'THE EVIDENCE',template:'reaction'},
- {start:point,next:explain,title:'THE EXPLANATION',template:'reaction'},
+ {start:talk,next:point,title:'THE EVIDENCE',template:'data'},
+ {start:point,next:explain,title:'THE EXPLANATION',template:'timeline'},
  {start:explain,next:skeptical,title:'CHECK THE CLAIM',template:'reaction'},
  {start:skeptical,next:idle,title:'BRAIN ROT: REDUCED',template:'reaction'}
 ];
@@ -30,12 +30,12 @@ const beats=[],groups=[],words={};
 for(let i=0;i<sequences.length;i++){
  const s=sequences[i],gid='G'+(i+1),actor={role:'host',path:s.start.path,width:s.start.width,heightPx:s.start.height,x:.32,ground:.90,height:.58,enterFrames:0,flip:false,label:'',pose:null};
  beats.push({id:gid+'-B',from:i*90,duration:90,meaning:s.title,background:bg.path,title:s.title,camera:{scale:1,x:0,y:0},actors:[actor],props:[],overlays:[]});
- groups.push({id:gid,beats:[{at:0,actors:[{role:'host',asset:s.start.id}],motion:{template:s.template,actions:[{kind:'pose',role:'host',asset:s.next.id,phrase:'reaction',reason:'Test exact registered reaction pose'},{kind:'headline',phrase:'payoff',seconds:.3,reason:'Reveal the next semantic cue'}]}}]});
+ groups.push({id:gid,beats:[{at:0,actors:[{role:'host',asset:s.start.id}],motion:{template:s.template,actions:[{kind:'pose',role:'host',asset:s.next.id,phrase:'reaction',reason:'Test exact registered reaction pose'},{kind:'headline',phrase:'payoff',seconds:.3,reason:'Reveal the next semantic cue'},...(s.template==='data'?[{kind:'data-bars',heading:'TEST VALUES ONLY',unit:'Diagnostic units',items:[{label:'A',value:2,display:'2'},{label:'B',value:4,display:'4'}],sourceId:'FIXTURE',x:.58,y:.30,phrase:'reaction',seconds:.7,reason:'Test progressive data geometry'}]:s.template==='timeline'?[{kind:'timeline-steps',heading:'TEST EVENTS ONLY',items:[{label:'Step 1',detail:'Establish'},{label:'Step 2',detail:'Explain'}],sourceId:'FIXTURE',x:.58,y:.30,phrase:'reaction',seconds:.7,reason:'Test staged timeline reveal'}]:[])]}}]});
  // Explicit diagnostic timing fixture, NOT a fabricated real narration transcript.
  words[gid]=[{word:'reaction',start:.45},{word:'payoff',start:1.15}];
 }
 const base={schemaVersion:1,episode:'V3-MOTION-SMOKE',fps:30,width:1920,height:1080,duration:540,scenes:[{id:'V3SMOKE',from:0,duration:540,beats,audio:[]}],assets:[{id:bg.id,path:bg.path,sha256:bg.sha256}]};
-const {timeline,report}=compileMotion(base,{scenes:[{id:'V3SMOKE',groups}]},words,index,anchors,[]);
+const {timeline,report}=compileMotion(base,{scenes:[{id:'V3SMOKE',groups}]},words,index,anchors,['FIXTURE']);
 const output=path.join(root,'studio/v3-smoke-output',new Date().toISOString().replace(/[:.]/g,'-'));fs.mkdirSync(output,{recursive:true});
 const video=path.join(output,'HOST_MOTION_V3_540p.mp4');
 withPublicMedia(root,timeline,[],({publicDir,props})=>run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','render',entry,'STUDIO-V3SMOKE',video,'--public-dir='+publicDir,'--props='+props,'--scale=0.5','--codec=h264','--muted','--concurrency=2','--overwrite'],{cwd:example,timeout:3600000}));

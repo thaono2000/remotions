@@ -15,9 +15,9 @@ try{
  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;try{const r=await fetch(base,{signal:AbortSignal.timeout(500)});if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert.ok(ready,'Dashboard failed to start: '+log);
  const response=await fetch(base);assert.match(await response.text(),/Remotion Simplified Studio/);
- const js=await (await fetch(base+'/app.js')).text();assert.match(js,/Trending Research/);assert.match(js,/Channel Research/);assert.match(js,/content-idea/);assert.match(js,/Research &amp; Generate/);assert.match(js,/Approve &amp; Produce/);
+ const js=await (await fetch(base+'/app.js')).text();assert.match(js,/Trending Research/);assert.match(js,/Channel Research/);assert.match(js,/content-idea/);assert.match(js,/Research &amp; Generate/);assert.match(js,/Approve &amp; Produce/);assert.match(js,/Apply targeted revision/);assert.match(js,/Factory V3/);
  const state=await (await fetch(base+'/api/state')).json();assert.ok(state.gallery.length>0);assert.ok(state.token);
- const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
+ const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.worker.running,'boolean');assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
  const research=await (await fetch(base+'/api/research')).json();assert.ok(research.channels.length>=5);assert.ok(Array.isArray(research.topics));assert.ok(Array.isArray(research.patterns));
  const a=state.gallery.find(x=>x.id==='british_wwi_officer_meme_character');assert.ok(a);
  const image=await fetch(base+a.image);assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);const pixels=Buffer.from(await image.arrayBuffer());assert.equal(pixels.subarray(0,8).toString('hex'),'89504e470d0a1a0a');

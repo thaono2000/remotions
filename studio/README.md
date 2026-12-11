@@ -1,3 +1,7 @@
+## AI Video Factory V3 — isolated development branch
+
+See [V3 architecture and motion acceptance](docs/AI_FACTORY_V3.md). Start with `node studio/v3-check.mjs --motion --doctor` once dependencies are configured. The default Factory tab now supports a 45-second pilot, consolidated review, targeted revision and full publication output. Legacy V2 instructions below are historical; V3 uses its own renderer and AUTO-V3 projects.
+
 ## AI Video Factory — default workflow (V2 candidate)
 
 Open the existing dashboard with `node studio/app.mjs`. Factory is now the first/default page. Enter a keyword, select duration and click **Research & Generate**. The runner creates a new isolated AUTO-* episode, searches current public sources through the existing signed-in Codex CLI, writes bilingual narration and an original visual plan, generates missing reference-based assets through an audited local ComfyUI workflow, runs Ryan locally, extracts word timestamps via a local Whisper checkpoint, validates the measured Remotion timeline and produces real stills and a full 540p review video. The single review includes source coverage, script, actual artwork, WAVs and the MP4. **Approve & Produce 1080p** binds the exact package fingerprint to the user decision and renders the master. No auto LOCK or upload. No manual stage approvals for Factory episodes; the legacy CLI remains available for older episodes.

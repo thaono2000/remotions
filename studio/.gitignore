@@ -9,3 +9,5 @@ smoke-output/
 research-local.json
 factory.local.json
 projects/AUTO-*/
+factory-library.local.json
+factory-worker.lock

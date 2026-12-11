@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {insist} from './core.mjs';
+import {run} from './factory-providers.mjs';
+const time=ms=>{const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0')};
+export function subtitles(plan,words){
+ const cues=[];let prev=0;
+ for(const s of plan.scenes)for(const a of s.audio){
+  const base=(s.from+a.from)/30,end=base+a.duration/30,list=words[a.id];insist(Array.isArray(list)&&list.length,'Missing subtitle word timestamps');
+  let batch=[];
+  const flush=()=>{if(!batch.length)return;const start=Math.max(prev,Math.round((base+batch[0].start)*1000)),stop=Math.min(Math.round(end*1000),Math.round((base+batch[batch.length-1].end)*1000));const text=batch.map(w=>w.word.trim()).join(' ').replace(/\s+/g,' ').replace(/[<>]/g,'').trim();if(stop>start&&text){cues.push({start,stop,text});prev=stop}batch=[]};
+  for(const w of list){insist(typeof w.word==='string'&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.end>=w.start,'Invalid subtitle timestamp');
+   if(batch.length&&(batch.length>=11||w.end-batch[0].start>4.8||batch.map(x=>x.word).join('').length+w.word.length>80))flush();batch.push(w);
+  }flush();
+ }
+ insist(cues.length,'No subtitle cues');return cues.map((c,i)=>(i+1)+'\n'+time(c.start)+' --> '+time(c.stop)+'\n'+c.text+'\n').join('\n');
+}
+const stamp=f=>{const s=Math.floor(f/30);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+export function chapters(plan){
+ const result=[];let last=-300;
+ for(const s of plan.scenes){if(s.from-last<300||plan.duration-s.from<300)continue;const label=(s.beats[0].title||s.beats[0].meaning||s.id).replace(/\s+/g,' ').slice(0,70);result.push(stamp(s.from)+' '+label);last=s.from}
+ return result.length>=3?result.join('\n')+'\n':'No valid automatic YouTube chapters (need at least three sections of 10s or more).\n';
+}
+export function exportDraft(plan,words,d,video,out,record){
+ fs.mkdirSync(out,{recursive:true});
+ const captions=path.join(out,'SUBTITLES_EN.srt'),chapter=path.join(out,'CHAPTERS.txt'),meta=path.join(out,'TITLE_DESCRIPTION.md'),source=path.join(out,'SOURCES.md'),thumb=path.join(out,'THUMBNAIL.png');
+ fs.writeFileSync(captions,subtitles(plan,words));fs.writeFileSync(chapter,chapters(plan));
+ fs.writeFileSync(meta,'# '+d.title+'\n\n'+d.description+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+chapters(plan));
+ fs.writeFileSync(source,'# Sources\n\n'+d.sources.map(s=>'- '+s.id+' — '+s.title+' — '+s.url+'\n  '+s.note+'\n  Observed: '+s.observedAt).join('\n')+'\n');
+ // Select a readable title/pose from actual rendered footage. No invented art.
+ const candidates=plan.scenes.flatMap(s=>s.beats.map(b=>({s,b}))).filter(({b})=>b.title&&b.duration>=45);
+ const chosen=candidates.find(({b})=>b.actors.length>0)||candidates[0]||{s:plan.scenes[0],b:plan.scenes[0].beats[0]};
+ const frame=chosen.s.from+chosen.b.from+chosen.b.duration-1;
+ run('ffmpeg',['-v','error','-y','-ss',(frame/30).toFixed(6),'-i',video,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-threads','1',thumb]);
+ insist(fs.statSync(thumb).size>0,'Missing frame-derived thumbnail');
+ return [record(thumb,'Frame-derived thumbnail 1280×720'),record(captions,'English subtitles — measured ASR'),record(chapter,'Chapters'),record(meta,'Title and description'),record(source,'Sources')];
+}
+export function exportFinal(review,root,out,qa,record){
+ const files=[];for(const r of review.media.filter(x=>/\/factory-publish\//.test(x.path))){
+  const src=path.join(root,r.path),dest=path.join(out,path.basename(src));fs.copyFileSync(src,dest);files.push(record(dest,r.label));
+ }
+ const p=path.join(out,'QA_REPORT.json');fs.writeFileSync(p,JSON.stringify(qa,null,2)+'\n');files.push(record(p,'Technical and motion QA'));return files;
+}

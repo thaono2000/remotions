@@ -4,7 +4,7 @@ import {actorBox,actorState,propState,cameraState} from '../packages/example/src
 const raw=new Uint8Array(10*10*4);for(let y=2;y<8;y++)for(let x=2;x<7;x++)raw[(y*10+x)*4+3]=255;
 const anchor=alphaAnchor(raw,10,10);assert.equal(anchor.anchorX,4.5);assert.equal(anchor.anchorY,8);assert.equal(anchor.visibleHeight,6);
 const words=[{word:'What',start:0},{word:'really',start:1},{word:'happened',start:1.2},{word:'next',start:3}];
-assert.equal(phraseFrame('really happened',words,0,120),30);
+assert.equal(phraseFrame('really happened',words,0,120),30);assert.equal(phraseFrame('really happened',words,0,120,1),36);
 assert.throws(()=>phraseFrame('missing',words,0,120));
 assert.throws(()=>phraseFrame('What',[...words,{word:'What',start:2}],0,120));
 const a={x:.5,ground:.9,height:.5,flip:false,art:{width:10,height:10,...anchor}};

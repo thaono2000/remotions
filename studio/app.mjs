@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {assetIndex,safeId,validateScript,insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
-import {factoryList,factoryDetail,factoryFile,currentReview} from './factory.mjs';
+import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
@@ -68,9 +68,9 @@ function sendFactoryMedia(req,res,file,type){
  res.writeHead(206,{'Content-Type':type,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store'});fs.createReadStream(file,{start,end}).pipe(res);
 }
 function factoryOverview(){
- const c=localConfig(ROOT);return {episodes:factoryList(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ const c=localConfig(ROOT);return {episodes:factoryList(),worker:factoryWorker(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
-function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
+function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
   insist(req.headers['content-type']?.split(';')[0]==='application/json','Expected JSON');
   let data='';for await(const chunk of req){data+=chunk.toString();insist(Buffer.byteLength(data)<=2*1024*1024,'Request too large')}
@@ -119,7 +119,7 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/api/factory')return json(res,200,factoryOverview());
       if(p.startsWith('/api/factory/media/')){
         const id=decodeURIComponent(p.slice('/api/factory/media/'.length)),name=url.searchParams.get('path');
-        const file=factoryFile(id,name);insist(/\.(png|jpg|jpeg|webp|mp4|wav)$/i.test(file),'Unsupported factory media');
+        const file=factoryFile(id,name);insist(/\.(png|jpg|jpeg|webp|mp4|wav|srt|txt|md|json)$/i.test(file),'Unsupported factory media');
         return sendFactoryMedia(req,res,file,mime(file));
       }
       if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
@@ -147,17 +147,22 @@ const server=http.createServer(async(req,res)=>{
     const b=await body(req);
     if(p==='/api/factory/start'){
       insist(!active,'Another local job is running');
-      const input=factoryRequest(b),id='AUTO-'+crypto.randomBytes(8).toString('hex');
+      const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');insist(!factoryWorker().running,'Factory worker already running');
       const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
       return json(res,202,{id,job});
     }
     if(p==='/api/factory/resume'){
-      insist(!active,'Another local job is running');const d=factoryDetail(b.id);
-      insist(!d.review&&!d.output,'Review exists; use Approve & Produce');
+      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);
+      insist(d.request.engineVersion===3&&!d.approved&&!d.review&&!d.output,'Review exists; use Approve & Produce');
       return json(res,202,{id:b.id,job:startJob(b.id+' · Resume',[path.join(STUDIO,'factory.mjs'),'resume',b.id])});
     }
+    if(p==='/api/factory/revise'){
+      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);
+      insist(d.request.engineVersion===3&&!d.approved&&d.draftHash===b.draftHash,'Draft changed, approved or legacy; refresh');insist(typeof b.feedback==='string'&&b.feedback.trim()&&b.feedback.length<=3000,'Specific feedback required');
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Targeted revision',[path.join(STUDIO,'factory.mjs'),'revise',b.id,JSON.stringify({feedback:b.feedback,draftHash:b.draftHash})])});
+    }
     if(p==='/api/factory/produce'){
-      insist(!active,'Another local job is running');const r=currentReview(b.id);
+      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&!d.output,'Use V3 review package');const r=currentReview(b.id);
       approveReview(r.fingerprint,b.fingerprint,b.confirmed);
       return json(res,202,{id:b.id,job:startJob(b.id+' · Approve & Produce',[path.join(STUDIO,'factory.mjs'),'produce',b.id,r.fingerprint])});
     }

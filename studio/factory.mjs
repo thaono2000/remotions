@@ -15,6 +15,8 @@ import {researchV3,runWorker} from './v3-research.mjs';
 import {applyRevision} from './v3-revision.mjs';
 import {sharedLibrary,promoteLibrary} from './v3-library.mjs';
 import {exportDraft,exportFinal} from './v3-export.mjs';
+import {acquireWorker,workerStatus as readWorkerStatus} from './v3-worker-lock.mjs';
+export function factoryWorker(){return readWorkerStatus(ROOT)}
 
 const ROOT=fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'));
 const STUDIO=path.join(ROOT,'studio'),PROJECTS=path.join(STUDIO,'projects'),EXAMPLE=path.join(ROOT,'packages/example'),ENTRY=path.join(EXAMPLE,'src/studio-v3/index.tsx');
@@ -77,17 +79,17 @@ async function prepareAudio(p,c){
  for(const g of script.groups){const r=m.groups[g.id];insist(r&&r.path===rel(path.join(p,'audio',g.id+'.wav'))&&r.sha256===digest(file(r.path)),'Missing or changed WAV');const s=codec(file(r.path));insist(s.length===1&&s[0].codec_name==='pcm_s16le'&&Number(s[0].sample_rate)===24000&&s[0].channels===1&&Number(s[0].duration_ts)===r.samples&&r.samples>0,'Invalid Ryan WAV');result[g.id]={path:r.path,sampleRate:24000,samples:r.samples,sha256:r.sha256}}
  return result;
 }
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/v3-research.mjs','studio/v3-research-worker.mjs','studio/v3-revision.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
-export function currentReview(id){
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/v3-research.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+export function currentReview(id,{verifyFiles=true}={}){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
- for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
+ if(verifyFiles)for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
  const {fingerprint,...payload}=r;insist(hash(payload)===fingerprint,'Review manifest changed');return r;
 }
 export function factoryList(){if(!fs.existsSync(PROJECTS))return [];return fs.readdirSync(PROJECTS,{withFileTypes:true}).filter(e=>e.isDirectory()&&e.name.startsWith('AUTO-')).flatMap(e=>{try{const p=dir(e.name);return [{id:e.name,request:read(path.join(folder(p),'request.json')),status:read(path.join(folder(p),'status.json'))}]}catch{return []}}).sort((a,b)=>b.status.updatedAt.localeCompare(a.status.updatedAt))}
 export function factoryDetail(id){
  const p=dir(id),f=folder(p),result={id,request:read(path.join(f,'request.json')),status:read(path.join(f,'status.json')),review:null,draft:null,output:null};
  if(fs.existsSync(path.join(f,'draft.json'))){result.draft=read(path.join(f,'draft.json'));result.draftHash=hash(result.draft)}result.approved=fs.existsSync(path.join(f,'approval.json'));
- if(fs.existsSync(path.join(f,'review.json'))){try{result.review=currentReview(id)}catch(e){result.reviewError=e.message}}
+ if(fs.existsSync(path.join(f,'review.json'))){try{result.review=currentReview(id,{verifyFiles:false})}catch(e){result.reviewError=e.message}}
  if(fs.existsSync(path.join(f,'last-revision.json')))result.lastRevision=read(path.join(f,'last-revision.json'));
  if(fs.existsSync(path.join(f,'output.json'))){const o=read(path.join(f,'output.json'));try{for(const r of o.files)verifyRecord(r);result.output=o}catch(e){result.outputError=e.message}}
  return result;
@@ -211,7 +213,7 @@ function produce(id,received,confirmed){
  status(p,'COMPLETED','1080p video ready to download; no auto-publication or LOCK');
 }
 async function main(){
- const [cmd,id,arg]=process.argv.slice(2);safeId(id);insist(id.startsWith('AUTO-'),'Factory only');
+ const [cmd,id,arg]=process.argv.slice(2);safeId(id);insist(id.startsWith('AUTO-'),'Factory only');const release=acquireWorker(ROOT,id,cmd);try{
  if(cmd==='start'){const req=request(JSON.parse(arg));insist(!fs.existsSync(path.join(PROJECTS,id)),'Episode already exists');console.log(run(process.execPath,[path.join(STUDIO,'cli.mjs'),'new',id,req.keyword,'Research pending']));const p=dir(id);fs.mkdirSync(folder(p));write(path.join(folder(p),'request.json'),req);status(p,'CREATED','Factory episode created')}
  const p=dir(id),lock=path.join(folder(p),'run.lock');
  // An interrupted server must not launch a second writer while the worker is alive.
@@ -219,5 +221,6 @@ async function main(){
  fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
  try{if(cmd==='start'||cmd==='resume')await prepare(id,read(path.join(folder(p),'request.json')));else if(cmd==='produce')produce(id,arg,true);else if(cmd==='revise')await revise(id,JSON.parse(arg));else throw Error('Unknown factory action')}
  catch(e){status(p,'BLOCKED',e.message);throw e}finally{fs.rmSync(lock,{force:true})}
+ }finally{release()}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){try{await main()}catch(e){console.error('BLOCKED: '+e.message);process.exitCode=1}}

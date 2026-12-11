@@ -77,7 +77,7 @@ async function body(req){
   return JSON.parse(data);
 }
 function startJob(label,args,onSuccess=null){
-  insist(!active,'Another local job is running');
+  insist(!active&&!factoryWorker().running,'Another local job is running');
   const job={id:crypto.randomBytes(8).toString('hex'),label,status:'running',log:'',started:new Date().toISOString()};
   jobs=[job,...jobs].slice(0,20);active=job;
   const child=spawn(process.execPath,args,{cwd:ROOT,env:process.env,stdio:['ignore','pipe','pipe']});

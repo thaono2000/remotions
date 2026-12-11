@@ -11,3 +11,4 @@ factory.local.json
 projects/AUTO-*/
 factory-library.local.json
 factory-worker.lock
+v3-smoke-output/

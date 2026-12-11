@@ -9,7 +9,7 @@ import {run,read,digest,localConfig,agent,generateImage} from './factory-provide
 import {doctor} from './factory-doctor.mjs';
 import {compileMotion,alphaAnchor,TEMPLATES} from './v3-motion.mjs';
 import {renderScenes,previewStills} from './v3-render.mjs';
-import {inspectSpeech,inspectRenderedVideo} from './v3-qa.mjs';
+import {inspectSpeech,inspectRenderedVideo,inspectWav,affectedScenes,replaceAffectedScenes} from './v3-qa.mjs';
 import {hit,remember,validFile} from './v3-cache.mjs';
 import {researchV3,runWorker} from './v3-research.mjs';
 import {applyRevision} from './v3-revision.mjs';
@@ -145,7 +145,18 @@ async function prepare(id,req){
   const failures=results.filter(x=>x.status==='rejected');if(failures.length)throw Error(failures.map(x=>x.reason.message).join('; '));
   artResult=results[0].value;audio=results[1].value;
  }else{artResult=await prepareArtwork(p,f,d,assets,config);audio=await prepareAudio(p,config)}
- const {records,index}=artResult;write(path.join(f,'audio.json'),audio);
+ const {records,index}=artResult;
+ let voiceGaps=Object.entries(audio).map(([id,a])=>({id,...inspectWav(file(a.path))}));
+ const gapIds=new Set(voiceGaps.filter(x=>x.blocking).map(x=>x.id));
+ if(gapIds.size){
+  status(p,'VOICE_REPAIR','Retry only narration groups with measured long silence');
+  const retryNote='Speak continuously and naturally; avoid unexplained long pauses. Preserve every word and pronunciation.';
+  d.script.groups=d.script.groups.map(g=>gapIds.has(g.id)&&!g.direction.includes(retryNote)?{...g,direction:(g.direction.slice(0,1000)+' '+retryNote)}:g);
+  write(draftFile,d);write(path.join(p,'script.json'),d.script);audio=await prepareAudio(p,config);
+  voiceGaps=Object.entries(audio).map(([id,a])=>({id,...inspectWav(file(a.path))}));
+ }
+ write(path.join(f,'voice-gap-qa.json'),voiceGaps);insist(!voiceGaps.some(x=>x.blocking),'Long silence remains in Ryan audio after bounded retry');
+ write(path.join(f,'audio.json'),audio);
  status(p,'ALIGNMENT','Measure actual spoken word timestamps locally');
  insist(typeof config.whisperModelPath==='string'&&fs.existsSync(path.resolve(ROOT,config.whisperModelPath)),'Configure existing local Whisper model in factory.local.json');
  const alignment=path.join(f,'alignment.json');console.log(run(config.whisperPythonPath||config.pythonPath||process.env.STUDIO_PYTHON||'python3',[path.join(STUDIO,'factory-align.py'),p,path.resolve(ROOT,config.whisperModelPath),alignment],{timeout:3600000}));
@@ -166,15 +177,26 @@ async function prepare(id,req){
  }
  if(problem)throw problem;write(repairedFile,{key:repairKey,scenes});write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);write(path.join(f,'motion-qa.json'),motionReport);
  status(p,'REVIEW_RENDER','Render real scene stills and complete 540p draft');
- const preview=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-preview'),'preview',mediaRecord,engineRecords().map(x=>x.sha256));
- const previewFile=file(preview[0].path),renderQA=inspectRenderedVideo(previewFile);write(path.join(f,'render-qa.json'),renderQA);
- insist(!renderQA.blocking,'Actual preview QA found long freeze/black/silence; inspect or revise affected scene');
+ let preview,previewFile,renderQA;
+ for(let pass=0;pass<2;pass++){
+  preview=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-preview'),'preview',mediaRecord,engineRecords().map(x=>x.sha256));
+  previewFile=file(preview[0].path);renderQA=inspectRenderedVideo(previewFile);write(path.join(f,'render-qa.json'),renderQA);
+  if(!renderQA.blocking)break;
+  const ids=affectedScenes(plan,renderQA);if(pass===1||!ids.length||renderQA.silences.some(s=>s.duration>=3))break;
+  status(p,'RENDER_REPAIR','Repair actual frozen/black scene intervals; reuse unaffected scene cache');
+  const failed=scenes.filter(s=>ids.includes(s.id)),groupIds=new Set(failed.flatMap(s=>s.groups.map(g=>g.id)));
+  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. No new assets. Actual pixel QA: '+JSON.stringify(renderQA)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify([...index.values()].map(({id,category,identity,pose,styleFamily})=>({id,category,identity,pose,styleFamily}))),config,path.join(f,'render-repair-trace.json'),{requireSearch:false});
+  scenes=replaceAffectedScenes(scenes,fix.scenes,ids);const revised={...d,scenes};validateDraft(revised,assets);board=buildBoard(revised,words,audio);
+  const compiled=compileMotion(planTimeline(projectInput,d.script,board,audio,index,{allowReviewCandidates:true}),board,words,index,anchorsFor(board,index,config,cacheDir),d.sources.map(s=>s.id));
+  plan=compiled.timeline;motionReport=compiled.report;write(repairedFile,{key:repairKey,scenes});write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);write(path.join(f,'motion-qa.json'),motionReport);
+ }
+ insist(!renderQA.blocking,'Actual preview QA still flags long freeze/black/silence after bounded repair; revise affected scene');
  const stills=previewStills(ROOT,plan,previewFile,path.join(p,'renders/factory-stills'),mediaRecord);
  const publish=exportDraft(plan,words,d,previewFile,path.join(p,'renders/factory-publish'),mediaRecord);
  const used=plan.assets.map(a=>({...mediaRecord(file(a.path),a.id),candidate:index.get(a.id)?.status==='review-candidate',category:index.get(a.id)?.category,license:index.get(a.id)?.provenance?.license??index.get(a.id)?.license??'Check existing artwork rights'}));
  const wavs=Object.entries(audio).map(([id,a])=>mediaRecord(file(a.path),'Ryan '+id));
  insist(typeof config.modelLicenseEvidence==='string'&&config.modelLicenseEvidence.trim()&&typeof config.existingArtworkLicenseEvidence==='string'&&config.existingArtworkLicenseEvidence.trim(),'Record exact Ryan and existing artwork rights in local config');
- const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,evidence:read(path.join(f,'evidence.json')),script:d.script,description:d.description,thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,motionReport,speechQA,renderQA,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...['request.json','draft.json','evidence.json','library-snapshot.json','repaired-scenes.json','candidates.json','audio.json','alignment.json','motion-qa.json','speech-qa.json','render-qa.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview,...publish],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
+ const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,evidence:read(path.join(f,'evidence.json')),script:d.script,description:d.description,thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,motionReport,speechQA,voiceGaps,renderQA,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...['request.json','draft.json','evidence.json','library-snapshot.json','repaired-scenes.json','candidates.json','audio.json','alignment.json','motion-qa.json','speech-qa.json','voice-gap-qa.json','render-qa.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview,...publish],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
  write(path.join(f,'review.json'),{...payload,fingerprint:hash(payload)});status(p,'REVIEW_READY','One consolidated user review of real 540p video, script, art, sources and rights');
 }
 async function revise(id,input){

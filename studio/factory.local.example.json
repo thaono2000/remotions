@@ -1,0 +1,14 @@
+{
+  "includedCodexQuota": false,
+  "codexPath": "codex",
+  "pythonPath": "python3",
+  "whisperPythonPath": "python3",
+  "whisperModelPath": "",
+  "comfyUrl": "http://127.0.0.1:8188",
+  "cutoutWorkflow": "",
+  "backgroundWorkflow": "",
+  "localImageWorkflowAudited": false,
+  "imageLicenseEvidence": "",
+  "modelLicenseEvidence": "",
+  "existingArtworkLicenseEvidence": ""
+}

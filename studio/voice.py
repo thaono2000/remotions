@@ -41,8 +41,9 @@ def wav_samples(path):
         return samples
 
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: voice.py EPISODE_DIR INPUT_FINGERPRINT")
+    if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--factory-draft"):
+        raise SystemExit("Usage: voice.py EPISODE_DIR INPUT_FINGERPRINT [--factory-draft]")
+    draft = len(sys.argv) == 4
     project = Path(sys.argv[1]).resolve()
     root = Path(__file__).resolve().parents[1]
     if not project.is_relative_to(root / "studio" / "projects"):
@@ -52,7 +53,10 @@ def main():
     config = load_json(project / "voice.config.json")
     script = load_json(project / "script.json")
     approval = load_json(project / "approvals.json").get("en", {})
-    if not approval.get("evidence") or not approval.get("fingerprint"):
+    if draft:
+        if not (project / "factory" / "request.json").is_file() or not project.name.startswith("AUTO-"):
+            raise SystemExit("Draft synthesis is limited to isolated factory episodes")
+    elif not approval.get("evidence") or not approval.get("fingerprint"):
         raise SystemExit("English user approval missing; use the studio CLI")
     if (config["speaker"], config["language"], config["backend"], config["sampleRate"], config["modelRepo"]) != (
         "ryan", "english", "local-mlx", 24000, "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"
@@ -82,7 +86,7 @@ def main():
     manifest = {
         "schemaVersion": 1, "inputFingerprint": sys.argv[2], "config": config,
         "runtime": {"mlxAudio": mlx_audio_version, "mlx": mlx_version, "python": sys.version.split()[0]},
-        "groups": {}, "listening": "NOT VERIFIED",
+        "groups": {}, "listening": "NOT VERIFIED", "purpose": "FACTORY_DRAFT" if draft else "LEGACY_APPROVED_SCRIPT",
     }
     model = None
     for group in script["groups"]:

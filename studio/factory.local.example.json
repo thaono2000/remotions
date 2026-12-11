@@ -11,5 +11,7 @@
   "imageLicenseEvidence": "",
   "modelLicenseEvidence": "",
   "existingArtworkLicenseEvidence": "",
-  "poseAnchorFile": ""
+  "poseAnchorFile": "",
+  "researchConcurrency": 2,
+  "parallelLocalStages": false
 }

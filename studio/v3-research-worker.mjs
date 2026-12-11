@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {agent,localConfig} from './factory-providers.mjs';
+import {atomic} from './v3-cache.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),[input,output,trace]=process.argv.slice(2);
+const req=JSON.parse(fs.readFileSync(input,'utf8'));
+const value=agent(req.prompt,localConfig(root),trace);
+atomic(output,value);
+console.log('Research packet saved: '+path.basename(output));

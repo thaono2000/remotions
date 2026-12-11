@@ -27,12 +27,13 @@ export function validateDraft(d,catalog){
  const known=new Map(catalog.map(a=>[a.id,a]));
  for(const a of d.assets){safeId(a.id);insist(!known.has(a.id),'Duplicate asset '+a.id);insist(['character-cutout','background','prop'].includes(a.category),'Unsupported generated asset type');text(a.prompt,3000);
  insist(known.has(a.referenceId),'Missing actual reference '+a.referenceId);
- if(a.category==='character-cutout'){safeId(a.identity);safeId(a.pose);insist(['M-meme-cutout','R-illustrated','M-large-head'].includes(a.styleFamily),'Wrong style');const ref=known.get(a.referenceId);insist(ref.category==='character-cutout'||ref.category==='scene-composite'||ref.category==='scene-derived','Wrong reference category');if(ref.identity===a.identity)insist(ref.styleFamily===a.styleFamily,'Identity family drift')}
+ if(a.category==='character-cutout'){safeId(a.identity);safeId(a.pose);insist(a.identity!=='news-host','Reuse approved Host; never regenerate it');insist(['M-meme-cutout','R-illustrated','M-large-head'].includes(a.styleFamily),'Wrong style');const ref=known.get(a.referenceId);insist(ref.category==='character-cutout'||ref.category==='scene-composite'||ref.category==='scene-derived','Wrong reference category');if(ref.identity===a.identity)insist(ref.styleFamily===a.styleFamily,'Identity family drift')}
  known.set(a.id,a);
  }
  insist(Array.isArray(d.scenes)&&d.scenes.length>0&&d.scenes.length<=80,'Missing scenes');
  const sequence=d.scenes.flatMap(s=>s.groups.map(g=>g.id));insist(JSON.stringify(sequence)===JSON.stringify(groups.map(g=>g.id)),'Scene group order must match narration');
  for(const s of d.scenes)for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,500);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay')}}
+ const first=d.scenes[0].groups[0].beats[0];insist((first.actors??[]).some(a=>catalog.some(x=>x.id===a.asset&&x.identity==='news-host')),'Signature must use actual approved Host');
  return d;
 }
 export function tokens(s){return s.toLowerCase().replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)??[]}

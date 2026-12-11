@@ -6,6 +6,7 @@ import {insist,safeId,assetIndex,planTimeline} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
 import {request,validateDraft,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
 import {run,read,digest,localConfig,agent,generateImage} from './factory-providers.mjs';
+import {doctor} from './factory-doctor.mjs';
 
 const ROOT=fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'));
 const STUDIO=path.join(ROOT,'studio'),PROJECTS=path.join(STUDIO,'projects'),EXAMPLE=path.join(ROOT,'packages/example'),ENTRY=path.join(EXAMPLE,'src/studio-v1/index.tsx');
@@ -69,7 +70,7 @@ function renderMedia(plan,audio,out,mode){
  }return files;
  });
 }
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/core.mjs','studio/public-media.mjs','studio/voice.py','packages/example/src/studio-v1/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','packages/example/src/studio-v1/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
 export function currentReview(id){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
  for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
@@ -90,9 +91,12 @@ async function prepare(id,req){
  insist(!fs.existsSync(path.join(f,'approval.json')),'Already approved; use Produce again');
  const assets=catalog(p);insist(assets.some(a=>a.identity==='news-host'&&a.pose==='idle'),'Approved Host idle missing from pinned local registry; restore existing Host, do not redesign');
  const draftFile=path.join(f,'draft.json');
+ status(p,'PREFLIGHT','Verify dependencies before expensive production');
+ const readiness=await doctor(ROOT,config,{image:false});write(path.join(f,'preflight.json'),readiness);insist(readiness.ready,readiness.checks.filter(x=>!x.ok).map(x=>x.name+': '+x.error).join('; '));
  status(p,'RESEARCH','Searching current sources and drafting original script');
  let d;if(fs.existsSync(draftFile)){d=read(draftFile);console.log('Reuse saved research draft; new request requires new episode')}else{d=validateDraft(agent(draftPrompt(req,assets),config,path.join(f,'search-trace.json')),assets);write(draftFile,d)}
  validateDraft(d,assets);
+ if(d.assets.length){const artReady=await doctor(ROOT,config,{image:true});write(path.join(f,'preflight.json'),artReady);insist(artReady.ready,artReady.checks.filter(x=>!x.ok).map(x=>x.name+': '+x.error).join('; '))}
  write(path.join(p,'script.json'),d.script);
  fs.writeFileSync(path.join(p,'research.md'),d.summary+'\n\n'+d.sources.map(s=>s.title+' — '+s.url+'\n'+s.note).join('\n\n'));
  const project=read(path.join(p,'project.json'));write(path.join(p,'project.json'),{...project,topic:d.title,period:d.period,productionBrief:req});

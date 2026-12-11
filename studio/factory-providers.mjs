@@ -16,15 +16,11 @@ function agentEnv(){const env={...process.env};for(const k of Object.keys(env))i
 export function codexReady(c){
  insist(c.includedCodexQuota===true,'One-time setup: confirm existing ChatGPT Codex allowance, no paid credits, in factory.local.json');
  const cmd=c.codexPath||'codex',env=agentEnv();
- const status=run(cmd,['login','status'],{env,timeout:15000});
- // CLI may print to stderr; require positive OAuth identification from both streams.
- return cmd;
+ const login=spawnSync(cmd,['login','status'],{env,encoding:'utf8',timeout:15000});
+ insist(login.status===0&&/logged in using chatgpt/i.test((login.stdout??'')+' '+(login.stderr??'')),'Codex must use existing ChatGPT login, not API key');return cmd;
 }
 export function agent(prompt,c,trace,{requireSearch=true}={}){
- const env=agentEnv(),cmd=c.codexPath||'codex';
- insist(c.includedCodexQuota===true,'Confirm included Codex allowance; no paid fallback');
- const login=spawnSync(cmd,['login','status'],{env,encoding:'utf8',timeout:15000});
- insist(login.status===0&&/logged in using chatgpt/i.test((login.stdout??'')+' '+(login.stderr??'')),'Codex must use existing ChatGPT login, not API key');
+ const env=agentEnv(),cmd=codexReady(c);
  const work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-'));
  try{
  const out=path.join(work,'answer.json');

@@ -10,11 +10,24 @@ export function inspectSpeech(script,words){
  return script.groups.map(g=>{const w=words[g.id];insist(Array.isArray(w)&&w.length,'Missing transcript '+g.id);
  const wer=wordErrorRate(g.en,w.map(x=>x.word).join(' '));return {id:g.id,wordErrorRate:wer,warning:wer>.12?'ASR mismatch; listen to names/numbers and delivery':null}});
 }
+export function summarizePixelMotion(samples,{fps=3,windowSeconds=6,threshold=1.5,minFraction=.2,minWindowFraction=.08}={}){
+ const values=samples.slice(1),windowFrames=fps*windowSeconds,active=v=>v>=threshold,windows=[];
+ for(let start=0;start<values.length;start+=windowFrames){const part=values.slice(start,start+windowFrames);if(part.length<fps*3)continue;windows.push({fromSeconds:start/fps,durationSeconds:part.length/fps,activeFraction:part.filter(active).length/part.length})}
+ const activeFraction=values.filter(active).length/Math.max(1,values.length);
+ return {sampleCount:values.length,fps,threshold,activeFraction,windowSeconds,minWindowActivity:Math.min(...windows.map(w=>w.activeFraction)),lowActivityWindows:windows.filter(w=>w.activeFraction<minWindowFraction).length,blocking:activeFraction<minFraction};
+}
+function inspectPixelMotion(file){
+ const r=spawnSync('ffmpeg',['-hide_banner','-v','info','-i',file,'-vf','fps=3,scale=96:54:flags=area,format=gray,tblend=all_mode=difference,signalstats,metadata=print','-an','-f','null','-'],{encoding:'utf8',maxBuffer:32*1024*1024,timeout:600000});
+ insist(r.status===0&&!r.error,'Pixel motion QA decode failed: '+(r.error?.message||r.stderr?.slice(-500)));
+ const samples=[...(r.stderr??'').matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g)].map(m=>Number(m[1]));insist(samples.length>=10,'Insufficient decoded frames for pixel motion QA');
+ return summarizePixelMotion(samples);
+}
 export function inspectRenderedVideo(file){
  const r=spawnSync('ffmpeg',['-hide_banner','-nostats','-i',file,'-vf','freezedetect=n=-50dB:d=6,blackdetect=d=0.7:pix_th=0.08','-af','silencedetect=n=-45dB:d=1.2,volumedetect','-f','null','-'],{encoding:'utf8',maxBuffer:32*1024*1024,timeout:600000});
  insist(r.status===0&&!r.error,'Video QA decode failed: '+(r.error?.message||r.stderr?.slice(-500)));
  const log=r.stderr??'',freezes=[...log.matchAll(/freeze_start:\s*([\d.]+)/g)].map(m=>Number(m[1])),black=[...log.matchAll(/black_start:([\d.]+).*?black_duration:([\d.]+)/g)].map(m=>({start:Number(m[1]),duration:Number(m[2])})),silences=[...log.matchAll(/silence_end:\s*([\d.]+)\s*\|\s*silence_duration:\s*([\d.]+)/g)].map(m=>({end:Number(m[1]),duration:Number(m[2])})),peak=log.match(/max_volume:\s*([-\d.]+)\s*dB/);
- return {decoded:true,freezes,black,silences,peakDbfs:peak?Number(peak[1]):null,blocking:freezes.length>0||black.some(x=>x.duration>=1)||silences.some(x=>x.duration>=3),limit:'Pixel freeze, black and silence detection only; cannot establish creative quality, pronunciation or truth.'};
+ const motion=inspectPixelMotion(file);
+ return {decoded:true,freezes,black,silences,motion,peakDbfs:peak?Number(peak[1]):null,blocking:motion.blocking||freezes.length>0||black.some(x=>x.duration>=1)||silences.some(x=>x.duration>=3),limit:'Decoded pixel activity can catch slideshow-like output; a passing score still requires human review for meaningful animation, pronunciation and truth.'};
 }
 
 export function inspectWav(file){

@@ -7,7 +7,7 @@ import {withPublicMedia} from './public-media.mjs';
 import {request,validateDraft,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
 import {run,read,digest,localConfig,agent,generateImage} from './factory-providers.mjs';
 import {doctor} from './factory-doctor.mjs';
-import {compileMotion,poseAnchor,TEMPLATES} from './v3-motion.mjs';
+import {compileMotion,poseAnchor,productionAnchor,TEMPLATES} from './v3-motion.mjs';
 import {renderScenes,previewStills} from './v3-render.mjs';
 import {inspectSpeech,inspectRenderedVideo,inspectWav,affectedScenes,replaceAffectedScenes} from './v3-qa.mjs';
 import {hit,remember,validFile} from './v3-cache.mjs';
@@ -47,17 +47,19 @@ function catalog(p){
  return [...assetIndex(reg,pinned).values()].filter(a=>['locked','approved','approved-unused'].includes(a.status)&&!['H-realistic-face','C-chibi-countryball','F-flat-vector','M-oversized-head'].includes(a.styleFamily)&&/\.(png|jpg|jpeg|webp)$/i.test(a.path)&&a.sha256&&a.width&&a.height).filter(a=>{try{return digest(file(a.path))===a.sha256}catch{return false}});
 }
 function anchorsFor(board,index,config,cacheDir){
- const ids=new Set();for(const s of board.scenes)for(const g of s.groups)for(const b of g.beats){for(const a of b.actors??[])ids.add(a.asset);for(const a of b.motion?.actions??[]){if(a.kind==='pose')ids.add(a.asset);if(a.kind==='walk'){for(const id of a.assets??[])ids.add(id);ids.add(a.endAsset)}}}
+ const ids=new Set();for(const s of board.scenes)for(const g of s.groups)for(const b of g.beats){for(const a of b.actors??[])ids.add(a.asset);for(const a of b.motion?.actions??[]){if(a.kind==='pose'||a.kind==='interaction')ids.add(a.asset);if(a.kind==='walk'){for(const id of a.assets??[])ids.add(id);ids.add(a.endAsset)}}}
  const override=config.poseAnchorFile?read(path.resolve(ROOT,config.poseAnchorFile)):{};
  const result={};for(const id of ids){safeId(id);const a=index.get(id);insist(a?.alpha&&a.category==='character-cutout','Invalid actor '+id);
- const source=file(a.path),key=hash({sha256:a.sha256,override:override[id]??null,version:4});insist(digest(source)===a.sha256,'Changed source '+id);
+ const source=file(a.path),key=hash({sha256:a.sha256,alignment:a.alignment??null,override:override[id]??null,version:5});insist(digest(source)===a.sha256,'Changed source '+id);
  const cached=hit(cacheDir,'anchor-'+id,key,x=>x.sha256===a.sha256);if(cached){result[id]=cached;continue}
  const raw=run('ffmpeg',['-v','error','-xerror','-i',source,'-frames:v','1','-f','rawvideo','-pix_fmt','rgba','-'],{encoding:null,maxBuffer:80*1024*1024});
- const m=poseAnchor(raw,a,override[id]);
+ const m=poseAnchor(raw,a,override[id]);if(override[id]?.anchorX===undefined){const aligned=productionAnchor(m,a.width,a.height,a.alignment);m.anchorX=aligned.anchorX;m.anchorY=aligned.anchorY;m.method=aligned.method}
   result[id]=remember(cacheDir,'anchor-'+id,key,{...m,sha256:a.sha256});
  }return result;
 }
 function motionInstructions(){return [
+ "For every beat 2.5s or longer, use a phrase-timed semantic motion lasting at least 8% of the beat and avoid unexplained static runs over 4 seconds. Keep motion restrained and meaningful.",
+ "For a prop that must be physically handed or pointed at, use {kind:'interaction',role,asset,prop,phrase,seconds,reason}. The exact PNG must have hash-bound contactX/contactY metadata; the engine moves that prop to the measured hand. Keep ovens, furniture and ordinary equipment stationary.",
  "Use limited animation. Start with the Host already in place. Time the reaction to the spoken joke. Use existing poses, static backgrounds, cuts and short in-place fades. Only walk with actual sprites. Keep ordinary props stationary.",
  "Show a decision through setup, choice and consequence. For alternate outcomes, cut back to the same starting composition and show the difference. For example keep the current oven fixed, reveal a second oven for expansion, or show only the original oven and a worried pose for deferral. No information panels in analogy beats. Use a pose change or prop-reveal for beats of 2.5s or more in an analogy.",
  "Use props:[{asset,x,y,width}] in fractions of screen, x and y at top left. For equipment replace y with floor (same baseline as actor ground, e.g. {asset:'oven',x:0.38,floor:0.91,width:0.22}). Keep placement across cuts. For a small document or phone use a large static cutaway {asset:'document',insert:true,x:0.41,y:0.26,width:0.18} with clear space. Use {asset,width,heldBy:role} only when every pose of the holder is marked hasGrip. Never invent hand coordinates. Do not move documents, held props, inserts or floor props with prop-transfer. In analogies only free vehicles may travel. Movement template needs an actual walk or a travelling prop.",

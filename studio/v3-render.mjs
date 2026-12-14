@@ -14,7 +14,7 @@ export function validateMotionMedia(plan){
  const paths=new Set(plan.assets.map(a=>a.path));
  for(const s of plan.scenes)for(const b of s.beats){
   for(const a of b.actors)insist(paths.has(a.art.path)&&a.art.path===a.path,'Invalid base motion media');
-  for(const a of b.motion.actions){if(a.kind==='pose')insist(paths.has(a.art.path),'Unregistered motion pose');if(a.kind==='walk')for(const p of [...a.art,a.endArt])insist(paths.has(p.path),'Unregistered walk pose')}
+  for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(paths.has(a.art.path),'Unregistered motion pose');if(a.kind==='walk')for(const p of [...a.art,a.endArt])insist(paths.has(p.path),'Unregistered walk pose')}
  }
 }
 export function muxNarration(root,plan,audio,out){

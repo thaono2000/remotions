@@ -15,7 +15,7 @@ export function validFile(p,sha){try{return fs.statSync(p).isFile()&&fileDigest(
 export function visualPaths(scene){
  const paths=new Set();
  for(const b of scene.beats){paths.add(b.background);for(const a of b.actors)paths.add(a.art.path);for(const p of b.props)paths.add(p.path);for(const o of b.overlays)paths.add(o.path);
- for(const a of b.motion.actions){if(a.kind==='pose')paths.add(a.art.path);if(a.kind==='walk'){a.art.forEach(x=>paths.add(x.path));paths.add(a.endArt.path)}}}
+ for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')paths.add(a.art.path);if(a.kind==='walk'){a.art.forEach(x=>paths.add(x.path));paths.add(a.endArt.path)}}}
  return paths;
 }
 export function sceneKey(scene,timeline,scale,engine){

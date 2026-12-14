@@ -2,7 +2,8 @@ import {insist,resolveAsset} from './core.mjs';
 import {tokens} from './factory-core.mjs';
 import {actorState,actorBox,propState,cameraState} from '../packages/example/src/studio-v3/motion.mjs';
 export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain'];
-const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','map-reveal','headline','card','data-bars','timeline-steps']);
+const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline','card','data-bars','timeline-steps']);
+const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline','card','data-bars','timeline-steps']);
 const num=(v,min,max,label)=>{insist(Number.isFinite(v)&&v>=min&&v<=max,'Invalid '+label);return v};
 const idx=(v,arr,label)=>{insist(Number.isInteger(v)&&v>=0&&v<arr.length,'Invalid '+label);return v};
 export function alphaAnchor(raw,w,h){
@@ -13,6 +14,11 @@ export function alphaAnchor(raw,w,h){
  let fl=w,fr=-1;
  for(let y=Math.max(top,bottom-Math.max(1,Math.ceil((bottom-top+1)*.075)));y<=bottom;y++)for(let x=left;x<=right;x++)if(raw[(y*w+x)*4+3]>=128){fl=Math.min(fl,x);fr=Math.max(fr,x)}
  return {left,right:right+1,top,bottom:bottom+1,anchorX:(fl+fr+1)/2,anchorY:bottom+1,visibleHeight:bottom-top+1,method:'alpha-foot-band-heuristic'};
+}
+export function productionAnchor(anchor,w,h,alignment){
+ if(!alignment)return anchor;
+ const x=alignment.offsetX??0,y=alignment.offsetY??0;insist(Number.isFinite(x)&&Number.isFinite(y),'Invalid registered alignment offset');
+ return {...anchor,anchorX:w/2-x,anchorY:h-y,method:'registered-production-alignment'};
 }
 export function poseAnchor(raw,a,o){
  const m=alphaAnchor(raw,a.width,a.height),id=a.id;
@@ -26,6 +32,10 @@ export function poseAnchor(raw,a,o){
     const {x,y}=o.grip;
     insist(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<a.width&&y>=0&&y<a.height&&raw[(y*a.width+x)*4+3]>=128,'Grip must be on opaque artwork: '+id);
     m.grip={x,y};
+   }
+   if(o.contactX!==undefined||o.contactY!==undefined){
+    insist(Number.isFinite(o.contactX)&&Number.isFinite(o.contactY)&&o.contactX>=m.left&&o.contactX<=m.right&&o.contactY>=m.top&&o.contactY<=m.bottom,'Contact point must be inside opaque bounds: '+id);
+    m.contactX=o.contactX;m.contactY=o.contactY;
    }
   }
  return m;
@@ -43,7 +53,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
  const used=new Map(plan.assets.map(a=>[a.id,a])),sources=new Set(sourceIds),report=[];
  const art=id=>{const a=resolveAsset(index,id,['character-cutout'],true),m=anchors[id];insist(a.alpha&&m&&m.sha256===a.sha256,'Missing verified pose anchor: '+id);
  for(const k of ['anchorX','anchorY','visibleHeight','left','right','top','bottom'])insist(Number.isFinite(m[k]),'Invalid anchor '+id);
- insist(m.visibleHeight>0&&m.anchorX>=m.left&&m.anchorX<=m.right&&m.anchorY>=m.top&&m.anchorY<=m.bottom&&m.left>=0&&m.top>=0&&m.right<=a.width&&m.bottom<=a.height,'Anchor outside artwork');
+ insist(m.visibleHeight>0&&m.anchorX>=0&&m.anchorX<=a.width&&m.anchorY>=0&&m.anchorY<=a.height+Math.ceil(a.height*.05)&&m.left>=0&&m.top>=0&&m.right<=a.width&&m.bottom<=a.height,'Anchor outside artwork');
  used.set(a.id,{id:a.id,path:a.path,sha256:a.sha256});return {path:a.path,width:a.width,height:a.height,...m,identity:a.identity,styleFamily:a.styleFamily,pose:a.pose};};
  const byPath=new Map([...index.values()].map(a=>[a.path,a]));
  const output=JSON.parse(JSON.stringify(plan));let previous=null,staticRun=0;
@@ -58,7 +68,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   const state=new Map(out.actors.map(a=>[a.role,{x:a.x,ground:a.ground,art:a.art,visible:true}]));
   const layoutWarnings=new Set();
   out.props.forEach((p,i)=>{
-   const source=b.props[i],asset=byPath.get(p.path);
+   const asset=byPath.get(p.path),source=b.props?.[i]??{asset:asset?.id};
    insist(asset,'Missing prop metadata: '+p.path);
    const height=p.width*1920*asset.height/asset.width/1080;
    insist(Number(source.floor!==undefined)+Number(source.heldBy!==undefined)+Number(source.insert===true)<=1,'Choose one prop placement: '+out.id);
@@ -93,8 +103,18 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
     if(a.kind==='exit'){insist(s.visible,'Actor already exited');actions.push({...q,role:a.role,fromX:s.x,toX:s.x});s.visible=false}
     if(a.kind==='pose'){insist(s.visible,'Pose after exit');const p=match(a.asset);insist(p.path!==s.art.path,'No-op pose');actions.push({...q,role:a.role,art:p});s.art=p}
     if(a.kind==='walk'){insist(s.visible&&Array.isArray(a.assets)&&a.assets.length>=2&&a.assets.length<=4&&new Set(a.assets).size===a.assets.length,'Walk requires distinct actual walk sprites');
-     const sprites=a.assets.map(match);insist(sprites.every(p=>/^walk/i.test(p.pose??'')),'Walk cannot slide idle poses');const endArt=match(a.endAsset),toX=num(a.toX,.08,.92,'walk x'),toGround=num(a.toGround??s.ground,.3,.98,'walk ground');insist(Math.abs(toX-s.x)>=.035&&Math.abs(toX-s.x)/(a.frames/30)<=.45,'Unnatural walking speed');
+     const sprites=a.assets.map(id=>match(id));insist(sprites.every(p=>/^walk/i.test(p.pose??'')),'Walk cannot slide idle poses');const endArt=match(a.endAsset),toX=num(a.toX,.08,.92,'walk x'),toGround=num(a.toGround??s.ground,.3,.98,'walk ground');insist(Math.abs(toX-s.x)>=.035&&Math.abs(toX-s.x)/(a.frames/30)<=.45,'Unnatural walking speed');
      actions.push({...q,role:a.role,fromX:s.x,toX,fromGround:s.ground,toGround,art:sprites,endArt,cycleFrames:5});s.x=toX;s.ground=toGround;s.art=endArt}
+   }else if(a.kind==='interaction'){
+    const actor=actors.get(a.role),s=state.get(a.role),pi=idx(a.prop,out.props,'interaction prop'),prop=out.props[pi],asset=byPath.get(prop.path);
+    insist(actor&&s?.visible&&asset&&!prop.heldBy&&!prop.floor&&!prop.insert&&prop.atFrame<=a.at,'Interaction requires a visible actor and free prop');
+    occupy('actor:'+a.role,a);occupy('prop:'+pi,a);
+    const p=art(a.asset);insist(p.identity===actor.art.identity&&p.styleFamily===actor.art.styleFamily,'Pose identity/family drift');const contact=actorBox({...actor,art:p}).contact;
+    insist(Number.isFinite(p.contactX)&&Number.isFinite(p.contactY)&&contact,'Interaction pose requires a hash-bound hand contact point');
+    const w=prop.width*1920,h=w*asset.height/asset.width,x=(contact.x-w/2)/1920,y=(contact.y-h/2)/1080;
+    insist(x>=0&&y>=0&&x<=1-prop.width&&y<=1-h/1080,'Prop cannot reach hand contact point inside frame');
+    actions.push({...q,role:a.role,prop:pi,art:p,fromX:positions[pi].x,fromY:positions[pi].y,toX:x,toY:y});
+    s.art=p;positions[pi]={x,y};
    }else if(a.kind==='prop-reveal'||a.kind==='prop-transfer'){
     const pi=idx(a.prop,out.props,'prop index');occupy('prop:'+pi,a);const p=positions[pi];
     if(a.kind==='prop-reveal'){insist(!actions.some(x=>x.prop===pi),'Reveal before transfer');actions.push({...q,prop:pi})}
@@ -148,8 +168,12 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   const endSignature=JSON.stringify({bg:out.background,title:out.title,actors:finalActors.filter(a=>a.opacity>.95).map(a=>[a.role,a.art.path,a.x,a.ground]),props:out.props.map((p,i)=>{const s=propState(p,i,actions,n-1,out.actors);return {...p,x:s.x,y:s.y}}),overlays:out.overlays});
   if(previous)for(const a of out.actors){const old=previous.states.get(a.role);if(previous.bg===out.background&&old?.opacity>.95&&!actions.some(x=>x.kind==='enter'&&x.role===a.role)){const jump=Math.abs(old.x-a.x)>.018||Math.abs(old.ground-a.ground)>.012||Math.abs(old.height-a.height)>.025;insist(!jump||(typeof m.cutReason==='string'&&m.cutReason.trim().length>=12),'Unmotivated actor jump: '+a.role+' '+out.id)}}
   const distinct=signature!==previous?.signature,events=[0,...changes,n].sort((a,b)=>a-b);
+  const intervals=actions.filter(a=>continuous.has(a.kind)&&a.frames>0).map(a=>[a.at,a.at+a.frames]).sort((a,b)=>a[0]-b[0]);let activeFrames=0,cursor=0,maxIdleFrames=0;
+  for(const [start,end] of intervals){const lo=Math.max(cursor,start);maxIdleFrames=Math.max(maxIdleFrames,lo-cursor);activeFrames+=Math.max(0,end-lo);cursor=Math.max(cursor,end)}maxIdleFrames=Math.max(maxIdleFrames,n-cursor);
+  const motionCoverage=activeFrames/n;
   insist(maxGap(events)<=180,'Static gap over 6s (camera excluded): '+out.id);
-  insist(n<75||changes.length>0,'Beat 2.5s+ requires meaningful internal action: '+out.id);
+  insist(n<75||motionCoverage>=.08,'Beat 2.5s+ needs >=8% phrase-timed semantic movement: '+out.id+' ('+Math.round(motionCoverage*100)+'%)');
+  insist(n<150||maxIdleFrames<=120,'Long beat has an unexplained static hold over 4s: '+out.id);
   if(distinct)staticRun=0;
   if(changes.length){insist(staticRun+Math.min(...changes)<=180,'Static gap across cuts');staticRun=n-Math.max(...changes)}else staticRun+=n;
   insist(staticRun<=180,'Repeated static composition across cuts');
@@ -158,7 +182,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   if(m.template==='timeline')insist(actions.some(a=>a.kind==='timeline-steps'),'Timeline template requires staged sourced events');
   if(m.template==='map')insist(actions.some(a=>a.kind==='map-reveal'),'Map template requires a validated map overlay reveal');
   if(m.template==='reaction')insist(actions.some(a=>a.kind==='pose'),'Reaction template requires a real pose change');
-  if(m.template==='movement')insist(actions.some(a=>['walk','prop-transfer'].includes(a.kind)),'Movement requires walking sprites or free prop travel. Use reaction for pose changes');
+  if(m.template==='movement')insist(actions.some(a=>['walk','prop-transfer','interaction'].includes(a.kind)),'Movement requires walking sprites, prop travel or a verified interaction');
   if(m.template==='dialogue'||m.template==='conflict')insist(out.actors.length>=2&&actions.some(a=>a.kind==='pose'),'Dialogue/conflict needs two actual actors and a reaction');
   const rectOverlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
   if(previous?.bg===out.background&&!m.cutReason){
@@ -168,7 +192,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    if(moved)layoutWarnings.add('Check floor prop continuity or explain the cut.');
   }
   const panelAction=actions.find(a=>['card','data-bars','timeline-steps'].includes(a.kind));
-  const pictureAction=actions.some(a=>['pose','walk','prop-reveal','prop-transfer','map-reveal'].includes(a.kind));
+  const pictureAction=actions.some(a=>['pose','walk','prop-reveal','prop-transfer','interaction','map-reveal'].includes(a.kind));
   if(m.template==='analogy'){
    insist(!panelAction,'Show the analogy with props and reactions. Move the panel to a separate data beat: '+out.id);
    insist(pictureAction||n<75&&(out.actors.length||out.props.length),'Analogy needs a visible object or reaction: '+out.id);
@@ -199,7 +223,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    }
   }
   previous={bg:out.background,props:out.props,signature:endSignature,states:new Map(finalActors.map(a=>[a.role,a]))};
-  report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,pictureAction,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,maxStaticFrames:maxGap(events),cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
+  report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,pictureAction,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,meaningfulMotionFrames:activeFrames,motionCoverage,maxIdleFrames,maxStaticFrames:maxGap(events),interactions:actions.filter(a=>a.kind==='interaction').length,cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
  }
  }
  insist(output.scenes[0].beats[0].motion.template==='signature','Opening must use signature template');

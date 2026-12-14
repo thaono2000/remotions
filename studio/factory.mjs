@@ -6,10 +6,11 @@ import {insist,safeId,assetIndex,planTimeline} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
 import {request,validateDraft,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
 import {run,read,digest,localConfig,agent,generateImage} from './factory-providers.mjs';
-import {doctor} from './factory-doctor.mjs';
-import {compileMotion,poseAnchor,productionAnchor,TEMPLATES} from './v3-motion.mjs';
+import {doctor,validateImageWorkflows,checkImageService} from './factory-doctor.mjs';
+import {handPoint} from '../packages/example/src/studio-v3/motion.mjs';
+import {compileMotion,poseAnchor,TEMPLATES} from './v3-motion.mjs';
 import {renderScenes,previewStills} from './v3-render.mjs';
-import {inspectSpeech,inspectRenderedVideo,inspectWav,affectedScenes,replaceAffectedScenes} from './v3-qa.mjs';
+import {inspectSpeech,inspectRenderedVideo,inspectWav,previewRepairTargets,verifyVisualRepair,qaFailure,replaceAffectedScenes} from './v3-qa.mjs';
 import {hit,remember,validFile} from './v3-cache.mjs';
 import {researchV3,runWorker} from './v3-research.mjs';
 import {applyRevision} from './v3-revision.mjs';
@@ -50,16 +51,16 @@ function anchorsFor(board,index,config,cacheDir){
  const ids=new Set();for(const s of board.scenes)for(const g of s.groups)for(const b of g.beats){for(const a of b.actors??[])ids.add(a.asset);for(const a of b.motion?.actions??[]){if(a.kind==='pose'||a.kind==='interaction')ids.add(a.asset);if(a.kind==='walk'){for(const id of a.assets??[])ids.add(id);ids.add(a.endAsset)}}}
  const override=config.poseAnchorFile?read(path.resolve(ROOT,config.poseAnchorFile)):{};
  const result={};for(const id of ids){safeId(id);const a=index.get(id);insist(a?.alpha&&a.category==='character-cutout','Invalid actor '+id);
- const source=file(a.path),key=hash({sha256:a.sha256,alignment:a.alignment??null,override:override[id]??null,version:5});insist(digest(source)===a.sha256,'Changed source '+id);
+ const source=file(a.path),key=hash({sha256:a.sha256,alignment:a.alignment??null,override:override[id]??null,version:6});insist(digest(source)===a.sha256,'Changed source '+id);
  const cached=hit(cacheDir,'anchor-'+id,key,x=>x.sha256===a.sha256);if(cached){result[id]=cached;continue}
  const raw=run('ffmpeg',['-v','error','-xerror','-i',source,'-frames:v','1','-f','rawvideo','-pix_fmt','rgba','-'],{encoding:null,maxBuffer:80*1024*1024});
- const m=poseAnchor(raw,a,override[id]);if(override[id]?.anchorX===undefined){const aligned=productionAnchor(m,a.width,a.height,a.alignment);m.anchorX=aligned.anchorX;m.anchorY=aligned.anchorY;m.method=aligned.method}
+ const m=poseAnchor(raw,a,override[id]);
   result[id]=remember(cacheDir,'anchor-'+id,key,{...m,sha256:a.sha256});
  }return result;
 }
 function motionInstructions(){return [
- "For every beat 2.5s or longer, use a phrase-timed semantic motion lasting at least 8% of the beat and avoid unexplained static runs over 4 seconds. Keep motion restrained and meaningful.",
- "For a prop that must be physically handed or pointed at, use {kind:'interaction',role,asset,prop,phrase,seconds,reason}. The exact PNG must have hash-bound contactX/contactY metadata; the engine moves that prop to the measured hand. Keep ovens, furniture and ordinary equipment stationary.",
+ "Each beat lasting 2.5s or longer needs a change after it starts. A single pose change on a spoken word counts. Prefer a clear reaction or a cut over filler movement. Keep deliberate holds under 6 seconds.",
+ "For a prop that must be physically handed or pointed at, use {kind:'interaction',role,asset,prop,phrase,seconds,reason}. Choose an actual pose marked hasGrip for this action. A free prop reaches its measured hand. Use a static insert if no such pose exists. Keep ovens, furniture and ordinary equipment stationary.",
  "Use limited animation. Start with the Host already in place. Time the reaction to the spoken joke. Use existing poses, static backgrounds, cuts and short in-place fades. Only walk with actual sprites. Keep ordinary props stationary.",
  "Show a decision through setup, choice and consequence. For alternate outcomes, cut back to the same starting composition and show the difference. For example keep the current oven fixed, reveal a second oven for expansion, or show only the original oven and a worried pose for deferral. No information panels in analogy beats. Use a pose change or prop-reveal for beats of 2.5s or more in an analogy.",
  "Use props:[{asset,x,y,width}] in fractions of screen, x and y at top left. For equipment replace y with floor (same baseline as actor ground, e.g. {asset:'oven',x:0.38,floor:0.91,width:0.22}). Keep placement across cuts. For a small document or phone use a large static cutaway {asset:'document',insert:true,x:0.41,y:0.26,width:0.18} with clear space. Use {asset,width,heldBy:role} only when every pose of the holder is marked hasGrip. Never invent hand coordinates. Do not move documents, held props, inserts or floor props with prop-transfer. In analogies only free vehicles may travel. Movement template needs an actual walk or a travelling prop.",
@@ -70,7 +71,7 @@ function describeAssets(assets,config){
  const overrides=config.poseAnchorFile?read(path.resolve(ROOT,config.poseAnchorFile)):{};
  return [...assets].map(({id,category,identity,pose,styleFamily,width,height,sha256})=>{
   const anchor=overrides[id];
-  const hasGrip=!!anchor?.grip&&anchor.sha256===sha256;
+  const hasGrip=!!anchor&&anchor.sha256===sha256&&!!handPoint(anchor);
   return {id,category,identity,pose,styleFamily,width,height,hasGrip};
  });
 }
@@ -117,18 +118,30 @@ export function factoryDetail(id){
 }
 export function factoryFile(id,n){const p=dir(id),f=folder(p),r=read(path.join(f,'review.json'));const {fingerprint,...payload}=r;insist(hash(payload)===fingerprint&&r.id===id,'Review manifest changed');const o=fs.existsSync(path.join(f,'output.json'))?read(path.join(f,'output.json')):null;
  const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return verifyRecord(rec)}
-async function prepareArtwork(p,f,d,assets,config){
-  const out=path.join(p,'assets');fs.mkdirSync(out,{recursive:true});
+export async function prepareArtwork(p,f,d,assets,config){
+ const workflowFor=a=>a.category==='background'?config.backgroundWorkflow:config.cutoutWorkflow;
+ if(d.assets.length)validateImageWorkflows(ROOT,config,d.assets.map(workflowFor));
+ let serviceChecked=false;
+ const workflowHashes=new Map();
+ const out=path.join(p,'assets');fs.mkdirSync(out,{recursive:true});
  const recordsFile=path.join(f,'candidates.json'),old=fs.existsSync(recordsFile)?read(recordsFile):[],records=[];
  const index=new Map(assets.map(a=>[a.id,a])),cache=path.join(f,'image-cache');
  for(const a of d.assets){
   const reference=index.get(a.referenceId);insist(reference,'Reference not ready');
-  const workflow=a.category==='background'?config.backgroundWorkflow:config.cutoutWorkflow;
-  const key=hash({request:a,reference:reference.sha256,workflow:digest(path.resolve(ROOT,workflow)),license:config.imageLicenseEvidence});
-  let rec=hit(cache,a.id+'-'+key.slice(0,20),key,x=>x&&x.id===a.id&&validFile(file(x.path),x.sha256));
-  if(!rec)rec=old.find(x=>x.id===a.id&&x.requestHash===key&&validFile(file(x.path),x.sha256));
+  const workflow=workflowFor(a);
+  if(!workflowHashes.has(workflow))workflowHashes.set(workflow,digest(path.resolve(ROOT,workflow)));
+  const key=hash({request:a,reference:reference.sha256,workflow:workflowHashes.get(workflow),license:config.imageLicenseEvidence});
+  const dest=path.join(out,a.id+'-'+key.slice(0,16)+'.png');
+  const reusable=x=>x?.id===a.id&&x.requestHash===key&&x.path===rel(dest)&&
+   fs.existsSync(dest)&&fs.realpathSync(dest)===dest&&validFile(dest,x.sha256);
+  let rec=hit(cache,a.id+'-'+key.slice(0,20),key,reusable)??old.find(reusable);
   if(rec){records.push(rec);index.set(rec.id,rec);continue}
-  const dest=path.join(out,a.id+'-'+key.slice(0,16)+'.png');insist(!fs.existsSync(dest),'Untracked candidate: '+a.id);
+  insist(!fs.existsSync(dest),'Untracked or changed candidate: '+a.id);
+  if(!serviceChecked){
+   try{await checkImageService(config)}
+   catch(e){throw Error('ComfyUI needed for missing artwork '+a.id+' — '+e.message)}
+   serviceChecked=true;
+  }
   const temp=path.join(out,a.id+'-'+crypto.randomUUID()+'.png');
   try{const provenance=await generateImage(config,ROOT,a,file(reference.path),temp),info=inspectImage(temp,a.category!=='background');
    fs.renameSync(temp,dest);
@@ -138,7 +151,7 @@ async function prepareArtwork(p,f,d,assets,config){
  }
  write(recordsFile,records);
 
- return {records,index};
+ return {records,index,serviceChecked};
 }
 
 async function prepare(id,req){
@@ -155,7 +168,6 @@ async function prepare(id,req){
  d=validateDraft({...generated,sources:evidence.sources,coverage:evidence.coverage,lessons:evidence.lessons},assets);write(draftFile,d)
  }
  validateDraft(d,assets);
- if(d.assets.length){const artReady=await doctor(ROOT,config,{image:true});write(path.join(f,'preflight.json'),artReady);insist(artReady.ready,artReady.checks.filter(x=>!x.ok).map(x=>x.name+': '+x.error).join('; '))}
  write(path.join(p,'script.json'),d.script);
  fs.writeFileSync(path.join(p,'research.md'),d.summary+'\n\n'+d.sources.map(s=>s.title+' — '+s.url+'\n'+s.note).join('\n\n'));
  const project=read(path.join(p,'project.json'));write(path.join(p,'project.json'),{...project,topic:d.title,period:d.period,productionBrief:req});
@@ -166,7 +178,11 @@ async function prepare(id,req){
   const failures=results.filter(x=>x.status==='rejected');if(failures.length)throw Error(failures.map(x=>x.reason.message).join('; '));
   artResult=results[0].value;audio=results[1].value;
  }else{artResult=await prepareArtwork(p,f,d,assets,config);audio=await prepareAudio(p,config)}
- const {records,index}=artResult;
+ const {records,index,serviceChecked}=artResult;
+ if(d.assets.length){
+  readiness.checks.push({name:serviceChecked?'Local image service and workflows':'Verified artwork cache and local workflows',ok:true});
+  write(path.join(f,'preflight.json'),readiness);
+ }
  let voiceGaps=Object.entries(audio).map(([id,a])=>({id,...inspectWav(file(a.path))}));
  const gapIds=new Set(voiceGaps.filter(x=>x.blocking).map(x=>x.id));
  if(gapIds.size){
@@ -201,17 +217,21 @@ async function prepare(id,req){
  let preview,previewFile,renderQA;
  for(let pass=0;pass<2;pass++){
   preview=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-preview'),'preview',mediaRecord,visualEngine());
-  previewFile=file(preview[0].path);renderQA=inspectRenderedVideo(previewFile);write(path.join(f,'render-qa.json'),renderQA);
+  previewFile=file(preview[0].path);renderQA=inspectRenderedVideo(previewFile,plan);write(path.join(f,'render-qa.json'),renderQA);
   if(!renderQA.blocking)break;
-  const ids=affectedScenes(plan,renderQA);if(pass===1||!ids.length||renderQA.silences.some(s=>s.duration>=3))break;
-  status(p,'RENDER_REPAIR','Repair actual frozen/black scene intervals; reuse unaffected scene cache');
+  const ids=previewRepairTargets(plan,renderQA,pass);
+  if(!ids.length)break;
+  write(path.join(f,'render-qa-before-repair.json'),{targets:ids,report:renderQA});
+  status(p,'RENDER_REPAIR','Repair '+qaFailure(plan,renderQA));
   const failed=scenes.filter(s=>ids.includes(s.id)),groupIds=new Set(failed.flatMap(s=>s.groups.map(g=>g.id)));
-  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. No new assets. Actual pixel QA: '+JSON.stringify(renderQA)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify(describeAssets(index.values(),config)),config,path.join(f,'render-repair-trace.json'),{requireSearch:false});
+  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. Do not add assets. For low activity, use cuts or alternate poses at actual phrase boundaries. Keep existing static shots when possible. Actual pixel QA: '+JSON.stringify(renderQA)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify(describeAssets(index.values(),config)),config,path.join(f,'render-repair-trace.json'),{requireSearch:false});
   scenes=replaceAffectedScenes(scenes,fix.scenes,ids);const revised={...d,scenes};validateDraft(revised,assets);board=buildBoard(revised,words,audio);
   const compiled=compileMotion(planTimeline(projectInput,d.script,board,audio,index,{allowReviewCandidates:true}),board,words,index,anchorsFor(board,index,config,cacheDir),d.sources.map(s=>s.id));
+  const changed=verifyVisualRepair(plan,compiled.timeline,ids);
+  console.log('Recheck changed scenes '+changed.join(', '));
   plan=compiled.timeline;motionReport=compiled.report;write(repairedFile,{key:repairKey,scenes});write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);write(path.join(f,'motion-qa.json'),motionReport);
  }
- insist(!renderQA.blocking,'Actual preview QA still flags long freeze/black/silence after bounded repair; revise affected scene');
+ insist(!renderQA.blocking,'Preview QA blocked by '+qaFailure(plan,renderQA));
  const stills=previewStills(ROOT,plan,previewFile,path.join(p,'renders/factory-stills'),mediaRecord);
  const publish=exportDraft(plan,words,d,previewFile,path.join(p,'renders/factory-publish'),mediaRecord);
  const used=plan.assets.map(a=>({...mediaRecord(file(a.path),a.id),candidate:index.get(a.id)?.status==='review-candidate',category:index.get(a.id)?.category,license:index.get(a.id)?.provenance?.license??index.get(a.id)?.license??'Check existing artwork rights'}));
@@ -247,7 +267,7 @@ function produce(id,received,confirmed){
  if(fs.existsSync(approvalFile)){insist(read(approvalFile).fingerprint===r.fingerprint,'Different package already approved')}else write(approvalFile,{fingerprint:r.fingerprint,at:new Date().toISOString(),evidence:APPROVAL_TEXT});
  status(p,'PRODUCING','Rendering approved exact review package at 1080p');
  const plan=read(path.join(p,'timeline.json')),audio=read(path.join(f,'audio.json'));currentReview(id);
- const files=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-final'),'final',mediaRecord,visualEngine());const finalQA=inspectRenderedVideo(file(files[0].path));write(path.join(f,'final-qa.json'),finalQA);insist(!finalQA.blocking,'Final render QA flagged freeze/black/silence');
+ const files=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-final'),'final',mediaRecord,visualEngine());const finalQA=inspectRenderedVideo(file(files[0].path),plan);write(path.join(f,'final-qa.json'),finalQA);insist(!finalQA.blocking,'Final QA blocked by '+qaFailure(plan,finalQA));
  currentReview(id);
  files.push(...exportFinal(r,ROOT,path.join(p,'renders/factory-final'),{motion:r.motionReport,speech:r.speechQA,preview:r.renderQA,final:finalQA},mediaRecord));
  const reused=promoteLibrary(ROOT,id,r,read(path.join(f,'candidates.json')));console.log('Reusable Factory asset library: '+reused+' approved entries');

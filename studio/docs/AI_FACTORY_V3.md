@@ -24,6 +24,8 @@ Use an insert when a grip is unavailable. For a held prop, every pose in that be
 
 Use a fixed first oven across cuts. Reveal a second copy of the same prop on the expansion beat and return to one oven for the alternate outcome. Keep documents, inserts, floor props and held props fixed. In analogies only free vehicles can use prop-transfer. The review dashboard lists shot-specific warnings for small objects, changed placement, overlaps and panel-only changes.
 
+The same point serves both a held prop and a one-time interaction. Legacy `contactX` and `contactY` are accepted together and normalized to `grip`. Conflicting points fail validation. The target uses the pose, facing, position and ground at the spoken cue, including any completed walk. A timed pose change within a beat counts even if its continuous motion coverage is zero. The old 8% planned-duration quota is now diagnostic. A hold over four seconds can raise a pacing warning. The six-second static limit and actual MP4 checks still apply.
+
 ## Renderer and checks
 Separate Remotion entry packages/example/src/studio-v3/index.tsx and shared pure evaluator motion.mjs. Existing V1 entry and legacy code remain unchanged. A V3 timeline cannot silently use V1 composition. Compiler takes measured word timings and actual assets. Each action has exact spoken phrase, semantic reason and bounded duration. Supported: pose reaction, controlled entrance/exit, walk only with distinct actual walk sprites, prop reveal/transfer, map-local reveal, headline, sourced card, animated bars, staged timeline and motivated camera reframing. Camera alone is not semantic motion. Template contracts require appropriate actions; signature must use actual approved surprised Host within 3s. No unsupported skeletal animation or magic human motion from a single PNG.
 
@@ -35,6 +37,12 @@ Per-image cache binds request/reference/workflow/license; changed parent image i
 User review contains real MP4, artwork, WAV, evidence, motion report and publishing files. Natural-language revision is restricted to preapproval draft groups, scene beats, generated asset prompts and metadata; changed spoken words must carry matching visual group. Unchanged scene/audio/image cache reused. Existing shared art is immutable; new asset IDs for new variants. Source refresh beyond existing evidence requires a new research job. Old review invalidated when draft changes; historical metadata not a valid reusable approval. Approve & Produce checks exact package fingerprint and every file hash. After successful final export, only used candidates from approved review are available for reuse in Factory-specific shared library. No changes to canonical WWI registry and no automatic LOCK or publishing.
 
 Export: 1080p MP4, frame-derived 1280×720 thumbnail (not bespoke generated design), English SRT from measured ASR (check names/words), chapters only when valid, title/description, sources and QA report. Final quality depends on actual preview and provider. Music/SFX and advanced body-part rigging are not implemented.
+
+## Recovery during production
+
+On resume, the factory checks the workflow files, rights, request, reference and cached image hashes before reusing episode artwork. Only a missing image requires a live local ComfyUI service. An altered candidate is left untouched. Correct the underlying file or request a fresh asset through revision. The standalone doctor still checks both workflows and the service.
+
+A single FFmpeg decode checks freezes, black frames, silence and pixel differences. The preview blocks on overall pixel activity below 20%. The 8% six-second window count is a separate diagnostic. For a blocked episode, the repair step selects underactive scenes by the actual timeline, together with frozen or black intervals. It keeps the failed report and selected IDs in `factory/render-qa-before-repair.json` and writes the latest result to `factory/render-qa.json`. A visual retry is skipped for a long silence or a patch changing only notes. Scene timing, unaffected visuals and narration stay fixed. Only one visual retry is allowed. The final export cannot rewrite an approved package.
 
 ## Acceptance sequence
 From root on Mac after safely integrating branch:

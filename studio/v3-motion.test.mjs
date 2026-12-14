@@ -30,4 +30,47 @@ const registeredAnchors=Object.fromEntries(Object.entries(anchors).map(([id,m])=
 const movementPlan=JSON.parse(JSON.stringify(plan));movementPlan.scenes.push({...JSON.parse(JSON.stringify(plan.scenes[0])),id:'SC2'});const movementBoard=JSON.parse(JSON.stringify(board));movementBoard.scenes.push({groups:movementBoard.scenes[0].groups.map(g=>({...g,beats:g.beats.map(b=>({...b,motion:{...b.motion,template:'movement'}}))}))});assert.doesNotThrow(()=>compileMotion(movementPlan,movementBoard,{G:words},catalog,anchors));
 const bad=JSON.parse(JSON.stringify(board));bad.scenes[0].groups[0].beats[0].motion.actions=[];assert.throws(()=>compileMotion(plan,bad,{G:words},catalog,anchors));
 const wrong=JSON.parse(JSON.stringify(board));wrong.scenes[0].groups[0].beats[0].motion.actions[1].asset='idle';assert.throws(()=>compileMotion(plan,wrong,{G:words},catalog,anchors));
-console.log('PASS motion assertions');
+
+// The next interaction cannot override the first before its cue.
+const item={x:.2,y:.3,atFrame:0};
+const interactions=[
+ {kind:'interaction',prop:0,at:10,frames:10,fromX:.2,fromY:.3,toX:.5,toY:.6},
+ {kind:'interaction',prop:0,at:40,frames:10,fromX:.5,fromY:.6,toX:.8,toY:.3}
+];
+const close=(v,target)=>assert.ok(Math.abs(v-target)<1e-8,v+' differs from '+target);
+for(const [frame,x,y] of [[0,.2,.3],[9,.2,.3],[15,.35,.45],[20,.5,.6],[39,.5,.6],[45,.65,.45],[50,.8,.3]]){
+ const state=propState(item,0,interactions,frame);
+ close(state.x,x);close(state.y,y);
+}
+
+// Walk, then make contact with the actual hand at the new ground position.
+for(const id of ['walk-a','walk-b']){
+ catalog.set(id,mk(id,id));
+ anchors[id]={...anchor,sha256:h};
+}
+const walkBoard=structuredClone(board);
+walkBoard.scenes[0].groups[0].beats[0].motion.actions.push({
+ kind:'walk',role:'host',assets:['walk-a','walk-b'],endAsset:'idle',
+ phrase:'happened',toX:.64,toGround:.82,seconds:.7,reason:'Approach the counter'
+});
+for(const flip of [false,true]){
+ const source=structuredClone(plan);
+ source.scenes[0].beats[0].actors[0].flip=flip;
+ const gripOnly={...anchors,point:{...anchor,sha256:h,grip:{x:6,y:7}}};
+ const beat=compileMotion(source,walkBoard,{G:words},catalog,gripOnly).timeline.scenes[0].beats[0];
+ const actor=actorState(beat.actors[0],beat.motion.actions,105);
+ const prop=propState(beat.props[0],0,beat.motion.actions,105);
+ close(actor.x,.64);close(actor.ground,.82);
+ close((prop.x+prop.width/2)*1920,actorBox(actor).contact.x);
+ close(prop.y*1080+prop.width*960,actorBox(actor).contact.y);
+}
+
+const poseOnly=structuredClone(board);
+const opener=poseOnly.scenes[0].groups[0].beats[0].motion;
+opener.actions=opener.actions.filter(x=>x.kind==='pose');
+const metrics=compileMotion(plan,poseOnly,{G:words},catalog,anchors).report.beats[0];
+assert.equal(metrics.motionCoverage,0);
+assert.equal(metrics.maxIdleFrames,90);
+opener.actions[0].phrase='';
+assert.throws(()=>compileMotion(plan,poseOnly,{G:words},catalog,anchors),/timed visual change/);
+console.log('PASS motion, chained interactions, hand position after walking and timed holds');

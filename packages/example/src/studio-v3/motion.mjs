@@ -15,9 +15,18 @@ export function actorState(actor,actions,frame){
   if(a.kind==='pose'||a.kind==='interaction')s.art=a.art;
  }return s;
 }
+// Older timelines store contactX/Y. New and old shots share one source-space point.
+export function handPoint(art){
+ return art.grip??(Number.isFinite(art.contactX)&&Number.isFinite(art.contactY)
+  ?{x:art.contactX,y:art.contactY}:null);
+}
 export function actorBox(s){
  const a=s.art,k=s.height*1080/a.visibleHeight,anchor=s.flip?a.width-a.anchorX:a.anchorX;
- const contact=a.contactX===undefined||a.contactY===undefined?null:{x:s.x*1920+((s.flip?a.width-a.contactX:a.contactX)-anchor)*k,y:s.ground*1080+(a.contactY-a.anchorY)*k};
+ const grip=handPoint(a);
+ const contact=grip?{
+  x:s.x*1920+((s.flip?a.width-grip.x:grip.x)-anchor)*k,
+  y:s.ground*1080+(grip.y-a.anchorY)*k
+ }:null;
  return {left:s.x*1920-anchor*k,top:s.ground*1080-a.anchorY*k,width:a.width*k,height:a.height*k,contact,
  visibleLeft:s.x*1920+((s.flip?a.width-a.right:a.left)-anchor)*k,visibleRight:s.x*1920+((s.flip?a.width-a.left:a.right)-anchor)*k,
  visibleTop:s.ground*1080+(a.top-a.anchorY)*k,visibleBottom:s.ground*1080+(a.bottom-a.anchorY)*k};
@@ -26,16 +35,17 @@ export function propState(prop,index,actions,frame,actors=[]){
  let s={...prop,opacity:frame>=prop.atFrame?1:0,scale:1};
  for(const a of actions.filter(a=>a.prop===index)){
   if(a.kind==='prop-reveal'){const t=progress(frame,a);s.opacity=frame<a.at?0:1;s.scale=lerp(.92,1,t)}
-  if(a.kind==='prop-transfer'&&frame>=a.at){const t=progress(frame,a);s.x=lerp(a.fromX,a.toX,t);s.y=lerp(a.fromY,a.toY,t)}
-  if(a.kind==='interaction'){const t=progress(frame,a);s.x=lerp(a.fromX,a.toX,t);s.y=lerp(a.fromY,a.toY,t)}
+  if((a.kind==='prop-transfer'||a.kind==='interaction')&&frame>=a.at){
+   const t=progress(frame,a);
+   s.x=lerp(a.fromX,a.toX,t);
+   s.y=lerp(a.fromY,a.toY,t);
+  }
  }
  if(prop.heldBy){
   const actor=actorState(actors.find(a=>a.role===prop.heldBy),actions,frame);
-  const box=actorBox(actor),art=actor.art;
-  // Grip coordinates refer to the original unflipped PNG, including padding.
-  const u=art.grip.x/art.width;
-  s.x=(box.left+(actor.flip?1-u:u)*box.width)/1920-prop.width/2;
-  s.y=(box.top+art.grip.y/art.height*box.height)/1080-prop.height/2;
+  const {contact}=actorBox(actor);
+  s.x=contact.x/1920-prop.width/2;
+  s.y=contact.y/1080-prop.height/2;
   s.opacity*=actor.opacity;
   s.scale=1;
  }

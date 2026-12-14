@@ -1,6 +1,6 @@
 import {insist,resolveAsset} from './core.mjs';
 import {tokens} from './factory-core.mjs';
-import {actorState,actorBox,propState,cameraState} from '../packages/example/src/studio-v3/motion.mjs';
+import {actorState,actorBox,propState,cameraState,handPoint} from '../packages/example/src/studio-v3/motion.mjs';
 export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain'];
 const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline','card','data-bars','timeline-steps']);
 const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline','card','data-bars','timeline-steps']);
@@ -28,17 +28,18 @@ export function poseAnchor(raw,a,o){
     insist([o.anchorX,o.anchorY,o.visibleHeight].every(Number.isFinite),'Incomplete foot anchor: '+id);
     Object.assign(m,{anchorX:o.anchorX,anchorY:o.anchorY,visibleHeight:o.visibleHeight,method:'hash-bound local anatomical anchor'});
    }
-   if(o.grip){
-    const {x,y}=o.grip;
-    insist(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<a.width&&y>=0&&y<a.height&&raw[(y*a.width+x)*4+3]>=128,'Grip must be on opaque artwork: '+id);
+   const legacy=o.contactX!==undefined||o.contactY!==undefined;
+   const grip=handPoint(o);
+   if(legacy||o.grip!==undefined){
+    insist(grip&&(!legacy||(o.contactX===grip.x&&o.contactY===grip.y)),'Incomplete or conflicting hand coordinates: '+id);
+    const {x,y}=grip;
+    // Historic contact coordinates can be fractional. Validate the containing pixel.
+    insist(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<a.width&&y>=0&&y<a.height&&
+     raw[(Math.floor(y)*a.width+Math.floor(x))*4+3]>=128,'Grip must be on opaque artwork: '+id);
     m.grip={x,y};
    }
-   if(o.contactX!==undefined||o.contactY!==undefined){
-    insist(Number.isFinite(o.contactX)&&Number.isFinite(o.contactY)&&o.contactX>=m.left&&o.contactX<=m.right&&o.contactY>=m.top&&o.contactY<=m.bottom,'Contact point must be inside opaque bounds: '+id);
-    m.contactX=o.contactX;m.contactY=o.contactY;
-   }
   }
- return m;
+ return o?.anchorX===undefined?productionAnchor(m,a.width,a.height,a.alignment):m;
 }
 export function phraseFrame(phrase,words,start,duration,wordOffset=0){
  if(phrase===''){insist(wordOffset===0,'Empty phrase cannot have a word offset');return 0}
@@ -109,8 +110,8 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
     const actor=actors.get(a.role),s=state.get(a.role),pi=idx(a.prop,out.props,'interaction prop'),prop=out.props[pi],asset=byPath.get(prop.path);
     insist(actor&&s?.visible&&asset&&!prop.heldBy&&!prop.floor&&!prop.insert&&prop.atFrame<=a.at,'Interaction requires a visible actor and free prop');
     occupy('actor:'+a.role,a);occupy('prop:'+pi,a);
-    const p=art(a.asset);insist(p.identity===actor.art.identity&&p.styleFamily===actor.art.styleFamily,'Pose identity/family drift');const contact=actorBox({...actor,art:p}).contact;
-    insist(Number.isFinite(p.contactX)&&Number.isFinite(p.contactY)&&contact,'Interaction pose requires a hash-bound hand contact point');
+    const p=art(a.asset);insist(p.identity===actor.art.identity&&p.styleFamily===actor.art.styleFamily,'Pose identity/family drift');const contact=actorBox({...actor,x:s.x,ground:s.ground,art:p}).contact;
+    insist(contact,'Interaction requires a measured hand point. Use a static insert in '+out.id+' for '+a.asset);
     const w=prop.width*1920,h=w*asset.height/asset.width,x=(contact.x-w/2)/1920,y=(contact.y-h/2)/1080;
     insist(x>=0&&y>=0&&x<=1-prop.width&&y<=1-h/1080,'Prop cannot reach hand contact point inside frame');
     actions.push({...q,role:a.role,prop:pi,art:p,fromX:positions[pi].x,fromY:positions[pi].y,toX:x,toY:y});
@@ -149,11 +150,11 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   for(const prop of out.props.filter(p=>p.heldBy)){
    const poses=[actors.get(prop.heldBy).art];
    for(const action of actions.filter(a=>a.role===prop.heldBy)){
-    if(action.kind==='pose')poses.push(action.art);
+    if(action.kind==='pose'||action.kind==='interaction')poses.push(action.art);
     if(action.kind==='walk')poses.push(...action.art,action.endArt);
    }
    for(const pose of poses){
-    const grip=pose.grip;
+    const grip=handPoint(pose);
     insist(grip&&Number.isFinite(grip.x)&&Number.isFinite(grip.y)&&grip.x>=pose.left&&grip.x<pose.right&&grip.y>=pose.top&&grip.y<pose.bottom,
      'No measured grip for '+prop.heldBy+' in '+out.id+'. Use a static insert instead.');
    }
@@ -168,12 +169,19 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   const endSignature=JSON.stringify({bg:out.background,title:out.title,actors:finalActors.filter(a=>a.opacity>.95).map(a=>[a.role,a.art.path,a.x,a.ground]),props:out.props.map((p,i)=>{const s=propState(p,i,actions,n-1,out.actors);return {...p,x:s.x,y:s.y}}),overlays:out.overlays});
   if(previous)for(const a of out.actors){const old=previous.states.get(a.role);if(previous.bg===out.background&&old?.opacity>.95&&!actions.some(x=>x.kind==='enter'&&x.role===a.role)){const jump=Math.abs(old.x-a.x)>.018||Math.abs(old.ground-a.ground)>.012||Math.abs(old.height-a.height)>.025;insist(!jump||(typeof m.cutReason==='string'&&m.cutReason.trim().length>=12),'Unmotivated actor jump: '+a.role+' '+out.id)}}
   const distinct=signature!==previous?.signature,events=[0,...changes,n].sort((a,b)=>a-b);
-  const intervals=actions.filter(a=>continuous.has(a.kind)&&a.frames>0).map(a=>[a.at,a.at+a.frames]).sort((a,b)=>a[0]-b[0]);let activeFrames=0,cursor=0,maxIdleFrames=0;
-  for(const [start,end] of intervals){const lo=Math.max(cursor,start);maxIdleFrames=Math.max(maxIdleFrames,lo-cursor);activeFrames+=Math.max(0,end-lo);cursor=Math.max(cursor,end)}maxIdleFrames=Math.max(maxIdleFrames,n-cursor);
-  const motionCoverage=activeFrames/n;
-  insist(maxGap(events)<=180,'Static gap over 6s (camera excluded): '+out.id);
-  insist(n<75||motionCoverage>=.08,'Beat 2.5s+ needs >=8% phrase-timed semantic movement: '+out.id+' ('+Math.round(motionCoverage*100)+'%)');
-  insist(n<150||maxIdleFrames<=120,'Long beat has an unexplained static hold over 4s: '+out.id);
+  // Keep continuous coverage as telemetry. A timed pose is a real visual
+  // change even though it lasts zero frames in the action list.
+  let activeFrames=0,cursor=0;
+  for(const a of actions){
+   if(!continuous.has(a.kind))continue;
+   const end=a.at+a.frames;
+   activeFrames+=Math.max(0,end-Math.max(cursor,a.at));
+   cursor=Math.max(cursor,end);
+  }
+  const motionCoverage=activeFrames/n,maxIdleFrames=maxGap(events);
+  insist(maxIdleFrames<=180,'Static gap over 6s (camera excluded): '+out.id);
+  insist(n<75||changes.some(frame=>frame>0&&frame<n),'Beat 2.5s+ needs a timed visual change: '+out.id);
+  if(maxIdleFrames>120)layoutWarnings.add('Long hold. Check pacing against the spoken phrase.');
   if(distinct)staticRun=0;
   if(changes.length){insist(staticRun+Math.min(...changes)<=180,'Static gap across cuts');staticRun=n-Math.max(...changes)}else staticRun+=n;
   insist(staticRun<=180,'Repeated static composition across cuts');
@@ -197,7 +205,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    insist(!panelAction,'Show the analogy with props and reactions. Move the panel to a separate data beat: '+out.id);
    insist(pictureAction||n<75&&(out.actors.length||out.props.length),'Analogy needs a visible object or reaction: '+out.id);
   }
-  if(!pictureAction&&n>=75&&panelAction)layoutWarnings.add('Only an information panel changes. Check the visual story.');
+  if(!pictureAction&&n>=75&&(panelAction||actions.some(a=>a.kind==='headline')))layoutWarnings.add('Only text or a panel changes. Check the visual story.');
   // Every frame, not just endpoint: camera, actor bounds, prop placement.
   for(let fr=0;fr<n;fr++){
    const c=cameraState(out.camera,actions,fr),tx=x=>(x-960)*c.scale+960+c.x,ty=y=>(y-540)*c.scale+540+c.y;
@@ -223,7 +231,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    }
   }
   previous={bg:out.background,props:out.props,signature:endSignature,states:new Map(finalActors.map(a=>[a.role,a]))};
-  report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,pictureAction,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,meaningfulMotionFrames:activeFrames,motionCoverage,maxIdleFrames,maxStaticFrames:maxGap(events),interactions:actions.filter(a=>a.kind==='interaction').length,cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
+  report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,pictureAction,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,meaningfulMotionFrames:activeFrames,motionCoverage,maxIdleFrames,maxStaticFrames:maxIdleFrames,interactions:actions.filter(a=>a.kind==='interaction').length,cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
  }
  }
  insist(output.scenes[0].beats[0].motion.template==='signature','Opening must use signature template');

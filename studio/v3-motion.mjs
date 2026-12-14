@@ -14,6 +14,22 @@ export function alphaAnchor(raw,w,h){
  for(let y=Math.max(top,bottom-Math.max(1,Math.ceil((bottom-top+1)*.075)));y<=bottom;y++)for(let x=left;x<=right;x++)if(raw[(y*w+x)*4+3]>=128){fl=Math.min(fl,x);fr=Math.max(fr,x)}
  return {left,right:right+1,top,bottom:bottom+1,anchorX:(fl+fr+1)/2,anchorY:bottom+1,visibleHeight:bottom-top+1,method:'alpha-foot-band-heuristic'};
 }
+export function poseAnchor(raw,a,o){
+ const m=alphaAnchor(raw,a.width,a.height),id=a.id;
+  if(o){
+   insist(o.sha256===a.sha256,'Manual anchor hash mismatch: '+id);
+   if([o.anchorX,o.anchorY,o.visibleHeight].some(x=>x!==undefined)){
+    insist([o.anchorX,o.anchorY,o.visibleHeight].every(Number.isFinite),'Incomplete foot anchor: '+id);
+    Object.assign(m,{anchorX:o.anchorX,anchorY:o.anchorY,visibleHeight:o.visibleHeight,method:'hash-bound local anatomical anchor'});
+   }
+   if(o.grip){
+    const {x,y}=o.grip;
+    insist(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<a.width&&y>=0&&y<a.height&&raw[(y*a.width+x)*4+3]>=128,'Grip must be on opaque artwork: '+id);
+    m.grip={x,y};
+   }
+  }
+ return m;
+}
 export function phraseFrame(phrase,words,start,duration,wordOffset=0){
  if(phrase===''){insist(wordOffset===0,'Empty phrase cannot have a word offset');return 0}
  insist(typeof phrase==='string'&&phrase.length<=180,'Action requires exact spoken phrase');
@@ -29,6 +45,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
  for(const k of ['anchorX','anchorY','visibleHeight','left','right','top','bottom'])insist(Number.isFinite(m[k]),'Invalid anchor '+id);
  insist(m.visibleHeight>0&&m.anchorX>=m.left&&m.anchorX<=m.right&&m.anchorY>=m.top&&m.anchorY<=m.bottom&&m.left>=0&&m.top>=0&&m.right<=a.width&&m.bottom<=a.height,'Anchor outside artwork');
  used.set(a.id,{id:a.id,path:a.path,sha256:a.sha256});return {path:a.path,width:a.width,height:a.height,...m,identity:a.identity,styleFamily:a.styleFamily,pose:a.pose};};
+ const byPath=new Map([...index.values()].map(a=>[a.path,a]));
  const output=JSON.parse(JSON.stringify(plan));let previous=null,staticRun=0;
  for(let si=0;si<output.scenes.length;si++){
  const scene=output.scenes[si],original=board.scenes[si];let bi=0;
@@ -39,6 +56,28 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   const actors=new Map();
   out.actors=out.actors.map((a,i)=>{const src=b.actors[i];insist(!src.pose&&!src.enterFrames,'Use V3 speech-timed actions instead of legacy pose/entrance');const item={...a,art:art(src.asset)};actors.set(a.role,item);return item});
   const state=new Map(out.actors.map(a=>[a.role,{x:a.x,ground:a.ground,art:a.art,visible:true}]));
+  const layoutWarnings=new Set();
+  out.props.forEach((p,i)=>{
+   const source=b.props[i],asset=byPath.get(p.path);
+   insist(asset,'Missing prop metadata: '+p.path);
+   const height=p.width*1920*asset.height/asset.width/1080;
+   insist(Number(source.floor!==undefined)+Number(source.heldBy!==undefined)+Number(source.insert===true)<=1,'Choose one prop placement: '+out.id);
+   if(source.insert!==undefined)insist(typeof source.insert==='boolean','Insert must be boolean');
+   if(source.floor!==undefined){
+    p.floor=num(source.floor,.3,.98,'prop floor');
+    p.y=p.floor-height;
+    insist(p.y>=0,'Floor prop is too tall: '+out.id);
+    if(height<.20)layoutWarnings.add('Check floor prop scale: '+source.asset);
+   }else if(source.heldBy!==undefined){
+    insist(actors.has(source.heldBy),'Unknown prop holder: '+source.heldBy);
+    p.heldBy=source.heldBy;
+    p.height=height;
+   }else if(source.insert){
+    insist(p.width>=.09&&height>=.09,'Enlarge the object insert: '+out.id);
+    p.insert=true;
+   }
+   if(!p.heldBy&&Math.min(p.width*960,height*540)<36)layoutWarnings.add('Small prop at 540p: '+source.asset);
+  });
   const positions=out.props.map(p=>({x:p.x,y:p.y}));let cam={...out.camera};
   const parsed=m.actions.map((a,i)=>{insist(a&&typeof a.kind==='string'&&typeof a.reason==='string'&&a.reason.trim().length>=8&&a.reason.length<=250,'Every action needs a semantic reason');
    const at=phraseFrame(a.phrase,words[group.id],base,n,a.wordOffset??0),frames=a.kind==='pose'?0:Math.round(num(a.seconds??.35,.1,3,'duration')*30);
@@ -50,8 +89,8 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    if(['enter','exit','walk','pose'].includes(a.kind)){
     const actor=actors.get(a.role),s=state.get(a.role);insist(actor&&s,'Unknown action actor');occupy('actor:'+a.role,a);
     const match=id=>{const p=art(id);insist(p.identity===actor.art.identity&&p.styleFamily===actor.art.styleFamily,'Pose identity/family drift');return p};
-    if(a.kind==='enter'){insist(!actions.some(x=>x.role===a.role),'Entrance must be first actor action');const fromX=num(a.fromX,-.35,1.35,'entrance x');insist(Math.abs(fromX-actor.x)>=.04,'Entrance needs travel');actions.push({...q,role:a.role,fromX});s.visible=true}
-    if(a.kind==='exit'){insist(s.visible,'Actor already exited');const toX=num(a.toX,-.35,1.35,'exit x');insist(Math.abs(toX-s.x)>=.04,'Exit needs travel');actions.push({...q,role:a.role,fromX:s.x,toX});s.x=toX;s.visible=false}
+    if(a.kind==='enter'){insist(!actions.some(x=>x.role===a.role),'Entrance must be first actor action');actions.push({...q,role:a.role,fromX:actor.x});s.visible=true}
+    if(a.kind==='exit'){insist(s.visible,'Actor already exited');actions.push({...q,role:a.role,fromX:s.x,toX:s.x});s.visible=false}
     if(a.kind==='pose'){insist(s.visible,'Pose after exit');const p=match(a.asset);insist(p.path!==s.art.path,'No-op pose');actions.push({...q,role:a.role,art:p});s.art=p}
     if(a.kind==='walk'){insist(s.visible&&Array.isArray(a.assets)&&a.assets.length>=2&&a.assets.length<=4&&new Set(a.assets).size===a.assets.length,'Walk requires distinct actual walk sprites');
      const sprites=a.assets.map(match);insist(sprites.every(p=>/^walk/i.test(p.pose??'')),'Walk cannot slide idle poses');const endArt=match(a.endAsset),toX=num(a.toX,.08,.92,'walk x'),toGround=num(a.toGround??s.ground,.3,.98,'walk ground');insist(Math.abs(toX-s.x)>=.035&&Math.abs(toX-s.x)/(a.frames/30)<=.45,'Unnatural walking speed');
@@ -59,7 +98,13 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    }else if(a.kind==='prop-reveal'||a.kind==='prop-transfer'){
     const pi=idx(a.prop,out.props,'prop index');occupy('prop:'+pi,a);const p=positions[pi];
     if(a.kind==='prop-reveal'){insist(!actions.some(x=>x.prop===pi),'Reveal before transfer');actions.push({...q,prop:pi})}
-    else{insist(out.props[pi].atFrame<=a.at,'Transfer hidden prop');const x=num(a.toX,0,1-out.props[pi].width,'prop x'),y=num(a.toY,0,.9,'prop y');insist(Math.hypot(x-p.x,y-p.y)>.025,'No-op transfer');actions.push({...q,prop:pi,fromX:p.x,fromY:p.y,toX:x,toY:y});p.x=x;p.y=y}
+    else{
+     const prop=out.props[pi];
+     const category=byPath.get(prop.path).category;
+     insist(!prop.heldBy&&!prop.floor&&!prop.insert&&category!=='document'&&(m.template!=='analogy'||category==='vehicle'),
+      'Fixed prop cannot travel. Use a static insert, floor placement or heldBy: '+out.id);
+     if(category!=='vehicle')layoutWarnings.add('Check free prop travel: '+pi);
+     insist(prop.atFrame<=a.at,'Transfer hidden prop');const x=num(a.toX,0,1-out.props[pi].width,'prop x'),y=num(a.toY,0,.9,'prop y');insist(Math.hypot(x-p.x,y-p.y)>.025,'No-op transfer');actions.push({...q,prop:pi,fromX:p.x,fromY:p.y,toX:x,toY:y});p.x=x;p.y=y}
    }else if(a.kind==='map-reveal'){const i=idx(a.overlay,out.overlays,'map overlay');occupy('map:'+i,a);insist(out.overlays[i].opacity>0&&!actions.some(x=>x.overlay===i),'Invalid map reveal');actions.push({...q,overlay:i})}
    else if(a.kind==='headline'){insist(out.title&&!actions.some(x=>x.kind==='headline'),'Headline missing/duplicate');actions.push(q)}
    else if(a.kind==='card'){
@@ -81,10 +126,26 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    if(['headline','card','data-bars','timeline-steps','map-reveal','prop-reveal'].includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
    if(semantic.has(a.kind))changes.push(a.at,a.at+a.frames);
   }
+  for(const prop of out.props.filter(p=>p.heldBy)){
+   const poses=[actors.get(prop.heldBy).art];
+   for(const action of actions.filter(a=>a.role===prop.heldBy)){
+    if(action.kind==='pose')poses.push(action.art);
+    if(action.kind==='walk')poses.push(...action.art,action.endArt);
+   }
+   for(const pose of poses){
+    const grip=pose.grip;
+    insist(grip&&Number.isFinite(grip.x)&&Number.isFinite(grip.y)&&grip.x>=pose.left&&grip.x<pose.right&&grip.y>=pose.top&&grip.y<pose.bottom,
+     'No measured grip for '+prop.heldBy+' in '+out.id+'. Use a static insert instead.');
+   }
+  }
   out.motion={template:m.template,actions,cutReason:m.cutReason??''};
-  const signature=JSON.stringify({bg:out.background,title:out.title,actors:out.actors.map(a=>[a.role,a.art.path,a.x,a.ground]),props:out.props,overlays:out.overlays});
+  const signature=JSON.stringify({bg:out.background,title:out.title,actors:out.actors.map(a=>[a.role,a.art.path,a.x,a.ground]),props:out.props.map((p,i)=>{
+   if(!p.heldBy)return p;
+   const start=propState(p,i,actions,0,out.actors);
+   return {...p,x:start.x,y:start.y};
+  }),overlays:out.overlays});
   const finalActors=out.actors.map(a=>actorState(a,actions,n-1));
-  const endSignature=JSON.stringify({bg:out.background,title:out.title,actors:finalActors.filter(a=>a.opacity>.95).map(a=>[a.role,a.art.path,a.x,a.ground]),props:out.props.map((p,i)=>{const s=propState(p,i,actions,n-1);return {...p,x:s.x,y:s.y}}),overlays:out.overlays});
+  const endSignature=JSON.stringify({bg:out.background,title:out.title,actors:finalActors.filter(a=>a.opacity>.95).map(a=>[a.role,a.art.path,a.x,a.ground]),props:out.props.map((p,i)=>{const s=propState(p,i,actions,n-1,out.actors);return {...p,x:s.x,y:s.y}}),overlays:out.overlays});
   if(previous)for(const a of out.actors){const old=previous.states.get(a.role);if(previous.bg===out.background&&old?.opacity>.95&&!actions.some(x=>x.kind==='enter'&&x.role===a.role)){const jump=Math.abs(old.x-a.x)>.018||Math.abs(old.ground-a.ground)>.012||Math.abs(old.height-a.height)>.025;insist(!jump||(typeof m.cutReason==='string'&&m.cutReason.trim().length>=12),'Unmotivated actor jump: '+a.role+' '+out.id)}}
   const distinct=signature!==previous?.signature,events=[0,...changes,n].sort((a,b)=>a-b);
   insist(maxGap(events)<=180,'Static gap over 6s (camera excluded): '+out.id);
@@ -97,25 +158,48 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   if(m.template==='timeline')insist(actions.some(a=>a.kind==='timeline-steps'),'Timeline template requires staged sourced events');
   if(m.template==='map')insist(actions.some(a=>a.kind==='map-reveal'),'Map template requires a validated map overlay reveal');
   if(m.template==='reaction')insist(actions.some(a=>a.kind==='pose'),'Reaction template requires a real pose change');
-  if(m.template==='movement')insist(actions.some(a=>['walk','enter','exit','prop-transfer'].includes(a.kind)),'Movement template requires meaningful spatial motion');
+  if(m.template==='movement')insist(actions.some(a=>['walk','prop-transfer'].includes(a.kind)),'Movement requires walking sprites or free prop travel. Use reaction for pose changes');
   if(m.template==='dialogue'||m.template==='conflict')insist(out.actors.length>=2&&actions.some(a=>a.kind==='pose'),'Dialogue/conflict needs two actual actors and a reaction');
   const rectOverlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
-  const layoutWarnings=new Set();
+  if(previous?.bg===out.background&&!m.cutReason){
+   const moved=out.props.some(p=>p.floor&&previous.props.some(old=>old.floor&&old.path===p.path)&&
+    out.props.filter(o=>o.path===p.path&&o.floor).length<=previous.props.filter(o=>o.path===p.path&&o.floor).length&&
+    !previous.props.some(old=>old.floor&&old.path===p.path&&Math.abs(old.x-p.x)<.01&&Math.abs(old.floor-p.floor)<.01&&Math.abs(old.width-p.width)<.01));
+   if(moved)layoutWarnings.add('Check floor prop continuity or explain the cut.');
+  }
+  const panelAction=actions.find(a=>['card','data-bars','timeline-steps'].includes(a.kind));
+  const pictureAction=actions.some(a=>['pose','walk','prop-reveal','prop-transfer','map-reveal'].includes(a.kind));
+  if(m.template==='analogy'){
+   insist(!panelAction,'Show the analogy with props and reactions. Move the panel to a separate data beat: '+out.id);
+   insist(pictureAction||n<75&&(out.actors.length||out.props.length),'Analogy needs a visible object or reaction: '+out.id);
+  }
+  if(!pictureAction&&n>=75&&panelAction)layoutWarnings.add('Only an information panel changes. Check the visual story.');
   // Every frame, not just endpoint: camera, actor bounds, prop placement.
-  const byPath=new Map([...index.values()].map(a=>[a.path,a]));
   for(let fr=0;fr<n;fr++){
    const c=cameraState(out.camera,actions,fr),tx=x=>(x-960)*c.scale+960+c.x,ty=y=>(y-540)*c.scale+540+c.y;
+   const visibleActors=[];
    for(const a of out.actors){const s=actorState(a,actions,fr);if(s.opacity<.98)continue;const box=actorBox(s),visible={left:tx(box.visibleLeft),right:tx(box.visibleRight),top:ty(box.visibleTop),bottom:ty(box.visibleBottom)};
+    visibleActors.push(visible);
     insist(visible.left>=12&&visible.right<=1908&&visible.top>=12&&visible.bottom<=1068,'Actor clipped: '+out.id+' '+a.role+' frame '+fr);
     const headline=actions.find(x=>x.kind==='headline');if(out.title&&(!headline||fr>=headline.at)&&visible.top<142)layoutWarnings.add('Actor enters title safe area: '+a.role);
     const panel=actions.find(x=>['card','data-bars','timeline-steps'].includes(x.kind)&&fr>=x.at+x.frames);
     if(panel){const width=panel.kind==='card'?500:660,height=panel.kind==='card'?230:410,rect={left:panel.x*1920,right:panel.x*1920+width,top:panel.y*1080,bottom:panel.y*1080+height};
      const overlap=rectOverlap(visible,rect);insist(overlap<.12*(visible.right-visible.left)*(visible.bottom-visible.top),'Information panel obscures actor: '+out.id+' '+a.role);}
    }
-   for(let pi=0;pi<out.props.length;pi++){const p=propState(out.props[pi],pi,actions,fr);if(p.opacity<.98)continue;const a=byPath.get(p.path);insist(a&&tx(p.x*1920)>=0&&tx((p.x+p.width)*1920)<=1920&&ty(p.y*1080)>=0&&ty(p.y*1080+p.width*1920*a.height/a.width)<=1080,'Prop clipped: '+out.id)}
+   for(let pi=0;pi<out.props.length;pi++){const p=propState(out.props[pi],pi,actions,fr,out.actors);if(p.opacity<=0)continue;const a=byPath.get(p.path);const rect={left:tx(p.x*1920),right:tx((p.x+p.width)*1920),top:ty(p.y*1080),bottom:ty(p.y*1080+p.width*1920*a.height/a.width)};
+    insist(rect.left>=0&&rect.right<=1920&&rect.top>=0&&rect.bottom<=1080,'Prop clipped: '+out.id);
+    if(p.insert&&visibleActors.some(actor=>rectOverlap(actor,rect)>.10*(actor.right-actor.left)*(actor.bottom-actor.top))){
+     layoutWarnings.add('Object insert covers actor: '+pi);
+    }
+    if(out.title&&rect.top<142)layoutWarnings.add('Prop enters title area: '+pi);
+    if(panelAction&&fr>=panelAction.at){
+     const left=panelAction.x*1920,top=panelAction.y*1080,card=panelAction.kind==='card';
+     if(rectOverlap(rect,{left,top,right:left+(card?500:660),bottom:top+(card?230:410)})>0)layoutWarnings.add('Panel overlaps prop: '+pi);
+    }
+   }
   }
-  previous={bg:out.background,signature:endSignature,states:new Map(finalActors.map(a=>[a.role,a]))};
-  report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,maxStaticFrames:maxGap(events),cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
+  previous={bg:out.background,props:out.props,signature:endSignature,states:new Map(finalActors.map(a=>[a.role,a]))};
+  report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,pictureAction,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,maxStaticFrames:maxGap(events),cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
  }
  }
  insist(output.scenes[0].beats[0].motion.template==='signature','Opening must use signature template');

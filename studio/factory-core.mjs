@@ -45,5 +45,16 @@ export function speechAnchors(beats,words,duration){
  insist(found>=0,'Anchor not found in actual narration: '+b.phrase);at=ts[found].start;cursor=found+needle.length;last=at;
  }insist(at<duration,'Anchor exceeds narration');const {phrase,...rest}=b;return {...rest,at};});
 }
-export function buildBoard(d,align,audio){return {scenes:d.scenes.map(s=>({...s,groups:s.groups.map(g=>({...g,beats:speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000)}))}))}}
+export function buildBoard(d,align,audio){
+ return {scenes:d.scenes.map(s=>({...s,groups:s.groups.map(g=>{
+  const beats=speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000);
+  // The shared legacy planner checks a top-left rectangle. V3 resolves the
+  // actual floor/hand positions after loading the measured pose anchors.
+  return {...g,beats:beats.map(b=>({...b,props:(b.props??[]).map(p=>{
+   if(p.heldBy!==undefined)return {...p,x:0,y:0};
+   if(p.floor!==undefined)return {...p,y:0};
+   return p;
+  })}))};
+ })}))};
+}
 export function approveReview(expected,received,confirmed){insist(confirmed===true&&typeof expected==='string'&&/^[a-f0-9]{64}$/.test(expected)&&received===expected,'Review changed or explicit approval missing');return true}

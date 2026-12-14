@@ -21,12 +21,23 @@ export function actorBox(s){
  visibleLeft:s.x*1920+((s.flip?a.width-a.right:a.left)-anchor)*k,visibleRight:s.x*1920+((s.flip?a.width-a.left:a.right)-anchor)*k,
  visibleTop:s.ground*1080+(a.top-a.anchorY)*k,visibleBottom:s.ground*1080+(a.bottom-a.anchorY)*k};
 }
-export function propState(prop,index,actions,frame){
+export function propState(prop,index,actions,frame,actors=[]){
  let s={...prop,opacity:frame>=prop.atFrame?1:0,scale:1};
  for(const a of actions.filter(a=>a.prop===index)){
   if(a.kind==='prop-reveal'){s.opacity=progress(frame,a);s.scale=lerp(.94,1,s.opacity)}
   if(a.kind==='prop-transfer'&&frame>=a.at){const t=progress(frame,a);s.x=lerp(a.fromX,a.toX,t);s.y=lerp(a.fromY,a.toY,t)}
- }return s;
+ }
+ if(prop.heldBy){
+  const actor=actorState(actors.find(a=>a.role===prop.heldBy),actions,frame);
+  const box=actorBox(actor),art=actor.art;
+  // Grip coordinates refer to the original unflipped PNG, including padding.
+  const u=art.grip.x/art.width;
+  s.x=(box.left+(actor.flip?1-u:u)*box.width)/1920-prop.width/2;
+  s.y=(box.top+art.grip.y/art.height*box.height)/1080-prop.height/2;
+  s.opacity*=actor.opacity;
+  s.scale=1;
+ }
+ return s;
 }
 export function mapOpacity(overlay,index,actions,frame){const a=actions.find(a=>a.kind==='map-reveal'&&a.overlay===index);return overlay.opacity*(a?progress(frame,a):1)}
 export function headlineOpacity(actions,frame){const a=actions.find(a=>a.kind==='headline');return a?progress(frame,a):1}

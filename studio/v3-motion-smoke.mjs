@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assetIndex,insist,resolveAsset} from './core.mjs';
-import {alphaAnchor,compileMotion} from './v3-motion.mjs';
+import {poseAnchor,compileMotion} from './v3-motion.mjs';
 import {run,read,digest,localConfig} from './factory-providers.mjs';
 import {withPublicMedia} from './public-media.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),example=path.join(root,'packages/example'),entry=path.join(example,'src/studio-v3/index.tsx');
@@ -17,7 +17,7 @@ const idle=pick(/^idle$/i),surprise=pick(/surpris/i),talk=pick(/^talk/i),point=p
 const bg=resolveAsset(index,'bg_london_dockyard',['background']);
 const all=[idle,surprise,talk,point,explain,skeptical],override=config.poseAnchorFile?read(path.resolve(root,config.poseAnchorFile)):{};
 const anchors={};
-for(const a of all){const p=path.join(root,a.path);insist(digest(p)===a.sha256,'Host hash mismatch');const raw=run('ffmpeg',['-v','error','-xerror','-i',p,'-frames:v','1','-f','rawvideo','-pix_fmt','rgba','-'],{encoding:null,maxBuffer:80*1024*1024});const m=alphaAnchor(raw,a.width,a.height),o=override[a.id];if(o){insist(o.sha256===a.sha256,'Manual anchor hash mismatch');Object.assign(m,{anchorX:o.anchorX,anchorY:o.anchorY,visibleHeight:o.visibleHeight})}anchors[a.id]={...m,sha256:a.sha256}}
+for(const a of all){const p=path.join(root,a.path);insist(digest(p)===a.sha256,'Host hash mismatch');const raw=run('ffmpeg',['-v','error','-xerror','-i',p,'-frames:v','1','-f','rawvideo','-pix_fmt','rgba','-'],{encoding:null,maxBuffer:80*1024*1024});const m=poseAnchor(raw,a,override[a.id]);anchors[a.id]={...m,sha256:a.sha256}}
 const sequences=[
  {start:idle,next:surprise,title:'WHAT—WHAT?!',template:'signature'},
  {start:surprise,next:talk,title:'THE QUESTION',template:'reaction'},

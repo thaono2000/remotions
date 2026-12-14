@@ -4,7 +4,7 @@ export function lerp(a:number,b:number,t:number):number;
 export function progress(frame:number,a:any):number;
 export function actorState(actor:any,actions:any[],frame:number):any;
 export function actorBox(s:any):{left:number;top:number;width:number;height:number;visibleLeft:number;visibleRight:number;visibleTop:number;visibleBottom:number};
-export function propState(prop:any,index:number,actions:any[],frame:number):any;
+export function propState(prop:any,index:number,actions:any[],frame:number,actors?:any[]):any;
 export function mapOpacity(o:any,i:number,a:any[],f:number):number;
 export function headlineOpacity(a:any[],f:number):number;
 export function cameraState(base:any,a:any[],f:number):{scale:number;x:number;y:number};

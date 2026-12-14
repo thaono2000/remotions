@@ -38,8 +38,14 @@ export function fileDigest(filename){
   try{let n;while((n=fs.readSync(fd,buf,0,buf.length,null))>0)h.update(buf.subarray(0,n));}finally{fs.closeSync(fd)}
   return h.digest('hex');
 }
-export function withPublicMedia(root,timeline,audio,callback){
+export function withPublicMedia(root,timeline,audio,callback,stagePlan=timeline){
   const canonicalRoot=fs.realpathSync(root),records=collectMedia(timeline,audio);
+  // Validate every original input even when a verified scene is already cached.
+  // Only uncached silent scenes need files copied into Remotion's public dir.
+  const staged=stagePlan===timeline?records:collectMedia(stagePlan);
+  const needed=new Map(staged.map(r=>[r.path,r.sha256]));
+  const registered=new Map(records.map(r=>[r.path,r.sha256]));
+  for(const [media,sha] of needed)insist(registered.get(media)===sha,'Staging plan differs from registered media: '+media);
   const work=fs.mkdtempSync(path.join(os.tmpdir(),'remotion-studio-v1-'));
   try{
     const publicDir=path.join(work,'public');fs.mkdirSync(publicDir);
@@ -49,14 +55,15 @@ export function withPublicMedia(root,timeline,audio,callback){
       insist(relative&&!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative)&&fs.statSync(source).isFile(),'Media escapes repository: '+item.path);
       insist(relative.split(path.sep).join('/')===item.path,'Media symlink or noncanonical path: '+item.path);
       insist(fileDigest(source)===item.sha256,'Source media hash mismatch: '+item.path);
+      if(!needed.has(item.path))continue;
       const destination=path.join(publicDir,item.path);
       fs.mkdirSync(path.dirname(destination),{recursive:true});
       fs.copyFileSync(source,destination,fs.constants.COPYFILE_EXCL);
       insist(fileDigest(destination)===item.sha256,'Staged media hash mismatch: '+item.path);
     }
     const props=path.join(work,'props.json');
-    fs.writeFileSync(props,JSON.stringify({timeline},null,2));
-    console.log('Staged '+records.length+' verified media files in '+publicDir);
-    return callback({publicDir,props,records});
+    fs.writeFileSync(props,JSON.stringify({timeline:stagePlan},null,2));
+    console.log('Staged '+needed.size+' verified media files in '+publicDir);
+    return callback({publicDir,props,records:staged});
   }finally{fs.rmSync(work,{recursive:true,force:true})}
 }

@@ -24,7 +24,7 @@ export async function doctor(root,c=localConfig(root),{image=true}={}){
  const studio=path.join(root,'studio');
  await check('Codex ChatGPT login and included allowance confirmation',()=>codexReady(c));
  await check('FFmpeg and FFprobe',()=>{run('ffmpeg',['-version'],{timeout:10000});run('ffprobe',['-version'],{timeout:10000})});
- await check('Bun / Remotion',()=>run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','--version'],{cwd:path.join(root,'packages/example'),timeout:30000}));
+ await check('Bun / Remotion',()=>run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','versions'],{cwd:path.join(root,'packages/example'),timeout:30000}));
  await check('Ryan MLX dependencies and exact checkpoint',()=>run(c.pythonPath||process.env.STUDIO_PYTHON||'python3',['-c',[
  'import json,os,sys',
  'from pathlib import Path',

@@ -1,17 +1,18 @@
 import {insist,safeId,validateScript} from './core.mjs';
+import {preferredDomain,outlet} from './news.mjs';
 export const PLATFORMS=['Google','YouTube','X','TikTok','Truth Social','Reddit','News'];
 export const APPROVAL_TEXT='I reviewed the complete script, actual artwork, Ryan audio, visual preview and rights, and approve production of this exact package.';
 const text=(s,max)=>{insist(typeof s==='string'&&s.trim()&&s.length<=max,'Missing or excessive text');return s.trim()};
 export function request(b){
- return {engineVersion:3,keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
+ return {engineVersion:3,...(b.preferredPublisher?{preferredPublisher:preferredDomain(b.preferredPublisher)}:{}),keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
 }
 export function validateDraft(d,catalog){
  insist(d&&typeof d==='object','Draft object required');
  text(d.title,240);text(d.period,120);text(d.summary,6000);text(d.description,6000);text(d.thumbnailConcept,1000);
  insist(Array.isArray(d.sources)&&d.sources.length>=2&&d.sources.length<=40,'Need at least two dated sources');
- const ids=new Set(),hosts=new Set();
- for(const s of d.sources){safeId(s.id);insist(!ids.has(s.id),'Duplicate source ID');ids.add(s.id);
- const u=new URL(s.url);insist(u.protocol==='https:'&&!u.username&&!u.password,'Public HTTPS source required');hosts.add(u.hostname.replace(/^www\./,''));
+ const ids=new Set(),hosts=new Set(),citable=new Set();
+ for(const s of d.sources){safeId(s.id);insist(!ids.has(s.id),'Duplicate source ID');ids.add(s.id);if(s.verification?.status!=='metadata-only')citable.add(s.id);
+ const u=new URL(s.url);insist(u.protocol==='https:'&&!u.username&&!u.password,'Public HTTPS source required');hosts.add(outlet(s.url));
  text(s.title,500);text(s.note,5000);text(s.publisher,300);insist(Number.isFinite(Date.parse(s.observedAt)),'Missing observation date');text(s.eventDate,120);
  insist(PLATFORMS.includes(s.platform),'Unknown source platform');insist(['primary','reporting','social','reference'].includes(s.kind),'Invalid source kind');
  }
@@ -20,7 +21,7 @@ export function validateDraft(d,catalog){
  for(const c of d.coverage){insist(['indexed','direct','unavailable'].includes(c.status),'Invalid coverage');text(c.note,1500);if(c.status!=='unavailable')insist(d.sources.some(s=>s.platform===c.platform),'Coverage without source')}
  const groups=validateScript(d.script);insist(groups.length<=80,'Too many narration groups');
  insist(/^What[—–-]\s*WHAT\?!/i.test(groups[0].en)&&groups[0].en.toLowerCase().includes("let's cure that brain rot"),'Missing signature');
- for(const g of groups){text(g.en,3500);text(g.vi,4500);text(g.direction,1200);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>ids.has(x)),'Every group requires source references')}
+ for(const g of groups){text(g.en,3500);text(g.vi,4500);text(g.direction,1200);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
  insist(Array.isArray(d.lessons)&&d.lessons.length<=20,'Channel lessons required (empty if unavailable)');
  for(const l of d.lessons){insist(ids.has(l.sourceId),'Channel lesson lacks source');text(l.lesson,1500);text(l.limit,1000)}
  insist(Array.isArray(d.assets)&&d.assets.length<=35,'Invalid missing asset list');

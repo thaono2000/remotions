@@ -2,3 +2,10 @@
 .factory-hero{padding:28px;background:linear-gradient(140deg,#232932,#191e25)}.factory-hero h2{font-size:25px}.factory-media{min-width:0;padding:12px;overflow:hidden}.factory-media .preview{max-height:350px}.factory-media img.preview{height:210px;object-fit:contain}.factory-media video.preview{max-height:580px}details{border:1px solid var(--line);padding:12px;margin:9px 0;border-radius:8px}summary{cursor:pointer;font-weight:650}.factory-media h3{overflow-wrap:anywhere}
 
 #factory-live{font-weight:650;color:#b8c8d8;min-height:1.3em}#factory-revision textarea{min-height:106px} .factory-media p a{display:inline-block}
+
+.press-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
+.press-list{max-height:420px;overflow:auto;overscroll-behavior:contain}
+.press-list .episode{flex-wrap:wrap;gap:10px;overflow-wrap:anywhere}
+.press-list .actions{margin:0}
+.press-list .episode>div:first-child{flex:1 1 260px}
+#factory-form input[type=checkbox]{width:auto}

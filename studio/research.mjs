@@ -1,4 +1,5 @@
 import {insist} from './core.mjs';
+import {articlePublisher,publishers} from './news.mjs';
 export const channels=[
  {id:'UCNIuvl7V8zACPpTmmNIqP2A',name:'OverSimplified',focus:'Animated history',learn:'Cấu trúc nhân quả, hội thoại hài hước, callback và payoff.'},
  {id:'UC22BdTgxefuvUivrjesETjg',name:'History Matters',focus:'Historical questions',learn:'Một câu hỏi rõ ràng, giải thích gọn, loại bỏ đoạn thừa.'},
@@ -6,12 +7,13 @@ export const channels=[
  {id:'UCfdNM3NAhaBOXCafH7krzrA',name:'The Infographics Show',focus:'Animated explainers',learn:'Chia khái niệm thành visual beats, dùng hình giải thích.'},
  {id:'UCZ4AMrDcNrfy3X6nsU8-rPg',name:'Economics Explained',focus:'Economics and history',learn:'Giải thích động cơ, nguồn lực và trade-offs bằng ví dụ.'}
 ];
-const platforms=['YouTube','X','Truth Social','Google Trends','Primary source','Other'];
+const platforms=['YouTube','X','Truth Social','Google Trends','News','Primary source','Other'];
 function str(v,max,required=false){insist(typeof v==='string'&&v.length<=max&&(!required||v.trim()),'Missing or invalid text');return v.trim()}
 export function publicUrl(v){const u=new URL(str(v,2000,true));insist(u.protocol==='https:'&&!u.username&&!u.password,'HTTPS public URL required');return u.href}
 function date(v){const s=str(v,40,true);insist(Number.isFinite(Date.parse(s)),'Invalid observation date');return new Date(s).toISOString()}
 function integer(v,min,max){insist(Number.isInteger(v)&&v>=min&&v<=max,'Invalid numeric rating');return v}
-export function normalizeEvidence(b){insist(platforms.includes(b.platform),'Unknown platform');return {platform:b.platform,url:publicUrl(b.url),title:str(b.title,300,true),observedAt:date(b.observedAt),eventDate:str(b.eventDate??'',80),metric:str(b.metric??'',100),note:str(b.note??'',5000,true)}}
+export function normalizeEvidence(b){insist(platforms.includes(b.platform),'Unknown platform');const url=publicUrl(b.url),press=b.platform==='News'&&articlePublisher(new URL(url));
+ return {...(press?{publisher:press.name}:{}),platform:b.platform,url,title:str(b.title,300,true),observedAt:date(b.observedAt),eventDate:str(b.eventDate??'',80),metric:str(b.metric??'',100),note:str(b.note??'',5000,true)}}
 export function normalizeTopic(b){
  const evidence=b.evidence??[];insist(Array.isArray(evidence)&&evidence.length<=30,'Invalid evidence');
  const ratings={demand:integer(b.ratings?.demand,1,5),fit:integer(b.ratings?.fit,1,5),longevity:integer(b.ratings?.longevity,1,5),feasibility:integer(b.ratings?.feasibility,1,5),competition:integer(b.ratings?.competition,1,5)};
@@ -35,7 +37,55 @@ export function patternLibrary(studies){
 export function makeBrief(topic,studies=[]){const t=normalizeTopic(topic);return {topic:t.title,period:t.period,content:t.content,hook:t.hook,thumbnail:t.thumbnail,research:{kind:t.kind,editorialScore:score(t),evidence:t.evidence,lessons:synthesize(studies),patterns:patternLibrary(studies),rules:['Original English script, Ryan voice; Vietnamese review only.','Preserve canonical visual style, adapt costumes and assets.','Learn principles, not copied jokes, scripts, audio, thumbnails or artwork.','Verify claims independently; distinguish fact, opinion and hypothetical.','Narration first; semantic beats measured from audio.']}}}
 function decode(s){return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,(m,k)=>{try{if(k[0]==='#')return String.fromCodePoint(k[1]==='x'?parseInt(k.slice(2),16):Number(k.slice(1)));return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[k]??m}catch{return m}}).trim()}
 function tag(s,t){const m=s.match(new RegExp('<'+t+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+t+'>','i'));return m?decode(m[1]):''}
-export function parseTrends(xml){insist(/<rss[\s>]/i.test(xml),'Expected Google Trends RSS');return [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].slice(0,40).map(m=>({title:tag(m[1],'title'),traffic:tag(m[1],'ht:approx_traffic'),publishedAt:tag(m[1],'pubDate'),url:'https://trends.google.com/trending?geo=US',platform:'Google Trends'})).filter(x=>x.title)}
+function article(link,expected){
+ try{
+  const u=new URL(publicUrl(link)),press=articlePublisher(u);
+  if(!press||(expected&&expected!==press))return;
+  u.hash='';
+  for(const key of [...u.searchParams.keys()])if(/^utm_|^(fbclid|gclid)$/i.test(key))u.searchParams.delete(key);
+  return {url:u.href,publisher:press.name,domain:press.domain};
+ }catch{return}
+}
+export function parseTrends(xml){
+ insist(/<rss[\s>]/i.test(xml),'Expected Google Trends RSS');
+ return [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].slice(0,40).map(([,body])=>{
+  const articles=[];
+  for(const [,item] of body.matchAll(/<ht:news_item>([\s\S]*?)<\/ht:news_item>/gi)){
+   const a=article(tag(item,'ht:news_item_url'));
+   if(a&&!articles.some(x=>x.url===a.url))articles.push({...a,title:tag(item,'ht:news_item_title')});
+   if(articles.length===5)break;
+  }
+  return {title:tag(body,'title'),traffic:tag(body,'ht:approx_traffic'),publishedAt:tag(body,'pubDate'),url:'https://trends.google.com/trending?geo=US',platform:'Google Trends',...(articles.length?{articles}:{})};
+ }).filter(x=>x.title);
+}
+export function parseHeadlines(xml,press,now){
+ insist(/<rss[\s>]/i.test(xml),'Expected RSS');
+ const rows=new Map();
+ for(const [,body] of xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)){
+  const a=article(tag(body,'link'),press),title=tag(body,'title'),time=Date.parse(tag(body,'pubDate'));
+  if(!a||!title||!Number.isFinite(time)||time>now+300000||now-time>7*86400000)continue;
+  rows.set(a.url,{...a,title:title.slice(0,300),publishedAt:new Date(time).toISOString()});
+  if(rows.size===5)break;
+ }
+ return [...rows.values()];
+}
+async function headlines(observedAt){
+ const feeds=publishers.filter(p=>p.rss),items=[],missing=[];
+ let cursor=0;
+ async function worker(){
+  while(cursor<feeds.length){
+   const p=feeds[cursor++];
+   try{
+    const rows=parseHeadlines(await fetchXml(p.rss),p,Date.parse(observedAt));
+    if(rows.length){items.push(...rows);continue}
+   }catch{/* Record the outlet and continue with the remaining feeds. */}
+   missing.push(p.name);
+  }
+ }
+ await Promise.all(Array.from({length:4},worker));
+ insist(items.length,'Không lấy được tin trong 7 ngày qua. Giữ nguyên dữ liệu cũ.');
+ return {kind:'news',observedAt,missing,items:items.sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt))};
+}
 export function parseChannel(xml,id){insist(/<feed[\s>]/i.test(xml),'Expected YouTube Atom feed');return [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].slice(0,20).map(m=>{const v=tag(m[1],'yt:videoId'),count=m[1].match(/<media:statistics\b[^>]*\bviews=["'](\d+)["']/i);return {channelId:id,id:v,title:tag(m[1],'title'),publishedAt:tag(m[1],'published'),views:count?Number(count[1]):null,url:'https://www.youtube.com/watch?v='+encodeURIComponent(v)}}).filter(v=>/^[A-Za-z0-9_-]{11}$/.test(v.id)&&v.title)}
 async function fetchXml(url){const r=await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{Accept:'application/rss+xml, application/atom+xml, application/xml, text/xml','User-Agent':'RemotionSimplifiedStudio/1.0'}});insist(r.ok,'Feed HTTP '+r.status);const reader=r.body.getReader();let total=0,parts=[];try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;insist(total<=2*1024*1024,'Feed too large');parts.push(Buffer.from(value))}}finally{await reader.cancel().catch(()=>{})}return Buffer.concat(parts).toString('utf8')}
-export async function refreshFeed(kind,id){const observedAt=new Date().toISOString();if(kind==='trends'){const url='https://trends.google.com/trending/rss?geo=US';return {kind,url,observedAt,items:parseTrends(await fetchXml(url))}}insist(kind==='channel'&&channels.some(c=>c.id===id),'Unsupported feed');const url='https://www.youtube.com/feeds/videos.xml?channel_id='+id;return {kind,id,url,observedAt,items:parseChannel(await fetchXml(url),id)}}
+export async function refreshFeed(kind,id){const observedAt=new Date().toISOString();if(kind==='news')return headlines(observedAt);if(kind==='trends'){const url='https://trends.google.com/trending/rss?geo=US';return {kind,url,observedAt,items:parseTrends(await fetchXml(url))}}insist(kind==='channel'&&channels.some(c=>c.id===id),'Unsupported feed');const url='https://www.youtube.com/feeds/videos.xml?channel_id='+id;return {kind,id,url,observedAt,items:parseChannel(await fetchXml(url),id)}}

@@ -9,6 +9,7 @@ import {fileDigest} from './public-media.mjs';
 import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
+import {publishers} from './news.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -123,6 +124,7 @@ const server=http.createServer(async(req,res)=>{
         return sendFactoryMedia(req,res,file,mime(file));
       }
       if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
+      if(p==='/api/research/news-sources.json')return json(res,200,publishers);
       if(p==='/api/research')return json(res,200,researchState());
       if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
       if(p.startsWith('/api/image/')){
@@ -185,7 +187,7 @@ const server=http.createServer(async(req,res)=>{
       const r=loadResearch();r.topics.push(...topics);r.studies.push(...studies);saveResearch(r);return json(res,200,{topics:topics.length,studies:studies.length});
     }
     if(p==='/api/research/refresh'){
-      const key=b.kind==='trends'?'trends':b.id;
+      const key=b.kind==='channel'?b.id:b.kind;
       const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);return json(res,200,value);
     }
     if(p==='/api/new'){

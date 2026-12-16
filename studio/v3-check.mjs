@@ -2,7 +2,7 @@ import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const studio=path.dirname(fileURLToPath(import.meta.url)),root=path.dirname(studio);
-const tests=['core.test.mjs','research.test.mjs','factory.test.mjs','v3-motion.test.mjs','v3-qa.test.mjs','v3-limited.test.mjs','v3-pipeline.test.mjs','v3-resume.test.mjs','public-media.test.mjs','dashboard.test.mjs'];
+const tests=['core.test.mjs','research.test.mjs','news.test.mjs','factory.test.mjs','v3-motion.test.mjs','v3-qa.test.mjs','v3-limited.test.mjs','v3-pipeline.test.mjs','v3-resume.test.mjs','public-media.test.mjs','dashboard.test.mjs'];
 if(process.argv.includes('--motion'))tests.push('v3-motion-smoke.mjs');
 if(process.argv.includes('--doctor'))tests.push('factory-doctor.mjs');
 let failed=0;

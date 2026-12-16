@@ -19,6 +19,7 @@ try{
  const state=await (await fetch(base+'/api/state')).json();assert.ok(state.gallery.length>0);assert.ok(state.token);
  const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.worker.running,'boolean');assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
  const research=await (await fetch(base+'/api/research')).json();assert.ok(research.channels.length>=5);assert.ok(Array.isArray(research.topics));assert.ok(Array.isArray(research.patterns));
+ const publishers=await (await fetch(base+'/api/research/news-sources.json')).json();assert(publishers.some(p=>p.domain==='reuters.com'));
  const a=state.gallery.find(x=>x.id==='british_wwi_officer_meme_character');assert.ok(a);
  const image=await fetch(base+a.image);assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);const pixels=Buffer.from(await image.arrayBuffer());assert.equal(pixels.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
  const blocked=await fetch(base+'/api/research/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'trends'})});assert.equal(blocked.status,400);

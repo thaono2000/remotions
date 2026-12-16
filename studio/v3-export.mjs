@@ -21,12 +21,29 @@ export function chapters(plan){
  for(const s of plan.scenes){if(s.from-last<300||plan.duration-s.from<300)continue;const label=(s.beats[0].title||s.beats[0].meaning||s.id).replace(/\s+/g,' ').slice(0,70);result.push(stamp(s.from)+' '+label);last=s.from}
  return result.length>=3?result.join('\n')+'\n':'No valid automatic YouTube chapters (need at least three sections of 10s or more).\n';
 }
+// Link each cited article to the sections using it. Unused material stays
+// visible for audit without appearing in the list of script citations.
+export function sourceNotes(d,plan){
+ const starts=new Map();
+ for(const scene of plan.scenes)for(const audio of scene.audio)starts.set(audio.id,stamp(scene.from+audio.from));
+ const cited=[],background=[];
+ for(const s of d.sources){
+  const refs=d.script.groups.filter(g=>g.sourceIds.includes(s.id)).map(g=>[starts.get(g.id),g.id].filter(Boolean).join(' '));
+  const credit=s.originDomain&&s.originDomain!==s.publisherDomain?' · Original reporting by '+s.originDomain:'';
+  const lines=['- '+s.id+' · '+s.publisher+credit+' — '+s.title,'  <'+s.url+'>',
+   '  Published '+(s.publicationDate||'unknown')+' · Event '+s.eventDate+' · Observed '+s.observedAt,
+   '  '+(s.verification?.status||'No recorded verdict')+' — '+s.note];
+  if(refs.length)lines.push('  Used in '+refs.join(', '));
+  (refs.length?cited:background).push(lines.join('  \n'));
+ }
+ return ['# Script citations',...cited,...(background.length?['## Other reviewed material',...background]:[])].join('\n\n')+'\n';
+}
 export function exportDraft(plan,words,d,video,out,record){
  fs.mkdirSync(out,{recursive:true});
  const captions=path.join(out,'SUBTITLES_EN.srt'),chapter=path.join(out,'CHAPTERS.txt'),meta=path.join(out,'TITLE_DESCRIPTION.md'),source=path.join(out,'SOURCES.md'),thumb=path.join(out,'THUMBNAIL.png');
  fs.writeFileSync(captions,subtitles(plan,words));fs.writeFileSync(chapter,chapters(plan));
  fs.writeFileSync(meta,'# '+d.title+'\n\n'+d.description+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+chapters(plan));
- fs.writeFileSync(source,'# Sources\n\n'+d.sources.map(s=>'- '+s.id+' — '+s.title+' — '+s.url+'\n  '+s.note+'\n  Observed: '+s.observedAt).join('\n')+'\n');
+ fs.writeFileSync(source,sourceNotes(d,plan));
  // Select a readable title/pose from actual rendered footage. No invented art.
  const candidates=plan.scenes.flatMap(s=>s.beats.map(b=>({s,b}))).filter(({b})=>b.title&&b.duration>=45);
  const chosen=candidates.find(({b})=>b.actors.length>0)||candidates[0]||{s:plan.scenes[0],b:plan.scenes[0].beats[0]};

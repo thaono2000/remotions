@@ -197,6 +197,17 @@ function factoryPage(){
  area.innerHTML='<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(s.stage)+'</span><p>'+esc(s.message)+'</p><small>'+esc(s.updatedAt)+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Tiếp tục từ checkpoint</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});await refresh();watchJob(x.job.id,'Factory')});
  const draft=r||d.draft;
+ const qa=r?.directorQA??d.directorQA;
+ if(qa){
+  const findings=(qa.issues??[]).map(x=>'<li><strong>'+esc(x.scene)+' · '+esc(x.beat)+' · '+esc(x.at)+'s</strong> — '+esc(x.message)+'</li>').join('');
+  const label=qa.blocking?'Cần sửa trước khi render':qa.stage==='storyboard'?'Đã kiểm tra '+qa.shotCount+' cảnh nhỏ':'Đang kiểm tra';
+  const excerpts=[['Mở bài',qa.hook],['Câu trả lời',qa.answer]].filter(([,v])=>v).map(([name,v])=>'<p><b>'+name+' · '+esc(v.group)+'</b><br>'+esc(v.quote)+'</p>').join('');
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Kiểm tra trước khi render</h2><strong>'+esc(label)+'</strong>'+excerpts+
+   (qa.priorFindings?.length?'<details><summary>Phát hiện ở các lần kiểm tra trước ('+qa.priorFindings.length+')</summary>'+qa.priorFindings.map(x=>'<p>'+esc(x.scene)+' · '+esc(x.at)+'s — '+esc(x.message)+'</p>').join('')+'</details>':'')+
+   (qa.note?'<p>'+esc(qa.note)+'</p>':'')+(findings?'<ul>'+findings+'</ul>':'')+
+   (qa.ending?.message||qa.ending?.warning?'<p>'+esc(qa.ending.id)+' · '+esc(qa.ending.message||qa.ending.warning)+'</p>':'')+
+   '<small>Đánh giá dựa trên kịch bản, thời điểm lời đọc và bố cục dự kiến. Hãy kiểm tra lại bản xem trước.</small></div>');
+ }
  if(d.request.engineVersion!==3)area.insertAdjacentHTML('beforeend','<div class="panel">V2 legacy episode — use the original V2 branch to continue; V3 will not overwrite it.</div>');
  if(draft){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Research &amp; sources</h2><p>'+esc(draft.summary)+'</p>'+draft.coverage.map(c=>'<div class="fixed">'+esc(c.platform)+'<strong>'+esc(c.status)+'</strong></div><small>'+esc(c.note)+'</small>').join('')+'<h3>Evidence</h3>'+draft.sources.map(s=>'<p>'+ext(s.url,s.title)+'<br><small>'+esc(s.id)+' · '+esc(s.publisher)+(s.originDomain&&s.originDomain!==s.publisherDomain?' · Tin gốc '+esc(s.originDomain):'')+' · Đăng '+esc(s.publicationDate||'—')+' · Sự kiện '+esc(s.eventDate)+' · '+esc(s.verification?.status)+' · '+esc(s.note)+'</small></p>').join('')+'<h3>Channel lessons</h3>'+draft.lessons.map(l=>'<p>'+esc(l.lesson)+'<br><small>'+esc(l.limit)+'</small></p>').join('')+'</div><div class="panel"><h2>Kịch bản Việt – Anh</h2>'+draft.script.groups.map(g=>'<details><summary>'+esc(g.id)+' — '+esc(g.en.slice(0,90))+'</summary><div class="row"><p>'+esc(g.vi)+'</p><p>'+esc(g.en)+'</p></div><small>'+esc(g.direction)+' · Sources: '+g.sourceIds.map(id=>{const a=draft.sources.find(s=>s.id===id);return a?ext(a.url,id+' · '+a.publisher):esc(id)}).join(', ')+'</small></details>').join('')+'<h3>Title, description, thumbnail concept</h3><p>'+esc(draft.title)+'</p><p>'+esc(draft.description)+'</p><p>'+esc(draft.thumbnailConcept)+'</p></div>')}
  if(r){

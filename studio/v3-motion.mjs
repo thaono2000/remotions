@@ -1,9 +1,10 @@
 import {insist,resolveAsset} from './core.mjs';
 import {tokens} from './factory-core.mjs';
-import {actorState,actorBox,propState,cameraState,handPoint} from '../packages/example/src/studio-v3/motion.mjs';
-export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain'];
-const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline','card','data-bars','timeline-steps']);
-const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline','card','data-bars','timeline-steps']);
+import {actorState,actorBox,propState,cameraState,handPoint,panelSize} from '../packages/example/src/studio-v3/motion.mjs';
+export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain','flow'];
+export const panelKinds=['card','data-bars','timeline-steps','flow-map'];
+const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds]);
+const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds]);
 const num=(v,min,max,label)=>{insist(Number.isFinite(v)&&v>=min&&v<=max,'Invalid '+label);return v};
 const idx=(v,arr,label)=>{insist(Number.isInteger(v)&&v>=0&&v<arr.length,'Invalid '+label);return v};
 export function alphaAnchor(raw,w,h){
@@ -130,21 +131,43 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    else if(a.kind==='headline'){insist(out.title&&!actions.some(x=>x.kind==='headline'),'Headline missing/duplicate');actions.push(q)}
    else if(a.kind==='card'){
     insist(typeof a.text==='string'&&a.text.trim()&&a.text.length<=72&&sources.has(a.sourceId),'Card needs short text and reviewed source');
-    insist(!actions.some(x=>['card','data-bars','timeline-steps'].includes(x.kind)),'One readable information panel per beat');actions.push({...q,text:a.text,sourceId:a.sourceId,x:num(a.x??.55,.06,.67,'card x'),y:num(a.y??.28,.18,.60,'card y')});
-   }else if(a.kind==='data-bars'||a.kind==='timeline-steps'){
-    insist(sources.has(a.sourceId)&&typeof a.heading==='string'&&a.heading.trim()&&a.heading.length<=48,'Data panel requires source and short heading');
-    insist(Array.isArray(a.items)&&a.items.length>=2&&a.items.length<=3&&!actions.some(x=>['card','data-bars','timeline-steps'].includes(x.kind)),'One readable information panel, 2–3 entries');
-    const items=a.items.map(item=>{
-      insist(typeof item.label==='string'&&item.label.trim()&&item.label.length<=28,'Panel label too long');
-      if(a.kind==='data-bars'){insist(Number.isFinite(item.value)&&item.value>=0&&item.value<=1e12&&typeof item.display==='string'&&item.display.trim()&&item.display.length<=18,'Invalid sourced bar value/label');return {label:item.label,value:item.value,display:item.display}}
-      insist(typeof item.detail==='string'&&item.detail.trim()&&item.detail.length<=62,'Timeline event too long');return {label:item.label,detail:item.detail};
-    });
-    if(a.kind==='data-bars')insist(items.some(i=>i.value>0)&&typeof a.unit==='string'&&a.unit.length<=24,'Bar panel requires nonzero scale and unit');
+    insist(!actions.some(x=>panelKinds.includes(x.kind)),'One readable information panel per beat');actions.push({...q,text:a.text,sourceId:a.sourceId,x:num(a.x??.55,.06,.67,'card x'),y:num(a.y??.28,.18,.60,'card y')});
+   }else if(panelKinds.includes(a.kind)){
+    const flow=a.kind==='flow-map',bars=a.kind==='data-bars';
+    insist(sources.has(a.sourceId)&&typeof a.heading==='string'&&a.heading.trim()&&a.heading.length<=(flow?24:48),'Data panel requires source and short heading');
+    insist(!actions.some(x=>panelKinds.includes(x.kind)),'One readable information panel per beat');
+    insist(Array.isArray(a.items)&&a.items.length>=2&&a.items.length<=(flow?4:3),'Invalid panel item count');
     insist(a.frames>=18,'Progressive data reveal requires 0.6s');
-    actions.push({...q,heading:a.heading,sourceId:a.sourceId,items,unit:a.unit??'',x:num(a.x??.53,.04,.61,'panel x'),y:num(a.y??.24,.17,.56,'panel y')});
+    const timed=flow||a.items.some(item=>item.phrase!==undefined||item.wordOffset!==undefined);
+    let earliestCue=a.at;
+    const items=a.items.map(item=>{
+     insist(typeof item.label==='string'&&item.label.trim()&&item.label.length<=(flow?22:28),'Panel label too long');
+     const entry={label:item.label};
+     if(timed){
+      insist(typeof item.phrase==='string'&&item.phrase.trim(),'Every timed item requires an exact spoken phrase');
+      entry.at=phraseFrame(item.phrase,words[group.id],base,n,item.wordOffset??0);
+      insist(entry.at>=earliestCue,'Panel cues must start at or after the panel and be ordered at least 0.3s apart');
+      insist(n-entry.at-a.frames>=24,'Panel item needs 0.8s readable hold: '+out.id);
+      earliestCue=entry.at+9;
+      changes.push(entry.at,entry.at+a.frames);
+     }
+     if(bars){
+      insist(Number.isFinite(item.value)&&item.value>=0&&item.value<=1e12&&typeof item.display==='string'&&item.display.trim()&&item.display.length<=18,'Invalid sourced bar value/label');
+      if(item.countUp===true){
+       insist(Number.isSafeInteger(item.value)&&item.display===String(item.value),'Count-up requires an exact plain integer');
+       entry.countUp=true;
+      }
+      return {...entry,value:item.value,display:item.display};
+     }
+     insist(typeof item.detail==='string'&&item.detail.trim()&&item.detail.length<=(flow?34:62),'Panel detail too long');
+     return {...entry,detail:item.detail};
+    });
+    if(bars)insist(items.some(i=>i.value>0)&&typeof a.unit==='string'&&a.unit.length<=24,'Bar panel requires nonzero scale and unit');
+    actions.push({...q,heading:a.heading,sourceId:a.sourceId,items,unit:bars?a.unit:'',
+     x:num(a.x??(flow ? .45 : .53),.04,flow ? .46 : .61,'panel x'),y:num(a.y??(flow ? .21 : .24),.17,flow ? .40 : .56,'panel y')});
    }else if(a.kind==='reframe'){occupy('camera',a);const scale=num(a.scale,1,1.18,'camera scale'),x=num(a.x??0,-(scale-1)*960,(scale-1)*960,'camera x'),y=num(a.y??0,-(scale-1)*540,(scale-1)*540,'camera y');actions.push({...q,from:cam,to:{scale,x,y}});cam={scale,x,y}}
    else throw Error('Unsupported motion action: '+a.kind);
-   if(['headline','card','data-bars','timeline-steps','map-reveal','prop-reveal'].includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
+   if(['headline',...panelKinds,'map-reveal','prop-reveal'].includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
    if(semantic.has(a.kind))changes.push(a.at,a.at+a.frames);
   }
   for(const prop of out.props.filter(p=>p.heldBy)){
@@ -172,10 +195,11 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   // Keep continuous coverage as telemetry. A timed pose is a real visual
   // change even though it lasts zero frames in the action list.
   let activeFrames=0,cursor=0;
-  for(const a of actions){
-   if(!continuous.has(a.kind))continue;
-   const end=a.at+a.frames;
-   activeFrames+=Math.max(0,end-Math.max(cursor,a.at));
+  const spans=actions.filter(a=>continuous.has(a.kind)).flatMap(a=>[
+   a.at,...(a.items??[]).filter(item=>item.at!==undefined).map(item=>item.at)
+  ].map(at=>({at,end:at+a.frames}))).sort((x,y)=>x.at-y.at);
+  for(const {at,end} of spans){
+   activeFrames+=Math.max(0,end-Math.max(cursor,at));
    cursor=Math.max(cursor,end);
   }
   const motionCoverage=activeFrames/n,maxIdleFrames=maxGap(events);
@@ -186,6 +210,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   if(changes.length){insist(staticRun+Math.min(...changes)<=180,'Static gap across cuts');staticRun=n-Math.max(...changes)}else staticRun+=n;
   insist(staticRun<=180,'Repeated static composition across cuts');
   if(m.template==='signature')insist(actions.some(a=>a.kind==='pose'&&actors.get(a.role)?.art.identity==='news-host'&&/surpris/i.test(a.art.pose??'')&&a.at<90),'Signature needs actual surprised Host pose in first 3s');
+  if(m.template==='flow')insist(actions.some(a=>a.kind==='flow-map'),'Flow template requires sourced connections');
   if(m.template==='data')insist(actions.some(a=>a.kind==='data-bars'),'Data template requires animated sourced bars');
   if(m.template==='timeline')insist(actions.some(a=>a.kind==='timeline-steps'),'Timeline template requires staged sourced events');
   if(m.template==='map')insist(actions.some(a=>a.kind==='map-reveal'),'Map template requires a validated map overlay reveal');
@@ -199,8 +224,11 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
     !previous.props.some(old=>old.floor&&old.path===p.path&&Math.abs(old.x-p.x)<.01&&Math.abs(old.floor-p.floor)<.01&&Math.abs(old.width-p.width)<.01));
    if(moved)layoutWarnings.add('Check floor prop continuity or explain the cut.');
   }
-  const panelAction=actions.find(a=>['card','data-bars','timeline-steps'].includes(a.kind));
-  const pictureAction=actions.some(a=>['pose','walk','prop-reveal','prop-transfer','interaction','map-reveal'].includes(a.kind));
+  const panelAction=actions.find(a=>panelKinds.includes(a.kind));
+  const size=panelAction&&panelSize(panelAction.kind);
+  const panelRect=panelAction&&{left:panelAction.x*1920,top:panelAction.y*1080,
+   right:panelAction.x*1920+size.width,bottom:panelAction.y*1080+size.height};
+  const pictureAction=actions.some(a=>['pose','walk','prop-reveal','prop-transfer','interaction','map-reveal','flow-map'].includes(a.kind));
   if(m.template==='analogy'){
    insist(!panelAction,'Show the analogy with props and reactions. Move the panel to a separate data beat: '+out.id);
    insist(pictureAction||n<75&&(out.actors.length||out.props.length),'Analogy needs a visible object or reaction: '+out.id);
@@ -214,9 +242,8 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
     visibleActors.push(visible);
     insist(visible.left>=12&&visible.right<=1908&&visible.top>=12&&visible.bottom<=1068,'Actor clipped: '+out.id+' '+a.role+' frame '+fr);
     const headline=actions.find(x=>x.kind==='headline');if(out.title&&(!headline||fr>=headline.at)&&visible.top<142)layoutWarnings.add('Actor enters title safe area: '+a.role);
-    const panel=actions.find(x=>['card','data-bars','timeline-steps'].includes(x.kind)&&fr>=x.at+x.frames);
-    if(panel){const width=panel.kind==='card'?500:660,height=panel.kind==='card'?230:410,rect={left:panel.x*1920,right:panel.x*1920+width,top:panel.y*1080,bottom:panel.y*1080+height};
-     const overlap=rectOverlap(visible,rect);insist(overlap<.12*(visible.right-visible.left)*(visible.bottom-visible.top),'Information panel obscures actor: '+out.id+' '+a.role);}
+    if(panelAction&&fr>=panelAction.at+(panelAction.items?.[0]?.at!==undefined?0:panelAction.frames)){
+     const overlap=rectOverlap(visible,panelRect);insist(overlap<.12*(visible.right-visible.left)*(visible.bottom-visible.top),'Information panel obscures actor: '+out.id+' '+a.role);}
    }
    for(let pi=0;pi<out.props.length;pi++){const p=propState(out.props[pi],pi,actions,fr,out.actors);if(p.opacity<=0)continue;const a=byPath.get(p.path);const rect={left:tx(p.x*1920),right:tx((p.x+p.width)*1920),top:ty(p.y*1080),bottom:ty(p.y*1080+p.width*1920*a.height/a.width)};
     insist(rect.left>=0&&rect.right<=1920&&rect.top>=0&&rect.bottom<=1080,'Prop clipped: '+out.id);
@@ -225,8 +252,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
     }
     if(out.title&&rect.top<142)layoutWarnings.add('Prop enters title area: '+pi);
     if(panelAction&&fr>=panelAction.at){
-     const left=panelAction.x*1920,top=panelAction.y*1080,card=panelAction.kind==='card';
-     if(rectOverlap(rect,{left,top,right:left+(card?500:660),bottom:top+(card?230:410)})>0)layoutWarnings.add('Panel overlaps prop: '+pi);
+     if(rectOverlap(rect,panelRect)>0)layoutWarnings.add('Panel overlaps prop: '+pi);
     }
    }
   }

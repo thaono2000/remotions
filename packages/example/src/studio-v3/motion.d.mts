@@ -9,3 +9,6 @@ export function propState(prop:any,index:number,actions:any[],frame:number,actor
 export function mapOpacity(o:any,i:number,a:any[],f:number):number;
 export function headlineOpacity(a:any[],f:number):number;
 export function cameraState(base:any,a:any[],f:number):{scale:number;x:number;y:number};
+export function panelSize(kind:string):{width:number;height:number};
+export function panelItemState(action:any,index:number,frame:number):{amount:number;active:boolean};
+export function barText(item:{countUp?:boolean;value?:number;display?:string},amount:number):string|undefined;

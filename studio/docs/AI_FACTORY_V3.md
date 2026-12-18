@@ -76,3 +76,50 @@ Before the preview, Factory evaluates timed shots using the existing compositor 
 A separate Codex review uses the included account quota with search disabled. It receives the script and an interval list of aligned words, poses, props and panel content. It must locate the opening puzzle and its answer in the narration and identify clear visual contradictions by scene and beat. This is a text and timing review. It cannot inspect actual artwork or guarantee semantic accuracy. Results are cached by review instructions, script text and shot descriptions. Changed shots may need another call. A failed review call stops production.
 
 Storyboard corrections share the existing limit of two attempts with compilation repairs. A directed correction is restricted to the affected scene IDs. The same checks run again after a pixel QA repair. The job panel shows findings and time offsets. Inspect `factory/director-qa.json` for the current draft report. A missing answer or unresolved error requires targeted revision before render. Review the actual preview before final approval.
+
+## Speech-timed graphics
+
+For a comparison with several branches, use a `flow` beat. The example assumes
+the group cites S1 and the recording says “Compare loans and new cards with
+savings.” Use the actual cited source and transcript in production.
+
+```json
+{
+  "template": "flow",
+  "actions": [{
+    "kind": "flow-map",
+    "heading": "Financing options",
+    "phrase": "",
+    "seconds": 0.6,
+    "reason": "Highlight each option as it is named",
+    "sourceId": "S1",
+    "x": 0.25,
+    "items": [
+      {"label":"Loans", "detail":"New offers", "phrase":"loans"},
+      {"label":"Cards", "detail":"Variable rates", "phrase":"new cards", "wordOffset":1},
+      {"label":"Savings", "detail":"Deposit rates", "phrase":"savings"}
+    ]
+  }]
+}
+```
+
+Use the centered example with no actors or props. For a presenter on the left,
+omit x and y to put the 960 × 600 panel on the right of the 1920 × 1080 frame.
+A flow supports 2–4 branches. Keep the heading within 24 characters, labels
+within 22 and details within 34. The graph shows a shared topic. Use a timeline
+for sequential events.
+
+Each item starts on a unique phrase within the beat. The optional zero-based
+wordOffset selects a word inside that phrase. Cues must be in spoken order,
+at least nine frames apart and at or after the panel start. At 30 fps each
+reveal lasts 0.6–3 seconds. Leave at least 24 frames after the last reveal.
+The director checks group citations and receives the highlighted label and
+absolute times. Source support and visual readability still need review.
+
+For data-bars and timeline-steps, include phrases on every item for speech
+timing or omit all item cues for the original stagger. A bar with
+`{"label":"Votes","value":12,"display":"12","countUp":true}` counts up
+to twelve. Use literal displays for ranges, percentages and years.
+
+Run `node studio/v3-graphics.test.mjs` to check timing, source scope, actor
+overlap and cache invalidation without invoking the renderer.

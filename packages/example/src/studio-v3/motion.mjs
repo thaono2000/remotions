@@ -56,3 +56,27 @@ export function headlineOpacity(actions,frame){const a=actions.find(a=>a.kind===
 export function cameraState(base,actions,frame){
  let s={...base};for(const a of actions.filter(a=>a.kind==='reframe'))if(frame>=a.at){const t=progress(frame,a);s={scale:lerp(a.from.scale,a.to.scale,t),x:lerp(a.from.x,a.to.x,t),y:lerp(a.from.y,a.to.y,t)}}return s;
 }
+
+// Screen-space sizes are shared with the compiler's safe-area checks.
+export function panelSize(kind){
+ if(kind==='flow-map')return {width:960,height:600};
+ if(kind==='card')return {width:500,height:230};
+ return {width:660,height:410};
+}
+
+// Each item is independently seekable. Nothing runs on the browser clock.
+export function panelItemState(action,index,frame){
+ const item=action.items[index];
+ if(item.at===undefined){
+  const delay=index*(action.kind==='data-bars' ? .12 : .18);
+  return {amount:clamp01((progress(frame,action)-delay)/(1-delay)),active:false};
+ }
+ const t=clamp01((frame-item.at)/action.frames);
+ const next=action.items[index+1];
+ return {amount:1-(1-t)**3,active:frame>=item.at&&(!next||frame<next.at)};
+}
+
+// Opt in only for plain counts. A date, range or formatted rate is a literal.
+export function barText(item,amount){
+ return item.countUp&&amount<1?String(Math.floor(item.value*amount)):item.display;
+}

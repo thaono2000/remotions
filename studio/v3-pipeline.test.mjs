@@ -13,7 +13,7 @@ const ss=subtitles(timePlan,{G1:[{word:'Hello',start:.2,end:.6}],G2:[{word:'Seco
 assert.ok(ss.includes('00:00:00,200 --> 00:00:00,600'));
 assert.ok(ss.includes('00:00:10,500 --> 00:00:11,200'));
 assert.ok(ss.includes('00:00:20,000 --> 00:00:21,000'));
-assert.equal(chapters(timePlan),'0:00 Opening\n0:10 Middle\n0:20 Ending\n');
+assert.equal(chapters(timePlan),'00:00 Opening\n00:10 Middle\n00:20 Ending\n');
 assert.deepEqual(affectedScenes(timePlan,{freezes:[8],black:[]}),['A','B']);
 const original=[{id:'A',groups:[{id:'G1',beats:[1]}]},{id:'B',groups:[{id:'G2',beats:[2]}]}];
 const changed=replaceAffectedScenes(original,[{id:'A',groups:[{id:'G1',beats:[3]}]}],['A']);

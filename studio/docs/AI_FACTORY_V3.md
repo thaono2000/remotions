@@ -123,3 +123,18 @@ to twelve. Use literal displays for ranges, percentages and years.
 
 Run `node studio/v3-graphics.test.mjs` to check timing, source scope, actor
 overlap and cache invalidation without invoking the renderer.
+
+## Story direction and chapters
+
+New Factory drafts carry `script.story`. See the [bilingual story example](../research-packs/2026-12-10-trump-fed/script.json).
+Long episodes use hook, conflict, setup, explanation, escalation, twist, payoff and outro. The 45-second pilot uses hook, explanation and payoff. A phase starts at a narration group and can span multiple scenes. The Factory panel shows group IDs until speech has been measured.
+
+The writer supplies one recurring role, its goal and exact narration fragments for the setup, choice and callback. The factory allows one metadata correction before artwork and voice. Revisions that change these fragments also replace the story metadata. Older drafts keep scene-based chapters. Existing reviews remain subject to the original engine hash checks.
+
+The director checks the second What against the surprised pose when both words are recognized. Missing character appearances in setup or decision groups and a mistimed surprise go through the existing bounded visual repair. Late introductions, repeated framing, long panel sequences and ambiguous audio cues are review suggestions. Inspect the preview for timing, humor and actual acting. The cue list marks potential sound edits only. It adds no effects to the mix.
+
+Chapters use measured clip offsets, including multiple groups in a scene. Short sections merge into the previous chapter. With fewer than three valid starts, export tries the scene titles and otherwise leaves timestamps out of the description.
+
+### Original host artwork
+
+If your pinned registry already contains the approved host, keep it. Otherwise put the original approved pose records in the ignored `studio/news-host.local.json` before starting a new draft. Use an object with an `assets` array of the existing host records only. Each row needs id, category `character-cutout`, identity `news-host`, pose, styleFamily, approved status, alpha, width, height, repository-relative PNG path under `assets/` and SHA-256 in `sha256`. Include idle and surprised at minimum. The motion smoke also uses talk, point, explain and skeptical. The episode pins these rows with the shared library. Changing the local list never replaces art in an existing draft.

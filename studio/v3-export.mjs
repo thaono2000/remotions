@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {insist} from './core.mjs';
+import {phaseStarts} from './v3-story.mjs';
 import {run} from './factory-providers.mjs';
 const time=ms=>{const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0')};
 export function subtitles(plan,words){
@@ -16,10 +17,19 @@ export function subtitles(plan,words){
  insist(cues.length,'No subtitle cues');return cues.map((c,i)=>(i+1)+'\n'+time(c.start)+' --> '+time(c.stop)+'\n'+c.text+'\n').join('\n');
 }
 const stamp=f=>{const s=Math.floor(f/30);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-export function chapters(plan){
- const result=[];let last=-300;
- for(const s of plan.scenes){if(s.from-last<300||plan.duration-s.from<300)continue;const label=(s.beats[0].title||s.beats[0].meaning||s.id).replace(/\s+/g,' ').slice(0,70);result.push(stamp(s.from)+' '+label);last=s.from}
- return result.length>=3?result.join('\n')+'\n':'No valid automatic YouTube chapters (need at least three sections of 10s or more).\n';
+export function chapters(plan,story=null){
+ const candidates=story?phaseStarts(plan,story):plan.scenes.map(s=>({
+  from:s.from,title:s.beats[0].title||s.beats[0].meaning||s.id
+ }));
+ const result=[];
+ let last=-300;
+ for(const {from,title} of candidates){
+  if(from-last<300||plan.duration-from<300)continue;
+  result.push(stamp(from).padStart(5,'0')+' '+title.replace(/\s+/g,' ').trim().slice(0,70));
+  last=from;
+ }
+ if(result.length<3&&story)return chapters(plan);
+ return result.length>=3?result.join('\n')+'\n':'';
 }
 // Link each cited article to the sections using it. Unused material stays
 // visible for audit without appearing in the list of script citations.
@@ -41,8 +51,10 @@ export function sourceNotes(d,plan){
 export function exportDraft(plan,words,d,video,out,record){
  fs.mkdirSync(out,{recursive:true});
  const captions=path.join(out,'SUBTITLES_EN.srt'),chapter=path.join(out,'CHAPTERS.txt'),meta=path.join(out,'TITLE_DESCRIPTION.md'),source=path.join(out,'SOURCES.md'),thumb=path.join(out,'THUMBNAIL.png');
- fs.writeFileSync(captions,subtitles(plan,words));fs.writeFileSync(chapter,chapters(plan));
- fs.writeFileSync(meta,'# '+d.title+'\n\n'+d.description+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+chapters(plan));
+ const timestamps=chapters(plan,d.script.story);
+ fs.writeFileSync(captions,subtitles(plan,words));
+ fs.writeFileSync(chapter,timestamps||'No valid automatic YouTube chapters (need at least three sections of 10s or more).\n');
+ fs.writeFileSync(meta,'# '+d.title+'\n\n'+d.description+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+timestamps);
  fs.writeFileSync(source,sourceNotes(d,plan));
  // Select a readable title/pose from actual rendered footage. No invented art.
  const candidates=plan.scenes.flatMap(s=>s.beats.map(b=>({s,b}))).filter(({b})=>b.title&&b.duration>=45);

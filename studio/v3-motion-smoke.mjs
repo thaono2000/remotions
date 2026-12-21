@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assetIndex,insist,resolveAsset} from './core.mjs';
+import {localHost} from './v3-library.mjs';
 import {poseAnchor,compileMotion} from './v3-motion.mjs';
 import {run,read,digest,localConfig} from './factory-providers.mjs';
 import {withPublicMedia} from './public-media.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),example=path.join(root,'packages/example'),entry=path.join(example,'src/studio-v3/index.tsx');
-const registry=read(path.join(root,'asset-library/asset-registry.json')),index=assetIndex(registry),config=localConfig(root);
+const registry=read(path.join(root,'asset-library/asset-registry.json')),index=assetIndex(registry,localHost(root,registry.assets)),config=localConfig(root);
 const approved=a=>['approved','locked','approved-unused'].includes(a.status)&&a.alpha&&a.identity==='news-host';
 function pick(regex){
  const found=[...index.values()].filter(a=>approved(a)&&regex.test(a.pose??''));

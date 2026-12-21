@@ -198,6 +198,20 @@ function factoryPage(){
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});await refresh();watchJob(x.job.id,'Factory')});
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
+ const story=draft?.script?.story;
+ if(story&&Array.isArray(story.phases)){
+  const time=t=>t==null?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+  const report=qa?.story;
+  const phases=(report?.phases??story.phases).map(p=>'<li><b>'+esc(p.from==null?p.group:time(p.from/30))+'</b> · '+esc(p.title)+' <small>'+esc(p.kind)+'</small></li>').join('');
+  const arc=[['Gài tình huống',story.setup],['Quyết định',story.decision],['Nhắc lại câu đùa',story.payoff]]
+   .map(([label,item])=>'<p><strong>'+label+' · '+esc(item?.group)+'</strong><br>'+esc(item?.quote)+'</p>').join('');
+  const cues=(report?.cues??story.cues??[]).map(c=>'<li>'+esc(c.group)+' · '+esc(c.at==null?'Chưa đo':c.at+'s')+' · '+esc(c.sound)+' — '+esc(c.quote)+'</li>').join('');
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Mạch chuyện và diễn xuất</h2><p><strong>'+esc(story.role)+'</strong> · '+esc(story.goal)+'</p><ol>'+phases+'</ol>'+arc+
+   (cues?'<details><summary>Gợi ý âm thanh chưa phối</summary><ul>'+cues+'</ul></details>':'')+'</div>');
+ }
+ if(qa?.story?.warnings?.length){
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Gợi ý nhịp dựng</h3><ul>'+qa.story.warnings.map(w=>'<li>'+esc(w.at)+'s · '+esc(w.message)+'</li>').join('')+'</ul></div>');
+ }
  if(qa){
   const findings=(qa.issues??[]).map(x=>'<li><strong>'+esc(x.scene)+' · '+esc(x.beat)+' · '+esc(x.at)+'s</strong> — '+esc(x.message)+'</li>').join('');
   const label=qa.blocking?'Cần sửa trước khi render':qa.stage==='storyboard'?'Đã kiểm tra '+qa.shotCount+' cảnh nhỏ':'Đang kiểm tra';

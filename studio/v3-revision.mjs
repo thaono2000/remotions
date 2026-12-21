@@ -1,9 +1,10 @@
 import {insist,safeId} from './core.mjs';
+import {validateStory} from './v3-story.mjs';
 import {validateDraft} from './factory-core.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const only=(x,keys)=>insist(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k)),'Unexpected revision field');
 export function applyRevision(d,patch,catalog){
- only(patch,['explanation','groups','visualGroups','assets','addAssets','metadata']);
+ only(patch,['explanation','groups','visualGroups','assets','addAssets','metadata','story']);
  insist(typeof patch.explanation==='string'&&patch.explanation.trim()&&patch.explanation.length<=3000,'Missing revision explanation');
  const next=clone(d),before=JSON.stringify(d),changed={groups:[],visualGroups:[],assets:[],metadata:[]};
  const byGroup=new Map(next.script.groups.map(g=>[g.id,g])),visuals=new Map(next.scenes.flatMap(s=>s.groups.map(g=>[g.id,g])));
@@ -20,6 +21,12 @@ export function applyRevision(d,patch,catalog){
   insist(typeof a.prompt==='string'&&a.prompt.trim()&&a.prompt!==assetMap.get(a.id).prompt,'Supply actual corrected prompt');assetMap.get(a.id).prompt=a.prompt;changed.assets.push(a.id)}
  for(const a of patch.addAssets??[]){insist(!assetMap.has(a.id)&&!catalog.some(x=>x.id===a.id),'New asset ID collides');next.assets.push(a);assetMap.set(a.id,a);changed.assets.push(a.id)}
  if(patch.metadata){only(patch.metadata,['title','summary','description','thumbnailConcept']);for(const [k,v] of Object.entries(patch.metadata)){next[k]=v;changed.metadata.push(k)}}
+ if(patch.story!==undefined){
+  insist(d.script.story&&patch.story?.phases?.length===d.script.story.phases.length,'Keep existing story structure');
+  next.script.story=patch.story;
+  changed.metadata.push('story');
+ }
+ validateStory(next.script);
  insist(before!==JSON.stringify(next),'No actual revision changes');validateDraft(next,catalog);
  return {draft:next,changed,explanation:patch.explanation};
 }

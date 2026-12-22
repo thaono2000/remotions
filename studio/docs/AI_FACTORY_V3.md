@@ -61,9 +61,21 @@ Open Trending and enter a keyword or select a Google Trends US topic. Filter the
 
 “Tải JSON” downloads [the directory](../news-sources.json). Country and language identify a representative market and edition. Priority is an editorial starting list. The directory includes older newspapers alongside modern broadcasters, digital outlets and specialist publications. Only selected entries include a founding year and reference. Inclusion does not certify a particular article, independence, access or republication rights.
 
-“Lấy tin” reads the configured RSS URLs on demand, up to four requests at once. Each outlet contributes up to five recent headlines from the past seven days. Failures are named and a total failure preserves the previous snapshot. Reuters, AP and AFP are searched on the web. Only rows with an explicit RSS URL participate in this refresh. Neither a headline nor a count of republications measures public demand.
+“Lấy tin” reads the configured RSS URLs on demand, up to four requests at once. Each outlet contributes up to 25 recent headlines from the past seven days. Failures are named and a total failure preserves the previous snapshot. Reuters, AP and AFP are searched on the web. Only rows with an explicit RSS URL participate in this refresh. Neither a headline nor a count of republications measures public demand.
 
 Use the article URL and a note when adding News evidence to a manual topic. For Factory jobs the verifier checks the original reporting credit. Known aliases and declared wire reprints count once toward the two-outlet requirement across the evidence packet. This check depends on the reported credit and does not establish independent confirmation for every sentence. Review the bylines, publication dates and original text using the linked script citations. The export SOURCES.md separates cited items with group start times from other reviewed material. Existing saved drafts keep their original research.
+
+## Daily video ideas
+
+Open **Trending → Đề tài trong ngày**. The local dashboard checks for a new edition every minute. It refreshes at 07:00 Vietnam time (00:00 UTC) or on startup if the edition is overdue. Keep the dashboard server running for scheduled collection. Set `STUDIO_DAILY_NEWS=0` to disable automatic requests. **Cập nhật đề tài** still works manually. Concurrent requests share a refresh. A failed edition retains the previous results and retries hourly.
+
+The desk reads the 14 RSS feeds configured in the press directory. It uses headlines from the last 72 hours and targets 10–20 distinct ideas, showing fewer when necessary. It groups canonical URLs and overlapping headline terms, including common Vietnamese and English variants. It estimates independent coverage using hosting domains, available wire credits and near-identical headlines. Different headlines can describe one event, and missing syndication credits can inflate counts. Multi-source events come first. To keep the selection suitable for a comedy channel, the desk normally includes at most four sensitive stories and two uses of the same hook. It relaxes those limits to reach ten ideas on quiet days.
+
+The score out of 100 combines estimated coverage (30), freshness (20), editorial source signals (20), illustration potential (12), humor potential (8) and available background links (10). Source signals use directory priority, visible credits, publication time, opinion markers and the latest verdict per article from local Factory evidence. Sparse history gets a neutral prior. Open **Nguồn, bối cảnh và điểm** to inspect the counts. The score helps compare ideas and cannot forecast views or certify accuracy.
+
+The local cache `studio/daily-news.local.json` keeps at most 6,000 headlines for up to 90 days across successful updates. Context suggestions use earlier related articles, previous corroborated sources and selected institutional histories. The desk prepares a historical search query, an English opening question, a Vietnamese angle and character direction using local rules. Sensitive topics get a sober treatment. No AI job or render starts during collection.
+
+**Đưa vào Factory** carries the selected idea into the form. Editing the keyword discards the brief. Starting research asks the news worker to check the articles, trace reporting credits and find dated historical records. Only the normal evidence review can qualify material for citation.
 
 ## Direction checks before rendering
 

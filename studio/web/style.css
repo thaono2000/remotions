@@ -9,3 +9,12 @@
 .press-list .actions{margin:0}
 .press-list .episode>div:first-child{flex:1 1 260px}
 #factory-form input[type=checkbox]{width:auto}
+#daily-desk .episode,.daily-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.daily-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:14px;align-items:start}
+.daily-item{padding:17px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.daily-top{color:var(--gold);font-weight:650}.daily-top strong{color:var(--green);font-variant-numeric:tabular-nums}
+.daily-item h3{line-height:1.35;margin:10px 0}.daily-item ol{padding-left:20px}.daily-item li{margin-bottom:10px}
+.daily-hook{border-left:3px solid var(--gold);padding-left:12px;font-weight:600}
+.daily-grid:not(.expanded) .daily-item:nth-child(n+5){display:none}
+#daily-more{margin-top:14px}
+@media(max-width:800px){body{grid-template-columns:minmax(0,1fr)}main,aside,nav{min-width:0}#daily-desk{overflow-wrap:anywhere}}

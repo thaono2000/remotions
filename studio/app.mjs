@@ -11,6 +11,7 @@ import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {publishers} from './news.mjs';
+import {listStock,stockDir} from './v3-research-store.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -30,7 +31,34 @@ const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
 function saveResearch(data){atomicJson(researchFile,data)}
 function researchState(){
- const r=loadResearch();return {...r,daily:daily.state(),channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+ const r=loadResearch();return {...r,daily:daily.state(),ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+}
+// Research ahead runs beside the Factory: it needs the network, not the memory
+// that voice and rendering use. One topic at a time.
+let ahead={running:null,lastError:null,finished:null},aheadChild=null;
+function researchAhead(input){
+ insist(!aheadChild,'Đang research trước một đề tài khác');
+ factoryRequest({...input,minutes:.75});
+ let log='';ahead={running:input.keyword,lastError:null,finished:null};
+ const child=aheadChild=spawn(process.execPath,[path.join(STUDIO,'v3-prefetch.mjs'),JSON.stringify(input)],{cwd:ROOT,env:process.env,stdio:['ignore','pipe','pipe']});
+ const end=error=>{if(aheadChild!==child)return;aheadChild=null;ahead={running:null,lastError:error,finished:input.keyword}};
+ for(const s of [child.stdout,child.stderr])s.on('data',x=>{log=(log+x).slice(-4000)});
+ child.on('error',e=>end(e.message));
+ child.on('close',code=>end(code===0?null:log.trim().split('\n').at(-1)||'Exit code '+code));
+}
+process.once('exit',()=>aheadChild?.kill());
+// A signal ends Node without the exit event, which would leave research running.
+for(const [name,code] of [['SIGHUP',129],['SIGINT',130],['SIGTERM',143]])process.once(name,()=>process.exit(code));
+const dailyInput=event=>({keyword:event.title.slice(0,300),preferredPublisher:event.articles[0].domain,dailyBrief:briefFor(event)});
+// With prefetchTopics above 0, research the best daily leads once a day.
+function aheadTick(){
+ const count=localConfig(ROOT).prefetchTopics;if(!Number.isInteger(count)||count<1||aheadChild||active||factoryWorker().running)return;
+ const view=daily.state();if(view.stale||view.running)return;
+ const file=path.join(stockDir(ROOT),'auto.json'),edition=view.observedAt.slice(0,10);
+ let done=[];try{const x=read(file);if(x.edition===edition)done=x.tried}catch{/* First edition. */}
+ if(done.length>=Math.min(count,3))return;
+ const event=view.events.find(e=>!done.includes(e.id));if(!event)return;
+ fs.mkdirSync(stockDir(ROOT),{recursive:true});atomicJson(file,{edition,tried:[...done,event.id]});researchAhead(dailyInput(event));
 }
 let active=null;
 let jobs=[];
@@ -200,6 +228,12 @@ const server=http.createServer(async(req,res)=>{
       await daily.refresh();
       return json(res,200,daily.state());
     }
+    if(p==='/api/research/ahead'){
+      let input;
+      if(b.dailyId){const event=daily.state().events.find(x=>x.id===b.dailyId);insist(event,'Đề tài đã thay đổi. Mở lại Trending để chọn tin.');input=dailyInput(event)}
+      else{const t=loadResearch().topics.find(x=>x.id===b.topicId);insist(t,'Unknown topic');input={keyword:(t.title+' — '+t.period).slice(0,300)}}
+      researchAhead(input);return json(res,202,ahead);
+    }
     if(p==='/api/research/refresh'){
       const key=b.kind==='channel'?b.id:b.kind;
       const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);return json(res,200,value);
@@ -243,7 +277,7 @@ insist(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid STUDIO_PORT');
 server.listen(port,'127.0.0.1',()=>{
  if(process.env.STUDIO_DAILY_NEWS!=='0'){
   daily.tick();
-  setInterval(daily.tick,60000).unref();
+  setInterval(()=>{daily.tick();try{aheadTick()}catch(e){ahead={...ahead,lastError:e.message}}},60000).unref();
  }
  console.log('Remotion Simplified Studio: http://127.0.0.1:'+port+'\nSeparate dashboard; leave this terminal open. Ctrl+C to stop.');
 });

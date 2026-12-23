@@ -91,7 +91,42 @@ function topicEditor(t=null){
 }
 function bindTopic(t=null){form('topic-form',async e=>{const f=Object.fromEntries(new FormData(e.currentTarget)),ratings={};for(const k of ['demand','fit','longevity','feasibility','competition']){ratings[k]=Number(f[k]);delete f[k]}await post('/api/research/topic',{...f,ratings,evidence:t?.evidence||[],...(t?{id:t.id}:{})});await navigate('Trending')})}
 function evidenceEditor(id){return '<form id="evidence-form" class="form"><h3>Thêm bằng chứng cho topic</h3><div class="row"><select name="platform">'+['YouTube','X','Truth Social','Google Trends','News','Primary source','Other'].map(p=>'<option>'+p+'</option>').join('')+'</select><input name="observedAt" type="date" required value="'+nowLocal()+'"></div><input name="url" type="url" required placeholder="https://… (link bài đăng/video/nguồn)"><input name="title" required placeholder="Tiêu đề"><div class="row"><input name="eventDate" placeholder="Ngày xảy ra sự kiện"><input name="metric" placeholder="Số liệu quan sát được (nếu có)"></div><textarea name="note" required placeholder="Vì sao nguồn này liên quan? Điều gì đã xác minh, chưa xác minh?"></textarea><button type="submit">Lưu dẫn chứng</button></form>'}
-function renderTopic(t){return '<article class="panel"><div class="episode"><div><span class="tag">'+esc(t.kind)+'</span><h2>'+esc(t.title)+'</h2><small>'+esc(t.period)+' · '+t.evidence.length+' nguồn</small></div><strong>'+t.score+'/100</strong></div><p>'+esc(t.content)+'</p><p><strong>Hook:</strong> '+esc(t.hook)+'</p><p><strong>Thumbnail:</strong> '+esc(t.thumbnail)+'</p>'+t.evidence.map(e=>'<p><span class="tag">'+esc(e.publisher||e.platform)+'</span> '+ext(e.url,e.title)+'<br><small>'+esc(e.observedAt.slice(0,10))+' · '+esc(e.metric)+' · '+esc(e.note)+'</small></p>').join('')+'<div class="actions"><button data-edit="'+esc(t.id)+'">Sửa / thêm nguồn</button><button data-use="'+esc(t.id)+'">Tạo khung thủ công</button><button class="primary" data-auto="'+esc(t.id)+'">Tạo video tự động</button></div></article>'}
+// Shows when a topic was last researched and offers to do it before a video is
+// requested. Older research is checked again by the Factory, never trusted as is.
+function aheadButton(kind,id,keyword){
+ const plain=x=>x.normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim(),a=research.ahead??{},busy=a.running!=null,mine=busy&&plain(a.running)===plain(keyword);
+ const s=(research.stock??[]).find(x=>plain(x.keyword)===plain(keyword));
+ return '<button data-ahead="'+kind+'" data-ahead-id="'+esc(id)+'" '+(busy?'disabled':'')+'>'+(mine?'Đang research…':s?'Kiểm tra lại nguồn':'Research trước')+'</button>'+
+  (s?' <small>Đã có '+s.sources+' nguồn · kiểm tra '+esc(new Date(s.checkedAt).toLocaleString('vi-VN'))+'</small>':'')+
+  (a.lastError&&a.finished&&plain(a.finished)===plain(keyword)?' <small>Lỗi: '+esc(a.lastError)+'</small>':'');
+}
+let aheadTimer;
+// Reloading the page would erase a form that is being filled in.
+async function showAhead(message){
+ if($('research-editor')?.innerHTML.trim()){research=await get('/api/research');bindAhead();notice(message+' Danh sách sẽ cập nhật khi bạn mở lại trang Trending.')}
+ else{await navigate('Trending');notice(message)}
+}
+function bindAhead(){
+ document.querySelectorAll('[data-ahead]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
+  try{await post('/api/research/ahead',b.dataset.ahead==='daily'?{dailyId:b.dataset.aheadId}:{topicId:b.dataset.aheadId});await showAhead('Đang research trước. Bước này dùng hạn mức AI của bạn.')}
+  catch(e){b.disabled=false;notice(e.message)}
+ });
+ clearTimeout(aheadTimer);
+ if(research.ahead?.running)aheadTimer=setTimeout(async()=>{
+  if(section!=='Trending')return;
+  try{const v=await get('/api/research');if(v.ahead.running)return bindAhead();if(section==='Trending')await showAhead(v.ahead.lastError?'Research trước bị lỗi: '+v.ahead.lastError:'Đã research xong: '+v.ahead.finished+'.')}
+  catch(e){notice(e.message)}
+ },5000);
+}
+function timingPanel(runs){
+ const names={PREFLIGHT:'Kiểm tra máy',RESEARCH:'Tìm và kiểm chứng nguồn',WRITING:'Viết kịch bản',SCRIPT_REPAIR:'Sửa kịch bản',ASSETS_AND_VOICE:'Vẽ hình và đọc giọng',VOICE_REPAIR:'Đọc lại câu cuối',ALIGNMENT:'Khớp lời',ALIGNMENT_REPAIR:'Sửa cảnh',DIRECTOR_QA:'Soát nội dung',REVIEW_RENDER:'Render 540p',RENDER_REPAIR:'Sửa và render lại',REVISING:'Lên phương án sửa',PRODUCING:'Render 1080p'};
+ const time=s=>s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây';
+ return '<div class="panel"><h2>Thời gian từng bước</h2>'+runs.slice().reverse().map((r,i)=>'<details '+(i?'':'open')+'><summary>'+esc(new Date(r.startedAt).toLocaleString('vi-VN'))+' · '+esc(r.command)+' · '+esc(r.result??'đang chạy')+' · '+esc(time(r.seconds))+'</summary>'+
+  r.stages.map(s=>'<div class="fixed">'+esc(names[s.name]??s.name)+' <strong>'+esc(time(s.seconds))+' · '+s.share+'%</strong></div>').join('')+
+  (r.tasks.length?'<small>Việc con, có thể chạy cùng lúc: '+r.tasks.map(t=>esc(t.name)+' '+esc(time(t.seconds))).join(' · ')+'</small>':'')+'</details>').join('')+'</div>';
+}
+function renderTopic(t){return '<article class="panel"><div class="episode"><div><span class="tag">'+esc(t.kind)+'</span><h2>'+esc(t.title)+'</h2><small>'+esc(t.period)+' · '+t.evidence.length+' nguồn</small></div><strong>'+t.score+'/100</strong></div><p>'+esc(t.content)+'</p><p><strong>Hook:</strong> '+esc(t.hook)+'</p><p><strong>Thumbnail:</strong> '+esc(t.thumbnail)+'</p>'+t.evidence.map(e=>'<p><span class="tag">'+esc(e.publisher||e.platform)+'</span> '+ext(e.url,e.title)+'<br><small>'+esc(e.observedAt.slice(0,10))+' · '+esc(e.metric)+' · '+esc(e.note)+'</small></p>').join('')+'<div class="actions"><button data-edit="'+esc(t.id)+'">Sửa / thêm nguồn</button><button data-use="'+esc(t.id)+'">Tạo khung thủ công</button><button class="primary" data-auto="'+esc(t.id)+'">Tạo video tự động</button>'+aheadButton('topic',t.id,(t.title+' — '+t.period).slice(0,300))+'</div></article>'}
 let directory,pressDraft;
 const countryNames=new Intl.DisplayNames(['vi'],{type:'region'});
 const languageNames=new Intl.DisplayNames(['vi'],{type:'language'});
@@ -168,7 +203,7 @@ function dailyPanel(){
    '<details><summary>Nguồn, bối cảnh và điểm</summary><p>'+Object.entries(e.components).map(([k,v])=>esc(labels[k])+' '+v).join(' · ')+'</p><ol>'+articles+'</ol>'+
    '<b>Đọc thêm để đối chiếu</b>'+e.context.map(c=>'<p>'+ext(c.url,c.title)+(c.date?' · '+esc(c.date.slice(0,10)):'')+'</p>').join('')+
    '<p>'+ext('https://www.google.com/search?q='+encodeURIComponent(e.historyQuery),'Tìm bài cũ về sự kiện này')+'</p></details>'+
-   '<button data-daily-id="'+esc(e.id)+'">Đưa vào Factory</button></article>';
+   '<button data-daily-id="'+esc(e.id)+'">Đưa vào Factory</button> '+aheadButton('daily',e.id,e.title.slice(0,300))+'</article>';
  }).join('');
  $('daily-desk').innerHTML='<div class="episode"><h2>Đề tài trong ngày · '+events.length+'</h2><button id="daily-refresh" '+(running?'disabled':'')+'>'+(running?'Đang lấy tin…':'Cập nhật đề tài')+'</button></div>'+
   (updated?'<p>'+esc(updated)+' giờ Việt Nam · '+sourceCount+' báo · '+articleCount+' bài'+(stale?' · Bản cũ':'')+'</p>':'')+
@@ -192,6 +227,7 @@ function dailyPanel(){
   pressDraft={keyword:event.title.slice(0,300),domain:event.articles[0].domain,event};
   navigate('Factory').catch(e=>notice(e.message));
  });
+ bindAhead();
  clearTimeout(dailyTimer);
  dailyTimer=setTimeout(()=>updateDaily(true).catch(e=>notice(e.message)),running?2500:60000);
 }
@@ -218,6 +254,7 @@ function trending(){
  bind('new-topic',()=>{$('research-editor').innerHTML='<div class="panel">'+topicEditor()+'</div>';bindTopic();$('research-editor').scrollIntoView()});
  bind('import-research',()=>{$('research-editor').innerHTML='<div class="panel"><h2>Import từ research bên ngoài</h2><p>JSON theo schema studio/templates/research-seed.json và studio/research.test.mjs. Không tự tạo số liệu còn thiếu.</p><form id="import-form"><textarea name="json" class="code" required placeholder="{&quot;topics&quot;:[],&quot;studies&quot;:[]}"></textarea><button type="submit">Import</button></form></div>';form('import-form',async e=>{await post('/api/research/import',JSON.parse(new FormData(e.currentTarget).get('json')));await navigate('Trending')});$('research-editor').scrollIntoView()});
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const t=research.topics.find(x=>x.id===b.dataset.edit);$('research-editor').innerHTML='<div class="panel">'+topicEditor(t)+evidenceEditor(t.id)+'</div>';bindTopic(t);form('evidence-form',async e=>{await post('/api/research/evidence',{id:t.id,evidence:Object.fromEntries(new FormData(e.currentTarget))});await navigate('Trending')});$('research-editor').scrollIntoView()});
+ bindAhead();
  document.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{const t=research.topics.find(x=>x.id===b.dataset.auto);pressDraft=null;topicKeyword=(t.title+' — '+t.period).slice(0,300);navigate('Factory').catch(e=>notice(e.message))});
  document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{draftTopic=research.topics.find(t=>t.id===b.dataset.use);chosenStudies=[];$('research-editor').innerHTML='<div class="panel"><h2>Chọn bài học áp dụng</h2><p class="muted">Chỉ chọn video đã phân tích phù hợp với nội dung mới. Các bài học và nhóm kỹ thuật được lưu vào research brief.</p>'+research.studies.map(s=>'<label class="check"><input type="checkbox" data-study="'+esc(s.id)+'">'+esc(s.title)+' — '+esc(s.lesson)+'</label>').join('')+'<button id="continue-new" class="primary">Mở cấu hình video</button></div>';bind('continue-new',()=>{chosenStudies=[...document.querySelectorAll('[data-study]:checked')].map(x=>x.dataset.study);navigate('New')});$('research-editor').scrollIntoView()});
 }
@@ -273,6 +310,7 @@ function factoryPage(){
  const area=$('factory-detail'),s=d.status;
  area.innerHTML='<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(s.stage)+'</span><p>'+esc(s.message)+'</p><small>'+esc(s.updatedAt)+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Tiếp tục từ checkpoint</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});await refresh();watchJob(x.job.id,'Factory')});
+ if(d.timings?.length)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
  const story=draft?.script?.story;

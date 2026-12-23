@@ -1,7 +1,7 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import {run,digest} from './factory-providers.mjs';
+import {run,digest,localConfig} from './factory-providers.mjs';
+import {renderThreads} from './v3-performance.mjs';
 import {safeId,insist} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
 import {sceneKey,visualPaths,validFile,atomic} from './v3-cache.mjs';
@@ -34,8 +34,6 @@ export function silentSubset(plan,scenes){
  for(const scene of scenes)for(const p of visualPaths(scene))paths.add(p);
  return {...plan,assets:plan.assets.filter(a=>paths.has(a.path)),scenes:scenes.map(scene=>({...scene,audio:[]}))};
 }
-// About half of the processor cores, at most five, so the Mac stays usable.
-const renderThreads=Math.max(2,Math.min(5,Math.floor(os.cpus().length/2)));
 export function renderScenes(root,plan,audio,out,mode,record,engine){
  insist(plan.motionVersion===3,'V3 render requires V3 motion plan');validateMotionMedia(plan);
  fs.mkdirSync(out,{recursive:true});const scale=mode==='final'?1:.5,cache=path.join(path.dirname(out),'scene-cache-'+(scale===1?'1080p':'540p'));fs.mkdirSync(cache,{recursive:true});
@@ -56,13 +54,14 @@ export function renderScenes(root,plan,audio,out,mode,record,engine){
   if(cached)console.log('Verified scene cache hit '+scene.id);
   else pending.push({scene,key,p,meta});
  }
+ const threads=renderThreads(localConfig(root));
  const stagePlan=silentSubset(plan,pending.map(job=>job.scene));
  withPublicMedia(root,plan,Object.values(audio),({publicDir,props})=>{
   for(const {scene,key,p,meta} of pending){
    console.log('Rendering scene '+scene.id+' @ '+scale+'x');
    const temp=path.join(cache,key+'.part.mp4');
    try{
-    run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','render',entry,'STUDIO-'+scene.id,temp,'--props='+props,'--public-dir='+publicDir,'--scale='+scale,'--codec=h264','--pixel-format=yuv420p','--muted','--concurrency='+renderThreads,'--crf='+(scale===1?18:25),'--overwrite'],{cwd:example,timeout:3600000});
+    run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','render',entry,'STUDIO-'+scene.id,temp,'--props='+props,'--public-dir='+publicDir,'--scale='+scale,'--codec=h264','--pixel-format=yuv420p','--muted','--concurrency='+threads,'--crf='+(scale===1?18:25),'--overwrite'],{cwd:example,timeout:3600000});
     verifyVideo(temp,scene.duration,scale,false);
     run('ffmpeg',['-v','error','-xerror','-i',temp,'-f','null','-']);
     fs.renameSync(temp,p);

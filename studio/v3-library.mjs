@@ -14,11 +14,14 @@ export function sharedLibrary(root){
   const {fingerprint:reviewHash,...payload}=review;return fingerprint(payload)===reviewHash&&approval.fingerprint===a.approvedFingerprint&&review.fingerprint===approval.fingerprint&&review.media.some(m=>m.path===a.path&&m.sha256===a.sha256)&&a.path.startsWith('studio/projects/'+a.episode+'/assets/')&&validFile(path.join(root,a.path),a.sha256);
  }catch{return false}});
 }
-export function promoteLibrary(root,id,review,records){
+export function promoteLibrary(root,id,review,records,requests=[]){
  const list=sharedLibrary(root),byId=new Map(list.map(a=>[a.id,a]));
  for(const a of records){if(!review.media.some(m=>m.path===a.path&&m.sha256===a.sha256))continue;
-  const prior=byId.get(a.id);if(prior){insist(prior.sha256===a.sha256,'Shared asset ID already exists: '+a.id);continue}
-  const {requestHash,...record}=a;byId.set(a.id,{...record,status:'approved',episode:id,approvedFingerprint:review.fingerprint,license:a.provenance.license});
+  const prior=byId.get(a.id);
+  // Two episodes made side by side may both name a picture the same way. The
+  // first one approved keeps the name; the finished video is not affected.
+  if(prior){if(prior.sha256!==a.sha256)console.warn('Library keeps the earlier '+a.id);continue}
+  const {requestHash,...record}=a,shows=requests.find(r=>r.id===a.id)?.prompt?.slice(0,400);byId.set(a.id,{...record,...(shows?{description:shows}:{}),status:'approved',episode:id,approvedFingerprint:review.fingerprint,license:a.provenance.license});
  }
  atomic(libraryFile(root),[...byId.values()]);return byId.size;
 }

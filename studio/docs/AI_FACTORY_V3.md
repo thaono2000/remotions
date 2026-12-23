@@ -5,7 +5,7 @@ Branch studio/ai-video-factory-v3 is isolated from V2 and main. Do not modify or
 ## One workflow
 Start node studio/app.mjs, open 127.0.0.1:4317, enter keyword and select 45-second pilot or desired duration. Research & Generate schedules three evidence tasks, one separate corroboration pass and a writing pass. AI uses only supplied accepted sources in the script. Direct/indexed/unavailable labels must be honest; source traces do not guarantee full page verification or measured trend rankings. Keep Ryan English and Vietnamese review. No paid fallback.
 
-New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once using AI_FACTORY.md and factory.local.example.json. The local backend still requires actual voice and alignment checkpoints and rights evidence. The audited reference image workflow and the ChatGPT quota confirmation are needed only by the providers that use them, see below. Default parallelLocalStages false on unified-memory Mac; only enable after observing memory headroom. Research concurrency defaults to 2 and can be reduced to 1. No automatic model downloads.
+New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once using AI_FACTORY.md and factory.local.example.json. The local backend still requires actual voice and alignment checkpoints and rights evidence. The audited reference image workflow and the ChatGPT quota confirmation are needed only by the providers that use them, see below. See “Shorter waits” for running local stages together. No automatic model downloads.
 
 ## Choosing the AI providers
 
@@ -164,6 +164,33 @@ to twelve. Use literal displays for ranges, percentages and years.
 
 Run `node studio/v3-graphics.test.mjs` to check timing, source scope, actor
 overlap and cache invalidation without invoking the renderer.
+
+## Shorter waits
+
+These settings live in the ignored `studio/factory.local.json`. They change speed only, so `studio/v3-performance.mjs` is left out of the review fingerprint and the scene cache key.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `researchConcurrency` | 3 | Research groups at the same time, 1 to 3 |
+| `renderConcurrency` | `"auto"` | Render threads. Auto uses half the cores and about 1 GB of free memory each, from 2 to 5. A number from 1 to 8 overrides it |
+| `parallelLocalStages` | `"auto"` | Artwork and Ryan together. Auto does this when GPT draws; ComfyUI and the voice model take turns to save memory |
+| `prefetchTopics` | 0 | Daily leads researched ahead while the dashboard is open, at most 3 per edition. Each one uses AI allowance even if no video follows |
+
+**Research ahead.** Use “Research trước” on a Trending card, or run `node studio/v3-prefetch.mjs "keyword"`. It uses the same prompts, second pass and checks as an episode. Results stay in the ignored `studio/prefetch/`.
+
+| Earlier research | What an episode does |
+| --- | --- |
+| Same topic, checked within the hour | Uses it as it is |
+| Same topic, collected within three days | Reopens every source the writer could cite and searches for changes. Any doubt or change collects the news again and repeats the second pass |
+| Same topic older than that, or a related topic, up to 14 days | Keeps the YouTube storytelling lessons and passes earlier articles on as leads only. News, social posts and the second pass are new |
+
+A freshness check does not extend the three days, and a source that no claim cites becomes metadata only when it cannot be confirmed. Social posts and channel lessons keep their own collection time, up to three and 14 days. A job that stopped before the second pass searches for news again after one day. Entries are removed after 30 days.
+
+**Picture ideas** are planned while the sources are being verified. They name places and objects only and are never evidence.
+
+**Reusable artwork.** Approving a video adds its new pictures to the shared library with a short description for later writers. If two episodes used one name, the first approved picture keeps it.
+
+**Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
 
 ## Story direction and chapters
 

@@ -9,6 +9,7 @@ import {fileDigest} from './public-media.mjs';
 import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
+import {dailyDesk,briefFor} from './daily-news.mjs';
 import {publishers} from './news.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
@@ -24,11 +25,12 @@ const registry=read(path.join(ROOT,'asset-library/asset-registry.json'));
 const index=assetIndex(registry);
 const gallery=[...index.values()].filter(a=>/\.(png|jpe?g|webp)$/i.test(a.path)).map(a=>({id:a.id,category:a.category,identity:a.identity,pose:a.pose,styleFamily:a.styleFamily,status:a.status,width:a.width,height:a.height,image:'/api/image/'+encodeURIComponent(a.id),approved:approved(a)}));
 const config=read(path.join(STUDIO,'ryan.config.json'));
+const daily=dailyDesk(STUDIO);
 const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
 function saveResearch(data){atomicJson(researchFile,data)}
 function researchState(){
- const r=loadResearch();return {...r,channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+ const r=loadResearch();return {...r,daily:daily.state(),channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
 }
 let active=null;
 let jobs=[];
@@ -126,6 +128,7 @@ const server=http.createServer(async(req,res)=>{
       }
       if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
       if(p==='/api/research/news-sources.json')return json(res,200,publishers);
+      if(p==='/api/research/daily')return json(res,200,daily.state());
       if(p==='/api/research')return json(res,200,researchState());
       if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
       if(p.startsWith('/api/image/')){
@@ -150,6 +153,12 @@ const server=http.createServer(async(req,res)=>{
     const b=await body(req);
     if(p==='/api/factory/start'){
       insist(!active,'Another local job is running');
+      insist(!('dailyBrief' in b),'Select an existing daily idea');
+      if(b.dailyId){
+       const event=daily.state().events.find(item=>item.id===b.dailyId);
+       insist(event&&event.title.slice(0,300)===b.keyword,'Đề tài đã thay đổi. Mở lại Trending để chọn tin.');
+       b.dailyBrief=briefFor(event);
+      }
       const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');insist(!factoryWorker().running,'Factory worker already running');
       const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
       return json(res,202,{id,job});
@@ -186,6 +195,10 @@ const server=http.createServer(async(req,res)=>{
       const topics=(b.topics??[]).map(t=>({...normalizeTopic(t),id:crypto.randomBytes(8).toString('hex')}));
       const studies=(b.studies??[]).map(t=>({...normalizeStudy(t),id:crypto.randomBytes(8).toString('hex')}));
       const r=loadResearch();r.topics.push(...topics);r.studies.push(...studies);saveResearch(r);return json(res,200,{topics:topics.length,studies:studies.length});
+    }
+    if(p==='/api/research/daily'){
+      await daily.refresh();
+      return json(res,200,daily.state());
     }
     if(p==='/api/research/refresh'){
       const key=b.kind==='channel'?b.id:b.kind;
@@ -227,4 +240,10 @@ const server=http.createServer(async(req,res)=>{
 });
 const port=Number(process.env.STUDIO_PORT||4317);
 insist(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid STUDIO_PORT');
-server.listen(port,'127.0.0.1',()=>console.log('Remotion Simplified Studio: http://127.0.0.1:'+port+'\nSeparate dashboard; leave this terminal open. Ctrl+C to stop.'));
+server.listen(port,'127.0.0.1',()=>{
+ if(process.env.STUDIO_DAILY_NEWS!=='0'){
+  daily.tick();
+  setInterval(daily.tick,60000).unref();
+ }
+ console.log('Remotion Simplified Studio: http://127.0.0.1:'+port+'\nSeparate dashboard; leave this terminal open. Ctrl+C to stop.');
+});

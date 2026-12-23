@@ -1,5 +1,5 @@
 import {insist} from './core.mjs';
-import {articlePublisher,publishers} from './news.mjs';
+import {articlePublisher,publishers,originDomain} from './news.mjs';
 export const channels=[
  {id:'UCNIuvl7V8zACPpTmmNIqP2A',name:'OverSimplified',focus:'Animated history',learn:'Cấu trúc nhân quả, hội thoại hài hước, callback và payoff.'},
  {id:'UC22BdTgxefuvUivrjesETjg',name:'History Matters',focus:'Historical questions',learn:'Một câu hỏi rõ ràng, giải thích gọn, loại bỏ đoạn thừa.'},
@@ -36,6 +36,10 @@ export function patternLibrary(studies){
 }
 export function makeBrief(topic,studies=[]){const t=normalizeTopic(topic);return {topic:t.title,period:t.period,content:t.content,hook:t.hook,thumbnail:t.thumbnail,research:{kind:t.kind,editorialScore:score(t),evidence:t.evidence,lessons:synthesize(studies),patterns:patternLibrary(studies),rules:['Original English script, Ryan voice; Vietnamese review only.','Preserve canonical visual style, adapt costumes and assets.','Learn principles, not copied jokes, scripts, audio, thumbnails or artwork.','Verify claims independently; distinguish fact, opinion and hypothetical.','Narration first; semantic beats measured from audio.']}}}
 function decode(s){return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,(m,k)=>{try{if(k[0]==='#')return String.fromCodePoint(k[1]==='x'?parseInt(k.slice(2),16):Number(k.slice(1)));return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[k]??m}catch{return m}}).trim()}
+function headline(raw){
+ const accents={acute:'\u0301',grave:'\u0300',circ:'\u0302',tilde:'\u0303',uml:'\u0308'};
+ return raw.replace(/&([aeiouyAEIOUY])(acute|grave|circ|tilde|uml);/g,(_,c,key)=>c+accents[key]).normalize('NFC').replace(/\s+/g,' ').trim();
+}
 function tag(s,t){const m=s.match(new RegExp('<'+t+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+t+'>','i'));return m?decode(m[1]):''}
 function article(link,expected){
  try{
@@ -62,12 +66,19 @@ export function parseHeadlines(xml,press,now){
  insist(/<rss[\s>]/i.test(xml),'Expected RSS');
  const rows=new Map();
  for(const [,body] of xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)){
-  const a=article(tag(body,'link'),press),title=tag(body,'title'),time=Date.parse(tag(body,'pubDate'));
+  const a=article(tag(body,'link'),press),title=headline(tag(body,'title')),time=Date.parse(tag(body,'pubDate'));
   if(!a||!title||!Number.isFinite(time)||time>now+300000||now-time>7*86400000)continue;
-  rows.set(a.url,{...a,title:title.slice(0,300),publishedAt:new Date(time).toISOString()});
-  if(rows.size===5)break;
+  const lead=tag(body,'description').replace(/<[^>]*>/g,' ').trim().slice(0,120);
+  const credit=[tag(body,'dc:creator'),tag(body,'author'),tag(body,'source'),
+   lead.match(/^(?:[^()]{0,55}\((?:Reuters|AP|AFP)\)|(?:Reuters|AP|AFP)\s*[-:–—])/i)?.[0],
+   title.match(/(?:^|[-|–—(])\s*(Reuters|AP|AFP)(?:$|[):])/i)?.[1]].join(' ');
+  const wire=credit.match(/\b(?:Reuters|Associated Press|Agence France-Presse|AFP)\b/i)??credit.match(/\bAP\b/i);
+  const byline=(tag(body,'dc:creator')||tag(body,'author')).replace(/<[^>]*>/g,'').slice(0,150);
+  const row={...a,title:title.slice(0,300),publishedAt:new Date(time).toISOString(),byline,originDomain:originDomain(wire?.[0])};
+  if(!rows.has(a.url)||row.publishedAt>rows.get(a.url).publishedAt)rows.set(a.url,row);
+  if(rows.size===100)break;
  }
- return [...rows.values()];
+ return [...rows.values()].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,25);
 }
 async function headlines(observedAt){
  const feeds=publishers.filter(p=>p.rss),items=[],missing=[];

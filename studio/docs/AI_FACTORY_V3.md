@@ -88,9 +88,21 @@ Open Trending and enter a keyword or select a Google Trends US topic. Filter the
 
 “Tải JSON” downloads [the directory](../news-sources.json). Country and language identify a representative market and edition. Priority is an editorial starting list. The directory includes older newspapers alongside modern broadcasters, digital outlets and specialist publications. Only selected entries include a founding year and reference. Inclusion does not certify a particular article, independence, access or republication rights.
 
-“Lấy tin” reads the configured RSS URLs on demand, up to four requests at once. Each outlet contributes up to five recent headlines from the past seven days. Failures are named and a total failure preserves the previous snapshot. Reuters, AP and AFP are searched on the web. Only rows with an explicit RSS URL participate in this refresh. Neither a headline nor a count of republications measures public demand.
+“Lấy tin” reads the configured RSS URLs on demand, up to four requests at once. Each outlet contributes up to 25 recent headlines from the past seven days. Failures are named and a total failure preserves the previous snapshot. Reuters, AP and AFP are searched on the web. Only rows with an explicit RSS URL participate in this refresh. Neither a headline nor a count of republications measures public demand.
 
 Use the article URL and a note when adding News evidence to a manual topic. For Factory jobs the verifier checks the original reporting credit. Known aliases and declared wire reprints count once toward the two-outlet requirement across the evidence packet. This check depends on the reported credit and does not establish independent confirmation for every sentence. Review the bylines, publication dates and original text using the linked script citations. The export SOURCES.md separates cited items with group start times from other reviewed material. Existing saved drafts keep their original research.
+
+## Daily video ideas
+
+Open **Trending → Đề tài trong ngày**. The local dashboard checks for a new edition every minute. It refreshes at 07:00 Vietnam time (00:00 UTC) or on startup if the edition is overdue. Keep the dashboard server running for scheduled collection. Set `STUDIO_DAILY_NEWS=0` to disable automatic requests. **Cập nhật đề tài** still works manually. Concurrent requests share a refresh. A failed edition retains the previous results and retries hourly.
+
+The desk reads the 14 RSS feeds configured in the press directory. It uses headlines from the last 72 hours and targets 10–20 distinct ideas, showing fewer when necessary. It groups canonical URLs and overlapping headline terms, including common Vietnamese and English variants. It estimates independent coverage using hosting domains, available wire credits and near-identical headlines. Different headlines can describe one event, and missing syndication credits can inflate counts. Multi-source events come first. To keep the selection suitable for a comedy channel, the desk normally includes at most four sensitive stories and two uses of the same hook. It relaxes those limits to reach ten ideas on quiet days.
+
+The score out of 100 combines estimated coverage (30), freshness (20), editorial source signals (20), illustration potential (12), humor potential (8) and available background links (10). Source signals use directory priority, visible credits, publication time, opinion markers and the latest verdict per article from local Factory evidence. Sparse history gets a neutral prior. Open **Nguồn, bối cảnh và điểm** to inspect the counts. The score helps compare ideas and cannot forecast views or certify accuracy.
+
+The local cache `studio/daily-news.local.json` keeps at most 6,000 headlines for up to 90 days across successful updates. Context suggestions use earlier related articles, previous corroborated sources and selected institutional histories. The desk prepares a historical search query, an English opening question, a Vietnamese angle and character direction using local rules. Sensitive topics get a sober treatment. No AI job or render starts during collection.
+
+**Đưa vào Factory** carries the selected idea into the form. Editing the keyword discards the brief. Starting research asks the news worker to check the articles, trace reporting credits and find dated historical records. Only the normal evidence review can qualify material for citation.
 
 ## Direction checks before rendering
 
@@ -105,3 +117,65 @@ A separate review by the selected `agentProvider` uses that account's allowance 
 Staging is checked in the draft, in every storyboard repair and in revisions. Characters may not stand on an open-water background, and a ship cutout needs open water without a ship already painted in it. The kind of background is read from its ID and drawing request (`settingOf` in `studio/factory-core.mjs`); add shared pictures that show ships or open water to the two lists there. Revisions also follow the image limit and the pacing rules.
 
 Storyboard corrections share the existing limit of two attempts with compilation repairs. A directed correction is restricted to the affected scene IDs. The same checks run again after a pixel QA repair. The job panel shows findings and time offsets. Inspect `factory/director-qa.json` for the current draft report. A missing answer or unresolved error requires targeted revision before render. Review the actual preview before final approval.
+
+## Speech-timed graphics
+
+For a comparison with several branches, use a `flow` beat. The example assumes
+the group cites S1 and the recording says “Compare loans and new cards with
+savings.” Use the actual cited source and transcript in production.
+
+```json
+{
+  "template": "flow",
+  "actions": [{
+    "kind": "flow-map",
+    "heading": "Financing options",
+    "phrase": "",
+    "seconds": 0.6,
+    "reason": "Highlight each option as it is named",
+    "sourceId": "S1",
+    "x": 0.25,
+    "items": [
+      {"label":"Loans", "detail":"New offers", "phrase":"loans"},
+      {"label":"Cards", "detail":"Variable rates", "phrase":"new cards", "wordOffset":1},
+      {"label":"Savings", "detail":"Deposit rates", "phrase":"savings"}
+    ]
+  }]
+}
+```
+
+Use the centered example with no actors or props. For a presenter on the left,
+omit x and y to put the 960 × 600 panel on the right of the 1920 × 1080 frame.
+A flow supports 2–4 branches. Keep the heading within 24 characters, labels
+within 22 and details within 34. The graph shows a shared topic. Use a timeline
+for sequential events.
+
+Each item starts on a unique phrase within the beat. The optional zero-based
+wordOffset selects a word inside that phrase. Cues must be in spoken order,
+at least nine frames apart and at or after the panel start. At 30 fps each
+reveal lasts 0.6–3 seconds. Leave at least 24 frames after the last reveal.
+The director checks group citations and receives the highlighted label and
+absolute times. Source support and visual readability still need review.
+
+For data-bars and timeline-steps, include phrases on every item for speech
+timing or omit all item cues for the original stagger. A bar with
+`{"label":"Votes","value":12,"display":"12","countUp":true}` counts up
+to twelve. Use literal displays for ranges, percentages and years.
+
+Run `node studio/v3-graphics.test.mjs` to check timing, source scope, actor
+overlap and cache invalidation without invoking the renderer.
+
+## Story direction and chapters
+
+New Factory drafts carry `script.story`. See the [bilingual story example](../research-packs/2026-12-10-trump-fed/script.json).
+Long episodes use hook, conflict, setup, explanation, escalation, twist, payoff and outro. The 45-second pilot uses hook, explanation and payoff. A phase starts at a narration group and can span multiple scenes. The Factory panel shows group IDs until speech has been measured.
+
+The writer supplies one recurring role, its goal and exact narration fragments for the setup, choice and callback. The factory allows one metadata correction before artwork and voice. Revisions that change these fragments also replace the story metadata. Older drafts keep scene-based chapters. Existing reviews remain subject to the original engine hash checks.
+
+The director checks the second What against the surprised pose when both words are recognized. Missing character appearances in setup or decision groups and a mistimed surprise go through the existing bounded visual repair. Late introductions, repeated framing, long panel sequences and ambiguous audio cues are review suggestions. Inspect the preview for timing, humor and actual acting. The cue list marks potential sound edits only. It adds no effects to the mix.
+
+Chapters use measured clip offsets, including multiple groups in a scene. Short sections merge into the previous chapter. With fewer than three valid starts, export tries the scene titles and otherwise leaves timestamps out of the description.
+
+### Original host artwork
+
+If your pinned registry already contains the approved host, keep it. Otherwise put the original approved pose records in the ignored `studio/news-host.local.json` before starting a new draft. Use an object with an `assets` array of the existing host records only. Each row needs id, category `character-cutout`, identity `news-host`, pose, styleFamily, approved status, alpha, width, height, repository-relative PNG path under `assets/` and SHA-256 in `sha256`. Include idle and surprised at minimum. The motion smoke also uses talk, point, explain and skeptical. The episode pins these rows with the shared library. Changing the local list never replaces art in an existing draft.

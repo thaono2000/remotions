@@ -1,10 +1,13 @@
 import {insist,safeId,validateScript} from './core.mjs';
+import {validateBrief} from './daily-news.mjs';
 import {preferredDomain,outlet} from './news.mjs';
 export const PLATFORMS=['Google','YouTube','X','TikTok','Truth Social','Reddit','News'];
 export const APPROVAL_TEXT='I reviewed the complete script, actual artwork, Ryan audio, visual preview and rights, and approve production of this exact package.';
 const text=(s,max)=>{insist(typeof s==='string'&&s.trim()&&s.length<=max,'Missing or excessive text');return s.trim()};
 export function request(b){
- return {engineVersion:3,...(b.preferredPublisher?{preferredPublisher:preferredDomain(b.preferredPublisher)}:{}),keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
+ const dailyBrief=b.dailyBrief?validateBrief(b.dailyBrief):null;
+ insist(!dailyBrief||dailyBrief.title.trim()===b.keyword.trim(),'Daily brief keyword mismatch');
+ return {engineVersion:3,...(dailyBrief?{dailyBrief}:{}),...(b.preferredPublisher?{preferredPublisher:preferredDomain(b.preferredPublisher)}:{}),keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
 }
 export function validateDraft(d,catalog){
  insist(d&&typeof d==='object','Draft object required');
@@ -20,7 +23,8 @@ export function validateDraft(d,catalog){
  insist(Array.isArray(d.coverage)&&d.coverage.length===PLATFORMS.length&&PLATFORMS.every(p=>d.coverage.filter(x=>x.platform===p).length===1),'Record coverage for every platform');
  for(const c of d.coverage){insist(['indexed','direct','unavailable'].includes(c.status),'Invalid coverage');text(c.note,1500);if(c.status!=='unavailable')insist(d.sources.some(s=>s.platform===c.platform),'Coverage without source')}
  const groups=validateScript(d.script);insist(groups.length<=80,'Too many narration groups');
- insist(/^What[—–-]\s*WHAT\?!/i.test(groups[0].en)&&groups[0].en.toLowerCase().includes("let's cure that brain rot"),'Missing signature');
+ insist(/^What[—–-]\s*WHAT\?!/i.test(groups[0].en)&&/let['’]s cure that brain rot\b/i.test(groups[0].en),'Missing signature');
+ if(d.script.story)insist(/^What—WHAT\?!/.test(groups[0].en)&&/Alright, let['’]s cure that brain rot\./.test(groups[0].en),'Keep the exact What—WHAT?! and Alright signature');
  for(const g of groups){text(g.en,3500);text(g.vi,4500);text(g.direction,1200);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
  insist(Array.isArray(d.lessons)&&d.lessons.length<=20,'Channel lessons required (empty if unavailable)');
  for(const l of d.lessons){insist(ids.has(l.sourceId),'Channel lesson lacks source');text(l.lesson,1500);text(l.limit,1000)}
@@ -35,6 +39,12 @@ export function validateDraft(d,catalog){
  const sequence=d.scenes.flatMap(s=>s.groups.map(g=>g.id));insist(JSON.stringify(sequence)===JSON.stringify(groups.map(g=>g.id)),'Scene group order must match narration');
  for(const s of d.scenes)for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,500);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay');insist(b.motion&&Array.isArray(b.motion.actions),'Missing V3 semantic motion actions');for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(known.has(a.asset),'Missing motion pose');if(a.kind==='walk')insist(Array.isArray(a.assets)&&a.assets.every(id=>known.has(id))&&known.has(a.endAsset),'Missing walk artwork')}}}
  const first=d.scenes[0].groups[0].beats[0];insist((first.actors??[]).some(a=>catalog.some(x=>x.id===a.asset&&x.identity==='news-host')),'Signature must use actual approved Host');
+ if(d.script.story){
+  insist(first.motion.template==='signature'&&first.actors.some(a=>a.role==='host'&&known.get(a.asset).identity==='news-host'),'Start with canonical host in signature');
+  for(const s of d.scenes)for(const g of s.groups)for(const b of g.beats)for(const a of b.actors??[]){
+   insist((a.role==='host')===(known.get(a.asset).identity==='news-host'),'Reserve host role for the approved presenter in '+g.id);
+  }
+ }
  return d;
 }
 // Later repairs cannot add artwork, so a new draft must already contain enough
@@ -79,7 +89,7 @@ export function validatePlan(d,req){
  insist(count.size>=need,'Use at least '+need+' different backgrounds; the scenes use '+count.size+'. Request new background assets and place them where the narration changes subject');
  insist(most<=Math.ceil(used.length/2),'Background '+top+' fills '+most+' of '+used.length+' beats; keep each background to half or less');
  for(const s of d.scenes)for(const g of s.groups)g.beats.forEach((b,i)=>{
-  const panels=(b.motion?.actions??[]).filter(a=>['card','data-bars','timeline-steps'].includes(a.kind)).length,name='beat '+(i+1)+' of '+g.id;
+  const panels=(b.motion?.actions??[]).filter(a=>['card','data-bars','timeline-steps','flow-map'].includes(a.kind)).length,name='beat '+(i+1)+' of '+g.id;
   insist(panels<=1,'Only one card or data panel fits in a beat; split '+name);
   insist(!panels||b.motion.template!=='analogy','An analogy beat shows objects, not a panel; change the template or move the panel out of '+name);
  });
@@ -98,7 +108,7 @@ export function draftPace(d,beats){
  const actions=beats.flatMap(b=>b.motion.actions??[]),count=kinds=>actions.filter(a=>kinds.includes(a.kind));
  const steps=3*d.script.groups.flatMap(g=>g.en.trim().split(/\s+/)).length/2.2;
  const moving=beats.flatMap(b=>(b.motion.actions??[]).filter(a=>['prop-transfer','walk'].includes(a.kind)||a.kind==='reframe'&&!(a.scale===1&&(b.camera?.scale??1)===1))).reduce((n,a)=>n+Math.min(3,Number(a.seconds)||.35),0);
- const changing=beats.length-1+3*moving+.5*count(['headline','card','data-bars','timeline-steps']).length;
+ const changing=beats.length-1+3*moving+.5*count(['headline','card','data-bars','timeline-steps','flow-map']).length;
  return {share:changing/steps,missing:Math.ceil((.22*steps-changing)/3.6)};
 }
 // Long beats need a change after their first words. Word counts stand in for
@@ -112,7 +122,7 @@ export function draftStills(d){
   if(starts.includes(-1))continue;
   g.beats.forEach((b,i)=>{
    const from=starts[i],to=starts[i+1]??all.length,name='beat '+(i+1)+' of '+g.id;
-   const at=(b.motion.actions??[]).filter(a=>a.kind!=='reframe').map(a=>{const k=find(all,a.phrase,from,to);return k<0?k:k+(a.wordOffset??0)+(a.kind==='pose'?0:Math.max(1,Math.round((Number(a.seconds)||.35)*2.2)))}).filter(k=>k>from&&k<to).sort((x,y)=>x-y);
+   const at=(b.motion.actions??[]).filter(a=>a.kind!=='reframe').flatMap(a=>[a,...(a.items??[]).filter(i=>i.phrase).map(i=>({...a,...i,kind:a.kind}))]).map(a=>{const k=find(all,a.phrase,from,to);return k<0?k:k+(a.wordOffset??0)+(a.kind==='pose'?0:Math.max(1,Math.round((Number(a.seconds)||.35)*2.2)))}).filter(k=>k>from&&k<to).sort((x,y)=>x-y);
    if(to-from>=6&&!at.length)return problems.push(name+' ('+(to-from)+' words) has no pose change, reveal or panel after its opening words; anchor one to a later phrase or split it');
    const stops=[from,...at,to],gap=Math.max(...stops.slice(1).map((v,k)=>v-stops[k]));
    if(gap>11)problems.push(name+' stays still for '+gap+' words; split it or add a pose change or reveal inside, at most 11 words apart');

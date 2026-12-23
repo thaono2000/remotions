@@ -1,52 +1,74 @@
 {
+  "story": {
+    "role": "baker",
+    "goal": "Decide whether a second oven will pay for itself.",
+    "phases": [
+      {"kind":"hook","group":"G01","title":"Who can order a rate cut?"},
+      {"kind":"conflict","group":"G02","title":"One baker, two big assumptions"},
+      {"kind":"setup","group":"G03","title":"Who gets a vote?"},
+      {"kind":"explanation","group":"G04","title":"From the Fed to the loan desk"},
+      {"kind":"escalation","group":"G05","title":"Two offers, one oven"},
+      {"kind":"twist","group":"G06","title":"The problem with cheap money"},
+      {"kind":"payoff","group":"G07","title":"Will the baker buy it?"},
+      {"kind":"outro","group":"G08","title":"Who controls what?"}
+    ],
+    "setup": {"group":"G02","quote":"He types FED25."},
+    "decision": {"group":"G07","quote":"He puts the purchase on hold."},
+    "payoff": {"group":"G07","quote":"He turns the useless coupon over and writes one word on the back. Preorders."},
+    "cues": [
+      {"group":"G02","quote":"Invalid code","sound":"Short error beep"},
+      {"group":"G04","quote":"Same beep","sound":"Repeat the error beep"},
+      {"group":"G07","quote":"Preorders","sound":"Pencil scratch"}
+    ]
+  },
   "groups": [
     {
       "id": "G01",
-      "vi": "Cái… CÁI GÌ CƠ?! Nếu bạn nghĩ cáo buộc mới nhất của Trump chỉ là một màn tranh cãi chính trị thông thường, thì bạn đang bỏ lỡ bức tranh lớn hơn. Nào, để tôi giúp bạn chữa cái brainrot đó. Ngày 9/12, Trump muốn giảm lãi suất nhưng Fed lại tăng. Tại sao tổng thống không thể gọi điện và ra lệnh giảm lãi suất?",
-      "en": "What—WHAT?! If you think Trump's latest accusation is just another random political rant, you're missing the bigger picture. Alright, let's cure that brain rot. On December ninth, President Trump wanted lower interest rates. The Federal Reserve went in the opposite direction. So why can't the president just pick up the phone and order a rate cut?",
-      "direction": "Surprised double What; playful brain rot tag; shift into curious reporting."
+      "vi": "Cái… CÁI GÌ CƠ?! Tổng thống muốn giảm lãi suất. Fed lại tăng. Thế rốt cuộc ai có quyền ra lệnh giảm? Nào, để tôi chữa cái brain rot đó. Cách Washington khá xa, một anh thợ bánh tưởng mình vừa tìm được đường tắt.",
+      "en": "What—WHAT?! The president wanted a rate cut. The Fed raised rates. Who can actually order a cut? Alright, let's cure that brain rot. A long way from Washington, one baker thinks he's found a shortcut.",
+      "direction": "Two distinct Whats. Stress the second, pause at the question, then deliver the familiar tag. Dry on shortcut."
     },
     {
       "id": "G02",
-      "vi": "Ngày 9/12/2026, Fed nâng phạm vi lãi suất mục tiêu thêm 0,25 điểm phần trăm, lên 4 đến 4,25%. Trump sau đó đăng bài trên Truth Social cáo buộc Fed gây hại cho nền kinh tế. Fed giải thích rằng họ muốn kiềm chế lạm phát. Hãy phân biệt quyết định đã được xác nhận với lời cáo buộc: phát biểu đó không chứng minh Fed cố tình phá hoại nền kinh tế.",
-      "en": "First, separate the decision from the accusation. On December ninth, twenty twenty-six, the Fed raised its target range by a quarter of a percentage point, to four through four and a quarter percent. Trump then accused the central bank of harming the economy in a Truth Social post. The Fed's stated concern was inflation. The accusation itself doesn't establish an intention to sabotage the economy.",
-      "direction": "Clear reporting, deliberate numbers; distinguish fact from allegation."
+      "vi": "Hãy tưởng tượng anh thợ bánh muốn vay tiền mua lò thứ hai. Anh nghe tin Trump muốn hạ lãi suất, thấy ô nhập mã giảm giá và gõ FED25. Mã không hợp lệ. Chắc phải viết thường? Trong lúc anh ấy thử lại, quay về tin thật. Ngày 9 tháng 12, Fed tăng phạm vi mục tiêu thêm một phần tư điểm phần trăm. Trump chỉ trích quyết định đó. Lời cáo buộc không chứng minh được động cơ. Vậy ai đã quyết định?",
+      "en": "Imagine a baker who needs a loan for a second oven. He hears Trump wants lower rates. He spots a discount box at checkout. He types FED25. Invalid code. Maybe lowercase? While he tries that, back to the real headline. On December ninth, the Fed raised its target range by a quarter of a percentage point. Trump criticized the move. An accusation alone doesn't establish a motive. So who made the decision?",
+      "direction": "Spell F E D twenty-five. Pause briefly after the rejection. Ask Maybe lowercase with complete sincerity. Return to neutral reporting."
     },
     {
       "id": "G03",
-      "vi": "Hãy tưởng tượng bạn mở tiệm bánh, muốn mua thêm lò nướng nhưng phải vay tiền. Vay rẻ hơn có thể giúp mở rộng kinh doanh. Vay đắt hơn thì lò mới có thể phải chờ. Cộng hàng triệu quyết định tương tự lại, chúng ta thấy vì sao lãi suất quan trọng. Nhưng Fed không đặt mức lãi suất cụ thể cho mọi khoản vay: ngân hàng, rủi ro tín dụng và thị trường cũng có vai trò. Chiếc lò không đi kèm mã giảm giá thần kỳ từ Fed.",
-      "en": "Imagine you own a bakery. You want another oven, but you'll need a loan. If borrowing is cheaper, expanding might make sense. If borrowing is expensive, that shiny new oven might have to wait. Multiply decisions like that across millions of households and businesses, and you can see why interest rates matter. But the Fed doesn't set the exact rate on every mortgage or business loan. Banks, credit risk, and financial markets have a say, too. Sadly, the oven does not come with a magic Federal Reserve discount code.",
-      "direction": "Conversational analogy; dry punchline."
+      "vi": "Ủy ban Thị trường Mở Liên bang, gọi tắt là FOMC, đưa ra quyết định đó. Quốc hội giao cho Fed các mục tiêu gồm ổn định giá cả và tối đa hóa việc làm. Tổng thống đề cử các thống đốc và chủ tịch Fed, Thượng viện xem xét phê chuẩn. Tổng thống có thể chỉ trích quyết định, nhưng gọi điện tới cuộc họp không biến ông thành người có quyền biểu quyết. Thế còn ngân hàng cho anh thợ bánh vay thì sao?",
+      "en": "The Federal Open Market Committee, or F-O-M-C, made that decision. Congress gave the Fed goals that include stable prices and maximum employment. The president nominates governors and the chair, subject to Senate confirmation. A president can criticize the decision. Calling the meeting doesn't give him a vote. The committee has independence in setting monetary policy. So does that committee decide what our baker pays each month?",
+      "direction": "Say F O M C as letters. Let the last question lead into the example."
     },
     {
       "id": "G04",
-      "vi": "Vậy tại sao không giảm lãi suất mãi? Tín dụng rẻ có thể khuyến khích chi tiêu. Nếu nhu cầu tăng nhanh hơn nguồn cung, giá có thể tăng. Tăng lãi suất có thể giảm sức ép lạm phát bằng cách làm chậm vay và chi tiêu, nhưng cũng có thể khiến tăng trưởng và tuyển dụng chậm lại. Hiệu ứng cần thời gian. Fed không có công tắc lập tức làm thực phẩm rẻ hơn. Nó giống bộ điều nhiệt trong một tòa nhà rất phức tạp.",
-      "en": "So why not just keep cutting rates forever? Cheaper credit can encourage more spending. If demand grows faster than the economy can supply goods and services, prices can rise. Higher rates can take some pressure off inflation by slowing borrowing and spending. The trade-off? Growth and hiring can slow, too. And there is no magical button that instantly makes groceries cheaper after a Fed meeting. Monetary policy works with delays. Think of it less like a light switch and more like a thermostat in a very large, very complicated building.",
-      "direction": "Comic question then balanced explanation. Emphasize trade-off."
+      "vi": "Gần nửa đêm. Trong ví dụ đơn giản này, ngân hàng A cần vay qua đêm. Ngân hàng B đồng ý và đòi tính lãi. Ngân hàng A vừa hết buồn ngủ. Fed đặt phạm vi mục tiêu cho lãi suất quỹ liên bang trên thị trường qua đêm. Thay đổi ở đó có thể ảnh hưởng đến chi phí vốn và điều kiện cho vay. Ngân hàng vẫn xét rủi ro tín dụng, thị trường và hợp đồng. Lãi suất khoản vay cố định hiện có không tự đổi sau một cuộc họp. Anh thợ bánh thử FED50. Vẫn tiếng bíp ấy.",
+      "en": "It's almost midnight. In our simplified example, Bank A needs to borrow overnight. Bank B agrees. With interest. Suddenly Bank A is wide awake. The Fed sets a target range for the federal funds rate in that overnight market. Changes there can influence funding costs and lending conditions. The lender still considers credit risk, market conditions and the contract. The rate on an existing fixed-rate loan doesn't automatically change after a meeting. Our baker tries FED50. Same beep.",
+      "direction": "A short beat before With interest. Use a plain explanatory tone, then spell F E D fifty. Deliver Same beep flat."
     },
     {
       "id": "G05",
-      "vi": "Quốc hội giao cho Fed các mục tiêu trong đó có ổn định giá cả và việc làm tối đa, cùng quyền độc lập trong thực hiện chính sách tiền tệ. Tổng thống đề cử lãnh đạo và thành viên hội đồng theo quy trình có sự phê chuẩn của Thượng viện, nhưng không trực tiếp quyết định mức lãi suất mỗi cuộc họp. Quyết định này do FOMC thực hiện. Nhà Trắng và Fed có trách nhiệm khác nhau.",
-      "en": "Here's where economics becomes politics. Congress gave the Federal Reserve goals that include stable prices and maximum employment, along with independence in how it carries out monetary policy. The president nominates governors and the chair through a process involving Senate confirmation. But the president does not personally set the policy rate at each meeting. Those decisions are made by the Federal Open Market Committee, or F-O-M-C. The White House and the Fed have different responsibilities. That's the distinction at the heart of this story.",
-      "direction": "Explain F-O-M-C as individual letters; neutral."
+      "vi": "Anh ấy có thể dành 500 đô mỗi tháng. Giả sử có hai báo giá cho cùng kế hoạch mở rộng. Báo giá A yêu cầu trả 400 đô một tháng. Anh còn dư 100 đô, tha hồ mơ về bánh quế. Báo giá B là 600 đô. Thiếu 100 đô. Tạm biệt bánh quế. Đây là hai ví dụ giả định riêng biệt. Không thể suy ra một lần Fed tăng một phần tư điểm phần trăm khiến khoản trả hằng tháng tăng 200 đô. Vậy sao không giữ chi phí vay thật thấp mãi?",
+      "en": "He has five hundred dollars a month to spare. Imagine two possible loan offers for the same expansion. Offer A costs four hundred dollars a month. A hundred left. He's already dreaming of cinnamon rolls. Offer B costs six hundred. A hundred over budget. Goodbye, cinnamon rolls. These are two separate hypothetical offers. We can't infer that one quarter-point Fed move added two hundred dollars to his payment. So why not make borrowing cheap forever?",
+      "direction": "Separate the two hypothetical offers clearly. Let Goodbye land before the qualification."
     },
     {
       "id": "G06",
-      "vi": "Điều đó không có nghĩa Fed luôn đúng hay tổng thống không được chỉ trích. Người ủng hộ giảm lãi suất lo chi phí vay cản trở mua nhà và đầu tư. Người ủng hộ thắt chặt lo lạm phát kéo dài làm suy giảm sức mua. Cả hai vấn đề cần được xem xét dựa trên dữ liệu. Một bài đăng và một quyết định tăng lãi suất không đủ để dự báo chính xác điều gì sẽ xảy ra.",
-      "en": "None of that means the Fed is always right, or that a president is forbidden from criticizing it. The case for lower rates is that expensive credit can discourage home buying and business investment. The case for tighter policy is that persistent inflation can erode purchasing power and become harder to control. Both concerns matter. The real question is what the data say about those competing objectives. One social media post and one rate decision cannot tell us exactly what will happen next.",
-      "direction": "Thoughtful, even-handed; no prediction."
+      "vi": "Đặt mình vào sáng thứ Bảy. Một chiếc lò, ba khay bánh, khách xếp hàng ra tận cửa. Tín dụng rẻ hơn có thể khuyến khích chi tiêu. Nếu nhu cầu tăng nhanh hơn nguồn cung, giá có thể tăng. Chi phí vay cao hơn có thể làm giảm áp lực giá, đồng thời khiến doanh nghiệp hoãn mở rộng và tuyển người. Tác động có độ trễ. Giờ là sáng thứ Hai. Cũng chiếc lò ấy, ba khay bánh ấy. Không một bóng khách. Nếu đủ tiền trả góp thì có nhất thiết phải mua lò không?",
+      "en": "Picture Saturday morning. One oven. Three trays. A line around the block. Cheaper credit can encourage spending. If demand runs ahead of supply, prices can rise. Higher borrowing costs can ease that pressure, but businesses may put off expanding or hiring. These effects take time. Now picture Monday morning. Same oven. Same three trays. Where did everybody go? Even if the baker can afford the payments, does he actually need that second oven?",
+      "direction": "Build Saturday's energy. Drop into a quiet Monday. Give the empty shop a moment."
     },
     {
       "id": "G07",
-      "vi": "Các khoản vay mới, tiền tiết kiệm và chi phí vốn của doanh nghiệp có thể chịu tác động. Nhưng khoản vay lãi suất cố định đang tồn tại không tự động đổi lãi suất sau một cuộc họp Fed. Tác động phụ thuộc hợp đồng, ngân hàng và thị trường. Một quyết định tại Washington phải qua nhiều tầng mới tới ví tiền của bạn.",
-      "en": "Outside Washington, new borrowing can be affected by financial conditions. Savers may see changes in the returns they earn. Businesses reconsider the cost of funding an expansion. An existing fixed-rate loan, however, doesn't automatically change its rate just because the Fed held a meeting. The effects depend on the lender, the contract, and wider markets. A decision in Washington can travel through quite a few layers before it reaches your wallet.",
-      "direction": "Relatable, precise, no financial recommendations."
+      "vi": "Anh thợ bánh cầm lại báo giá 400 đô. Khoản trả góp vừa túi tiền. Nhưng đống bánh còn dư hôm thứ Hai cũng vừa khít chiếc lò anh đang có. Anh quyết định hoãn mua. Anh lật mặt sau tờ phiếu giảm giá vô dụng, viết lên đó một chữ. Đặt trước. Anh muốn biết có bao nhiêu người thật sự đặt thêm bánh rồi mới mua lò. Cuối cùng tờ phiếu cũng có ích. Fed có thể tác động đến chi phí vay. Fed đâu in ra khách hàng được.",
+      "en": "The baker picks up the four-hundred-dollar offer. The payment fits. So do all of Monday's unsold rolls in the oven he already owns. He puts the purchase on hold. He turns the useless coupon over and writes one word on the back. Preorders. He wants to count actual orders before buying more capacity. Finally, the coupon works. The Fed can influence borrowing costs. It can't print customers.",
+      "direction": "Pause just before Preorders. Deliver the last line deadpan, with a small beat after costs."
     },
     {
       "id": "G08",
-      "vi": "Trump chỉ trích Fed sau khi Fed tăng lãi suất. Fed giải thích bằng mục tiêu kiềm chế lạm phát. Tổng thống không trực tiếp đặt lãi suất vì Fed có quyền độc lập trong thực hiện chính sách tiền tệ. Đánh giá hiệu quả cần dữ liệu tiếp theo. Lần tới thấy tiêu đề Trump đối đầu Fed, hãy phân biệt lời cáo buộc, quyết định thực tế và bằng chứng về tác động. Brainrot: đã giảm bớt.",
-      "en": "So Trump criticized the Fed after it raised rates. The Fed explained its decision in terms of inflation concerns. And Congress gave the central bank operational independence, which is why the president cannot simply set that rate. Whether the policy achieves its objectives requires subsequent evidence. Next time a Trump-versus-the-Fed headline pops up, remember three things: the claim, the actual decision, and the evidence about its effects. Brain rot: slightly reduced.",
-      "direction": "Three rhythmic stresses; dry signature callback."
+      "vi": "Vậy ai có thể ra lệnh giảm lãi suất? Tổng thống không thể ra lệnh giảm. FOMC quyết định phạm vi mục tiêu, bên cho vay báo giá và anh thợ bánh quyết định mua lò hay chưa. Còn bánh quế của tôi? Phải đặt trước. Cái… CÁI GÌ CƠ?! Thế mới gọi là chữa brain rot.",
+      "en": "So who can order a rate cut? The president can't order one. The F-O-M-C sets the target range. The lender makes an offer. The baker decides whether to buy. And my cinnamon roll? Apparently I have to order ahead. What—WHAT?! Now that's a cure for brain rot.",
+      "direction": "Clear recap. Play the order-ahead surprise as a callback. Two distinct Whats and a warm sign-off."
     }
   ]
 }

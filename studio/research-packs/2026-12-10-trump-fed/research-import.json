@@ -4,8 +4,8 @@
       "title": "Trump vs. the Fed: Why Can't the President Just Cut Interest Rates?",
       "period": "United States, December 2026",
       "kind": "Current affairs / economics explained",
-      "content": "Phân biệt cáo buộc Trump và quyết định Fed ngày 9/12; giải thích lãi suất bằng tiệm bánh, khoản vay, bộ điều nhiệt; FOMC và quyền độc lập; chi phí vay, lạm phát và tác động đến đời sống; kết bằng claim/decision/evidence. Ryan English, review VI. Không quy kết động cơ. YouTube có video thời sự, Truth Social có bản lưu, X chưa xác minh. Không gọi là top trending.",
-      "hook": "What—WHAT?! If you think Trump's latest accusation is just another random political rant, you're missing the bigger picture. Alright, let's cure that brain rot. On December ninth, President Trump wanted lower interest rates. The Federal Reserve went in the opposite direction. So why can't the president just pick up the phone and order a rate cut?",
+      "content": "Mở bằng What—WHAT?! rồi đưa anh thợ bánh và chiếc lò thứ hai vào 30 giây đầu. Phân biệt chỉ trích của Trump với quyết định Fed. Giải thích vai trò FOMC, lãi suất qua đêm, hai báo giá giả định, nhu cầu và việc làm. Đưa FED25 trở lại ở cuối khi chủ tiệm hoãn mua lò và nhận đơn đặt trước. Dùng host đã duyệt. Kiểm chứng lại bằng nguồn gốc trước khi sản xuất.",
+      "hook": "What—WHAT?! The president wanted a rate cut. The Fed raised rates. Who can actually order a cut? Alright, let's cure that brain rot. A long way from Washington, one baker thinks he's found a shortcut.",
       "thumbnail": "WHO CONTROLS RATES? — Trump and Fed committee with a rate dial",
       "ratings": {
         "demand": 3,
@@ -75,6 +75,15 @@
           "title": "Fed — independence",
           "note": "Operational independence and goals.",
           "observedAt": "2026-12-10",
+          "eventDate": "Background",
+          "metric": ""
+        },
+        {
+          "platform": "Primary source",
+          "url": "https://www.federalreserve.gov/economy-at-a-glance-policy-rate.htm",
+          "title": "Fed — policy rate",
+          "note": "Federal funds rate, overnight interbank borrowing and FOMC target range.",
+          "observedAt": "2026-12-21",
           "eventDate": "Background",
           "metric": ""
         }

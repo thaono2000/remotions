@@ -105,7 +105,7 @@ function newsPanel(){
   '<select id="press-mode" aria-label="Loại danh sách"><option value="">Tất cả nguồn</option><option value="priority">Gợi ý bắt đầu</option><option value="rss">Có RSS</option><option value="founded">Có năm thành lập</option></select></div>'+
   '<div class="actions"><strong id="press-count"></strong><a href="/api/research/news-sources.json" download="news-sources.json">Tải JSON</a></div><div class="press-list" id="press-list"></div></section>'+
   '<section class="panel"><div class="episode"><h2>Tin mới từ báo</h2><button id="news-refresh">Lấy tin RSS</button></div>'+
-  '<p class="muted">Tối đa 5 bài mỗi báo trong 7 ngày, xếp theo thời gian. Mở bài để kiểm tra trước khi trích dẫn.</p>'+
+  '<p class="muted">Tối đa 25 bài mỗi báo trong 7 ngày, xếp theo thời gian. Mở bài để kiểm tra trước khi trích dẫn.</p>'+
   (news?'<small>Cập nhật '+esc(new Date(news.observedAt).toLocaleString('vi-VN'))+(news.missing.length?' · Chưa lấy được tin từ '+esc(news.missing.join(', ')):'')+'</small><div class="press-list">'+news.items.map(a=>'<div class="episode"><div>'+ext(a.url,a.title)+'<br><small>'+esc(a.publisher)+' · '+esc(new Date(a.publishedAt).toLocaleString('vi-VN'))+'</small></div><button data-keyword="'+esc(a.title)+'">Nghiên cứu</button></div>').join('')+'</div>':'')+'</section>';
 }
 function bindDirectory(){
@@ -149,9 +149,67 @@ function bindDirectory(){
  show();
  return show;
 }
+let dailyTimer;
+function dailyPanel(){
+ const {events,observedAt,sourceCount,articleCount,missing,running,lastError,stale}=research.daily;
+ const updated=observedAt?new Date(observedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';
+ const labels={coverage:'Độ phủ',freshness:'Độ mới',reliability:'Nguồn',visual:'Minh họa',humor:'Hài hước',context:'Bối cảnh'};
+ const rows=events.map((e,i)=>{
+  const articles=e.articles.map((a,j)=>{
+   const stats=a.stats,n=stats.corroborated+stats.unverified+stats.conflicting;
+   const prior=n?stats.corroborated+' đối chiếu được · '+stats.unverified+' chưa xác minh · '+stats.conflicting+' mâu thuẫn':'Chưa có lịch sử kiểm tra';
+   return '<li>'+ext(a.url,a.publisher+' · '+a.title)+'<br><small>'+esc(new Date(a.publishedAt).toLocaleString('vi-VN'))+
+    ' · '+esc(a.origin)+(a.byline?' · '+esc(a.byline):'')+' · '+a.reliability+'/100 · '+esc(prior)+
+    (a.unattributedWire?' · Chưa rõ hãng tin gốc':j>=e.origins?' · Không tính thêm nguồn':'')+(a.status?' · '+esc(a.status):'')+'</small></li>';
+  }).join('');
+  return '<article class="daily-item"><div class="daily-top"><span>'+String(i+1).padStart(2,'0')+' · '+esc(e.category)+'</span><strong>'+e.score+'/100</strong></div>'+
+   '<h3>'+esc(e.title)+'</h3><small>'+e.origins+' nguồn ước tính · '+e.articles.length+' bài'+(e.origins===1?' · Cần nguồn thứ hai':' · Nhiều nguồn cùng đưa tin')+'</small>'+
+   '<p>'+esc(e.angle)+'</p><p class="daily-hook">'+esc(e.hook)+'</p><p>'+esc(e.character)+'</p>'+
+   '<details><summary>Nguồn, bối cảnh và điểm</summary><p>'+Object.entries(e.components).map(([k,v])=>esc(labels[k])+' '+v).join(' · ')+'</p><ol>'+articles+'</ol>'+
+   '<b>Đọc thêm để đối chiếu</b>'+e.context.map(c=>'<p>'+ext(c.url,c.title)+(c.date?' · '+esc(c.date.slice(0,10)):'')+'</p>').join('')+
+   '<p>'+ext('https://www.google.com/search?q='+encodeURIComponent(e.historyQuery),'Tìm bài cũ về sự kiện này')+'</p></details>'+
+   '<button data-daily-id="'+esc(e.id)+'">Đưa vào Factory</button></article>';
+ }).join('');
+ $('daily-desk').innerHTML='<div class="episode"><h2>Đề tài trong ngày · '+events.length+'</h2><button id="daily-refresh" '+(running?'disabled':'')+'>'+(running?'Đang lấy tin…':'Cập nhật đề tài')+'</button></div>'+
+  (updated?'<p>'+esc(updated)+' giờ Việt Nam · '+sourceCount+' báo · '+articleCount+' bài'+(stale?' · Bản cũ':'')+'</p>':'')+
+  (lastError?'<p role="alert">'+esc(lastError)+'</p>':'')+
+  (missing?.length?'<small>Chưa lấy được tin từ '+esc(missing.join(', '))+'</small>':'')+
+  '<p class="muted">Ưu tiên sự kiện trong 72 giờ có nhiều nguồn. Điểm biên tập chỉ giúp chọn ý tưởng. Cần đọc bài gốc để xác nhận thông tin và nguồn độc lập.</p>'+
+  '<div class="daily-grid">'+rows+'</div>'+
+  (events.length>4?'<button id="daily-more" aria-expanded="false">Xem thêm '+(events.length-4)+' đề tài</button>':'');
+ if($('daily-more'))bind('daily-more',e=>{
+  const expanded=document.querySelector('.daily-grid').classList.toggle('expanded');
+  e.currentTarget.setAttribute('aria-expanded',String(expanded));
+  e.currentTarget.textContent=expanded?'Thu gọn':'Xem thêm '+(events.length-4)+' đề tài';
+ });
+ bind('daily-refresh',async e=>{
+  e.currentTarget.disabled=true;
+  e.currentTarget.textContent='Đang lấy tin…';
+  try{await post('/api/research/daily',{})}finally{await updateDaily()}
+ });
+ document.querySelectorAll('[data-daily-id]').forEach(button=>button.onclick=()=>{
+  const event=events.find(x=>x.id===button.dataset.dailyId);
+  pressDraft={keyword:event.title.slice(0,300),domain:event.articles[0].domain,event};
+  navigate('Factory').catch(e=>notice(e.message));
+ });
+ clearTimeout(dailyTimer);
+ dailyTimer=setTimeout(()=>updateDaily(true).catch(e=>notice(e.message)),running?2500:60000);
+}
+async function updateDaily(poll=false){
+ if(section!=='Trending')return;
+ const view=await get('/api/research/daily');
+ if(section!=='Trending'||!$('daily-desk'))return;
+ if(poll&&!view.running&&!research.daily.running&&['observedAt','lastError','stale'].every(k=>view[k]===research.daily[k])){
+  dailyTimer=setTimeout(()=>updateDaily(true).catch(e=>notice(e.message)),60000);
+  return;
+ }
+ research.daily=view;
+ dailyPanel();
+}
 function trending(){
  const feed=research?.feeds?.trends;
- $('content').innerHTML='<div class="panel">'+title('Trending Research','Google Trends là tín hiệu tìm kiếm, không phải YouTube trending. X và Truth Social được kiểm tra bằng tìm kiếm công khai và nguồn do bạn nhập.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa cần nghiên cứu" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Snapshot: '+esc(feed.observedAt)+'</p>'+feed.items.map(x=>'<div class="episode"><div>'+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(x.publishedAt)+'</small>'+(x.articles||[]).map(a=>'<br>'+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button></div>').join(''):'<p class="muted">Chưa lấy feed. Không hiển thị số liệu giả.</p>')+'</div></div>'+newsPanel()+'<div class="panel">'+title('Content opportunities','Chấm điểm theo nhu cầu, phù hợp, tuổi thọ, khả thi và cạnh tranh. Các bài đăng không tự động được coi là sự thật.')+'<button id="new-topic">+ Thêm topic</button> <button id="import-research">Import research JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
+ $('content').innerHTML='<section id="daily-desk" class="panel"></section><div class="panel">'+title('Trending Research','Google Trends là tín hiệu tìm kiếm, không phải YouTube trending. X và Truth Social được kiểm tra bằng tìm kiếm công khai và nguồn do bạn nhập.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa cần nghiên cứu" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Snapshot: '+esc(feed.observedAt)+'</p>'+feed.items.map(x=>'<div class="episode"><div>'+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(x.publishedAt)+'</small>'+(x.articles||[]).map(a=>'<br>'+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button></div>').join(''):'<p class="muted">Chưa lấy feed. Không hiển thị số liệu giả.</p>')+'</div></div>'+newsPanel()+'<div class="panel">'+title('Content opportunities','Chấm điểm theo nhu cầu, phù hợp, tuổi thọ, khả thi và cạnh tranh. Các bài đăng không tự động được coi là sự thật.')+'<button id="new-topic">+ Thêm topic</button> <button id="import-research">Import research JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
+ dailyPanel();
  const updatePress=bindDirectory();
  function links(){updatePress();trendQuery=$('trend-query').value.trim();const q=encodeURIComponent(trendQuery);$('research-links').innerHTML='<div class="actions">'+ext('https://www.youtube.com/results?search_query='+q,'YouTube')+ext('https://x.com/search?q='+q+'&f=live','X — latest')+ext('https://www.google.com/search?q='+encodeURIComponent('site:truthsocial.com '+trendQuery),'Truth Social — public indexed search')+ext('https://trends.google.com/trending?geo=US','Google Trends US')+'</div>'}
  bind('search-links',links);links();
@@ -196,7 +254,15 @@ function factoryPage(){
   const f=$('factory-form');
   f.elements.keyword.value=pressDraft.keyword;
   f.elements.keyword.parentElement.insertAdjacentHTML('afterend','<label><input type="checkbox" name="preferredPublisher" checked value="'+esc(pressDraft.domain)+'"> Ưu tiên kiểm tra '+esc(pressDraft.domain)+' và đối chiếu với nguồn khác</label>');
-  f.elements.keyword.oninput=()=>{if(pressDraft)pressDraft.keyword=f.elements.keyword.value};
+  if(pressDraft.event){
+   const event=pressDraft.event;
+   f.elements.keyword.parentElement.insertAdjacentHTML('afterend','<div id="daily-brief"><input type="hidden" name="dailyId" value="'+esc(event.id)+'"><p>'+esc(event.angle)+'<br>'+esc(event.hook)+'</p><small>Factory sẽ tìm lại nguồn và đối chiếu bối cảnh. Đổi từ khóa sẽ bỏ gợi ý này.</small></div>');
+   if(event.serious)f.elements.humor.value='light';
+  }
+  f.elements.keyword.oninput=()=>{
+   if($('daily-brief')){$('daily-brief').remove();f.elements.preferredPublisher.checked=false;pressDraft=null}
+   if(pressDraft)pressDraft.keyword=f.elements.keyword.value;
+  };
   f.elements.preferredPublisher.onchange=()=>{if(!f.elements.preferredPublisher.checked)pressDraft=null};
   f.elements.keyword.focus();
  }
@@ -209,6 +275,20 @@ function factoryPage(){
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});await refresh();watchJob(x.job.id,'Factory')});
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
+ const story=draft?.script?.story;
+ if(story&&Array.isArray(story.phases)){
+  const time=t=>t==null?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+  const report=qa?.story;
+  const phases=(report?.phases??story.phases).map(p=>'<li><b>'+esc(p.from==null?p.group:time(p.from/30))+'</b> · '+esc(p.title)+' <small>'+esc(p.kind)+'</small></li>').join('');
+  const arc=[['Gài tình huống',story.setup],['Quyết định',story.decision],['Nhắc lại câu đùa',story.payoff]]
+   .map(([label,item])=>'<p><strong>'+label+' · '+esc(item?.group)+'</strong><br>'+esc(item?.quote)+'</p>').join('');
+  const cues=(report?.cues??story.cues??[]).map(c=>'<li>'+esc(c.group)+' · '+esc(c.at==null?'Chưa đo':c.at+'s')+' · '+esc(c.sound)+' — '+esc(c.quote)+'</li>').join('');
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Mạch chuyện và diễn xuất</h2><p><strong>'+esc(story.role)+'</strong> · '+esc(story.goal)+'</p><ol>'+phases+'</ol>'+arc+
+   (cues?'<details><summary>Gợi ý âm thanh chưa phối</summary><ul>'+cues+'</ul></details>':'')+'</div>');
+ }
+ if(qa?.story?.warnings?.length){
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Gợi ý nhịp dựng</h3><ul>'+qa.story.warnings.map(w=>'<li>'+esc(w.at)+'s · '+esc(w.message)+'</li>').join('')+'</ul></div>');
+ }
  if(qa){
   const findings=(qa.issues??[]).map(x=>'<li><strong>'+esc(x.scene)+' · '+esc(x.beat)+' · '+esc(x.at)+'s</strong> — '+esc(x.message)+'</li>').join('');
   const label=qa.blocking?'Cần sửa trước khi render':qa.stage==='storyboard'?'Đã kiểm tra '+qa.shotCount+' cảnh nhỏ':'Đang kiểm tra';

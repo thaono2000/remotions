@@ -9,7 +9,7 @@ const probe=net.createServer();
 await new Promise((resolve,reject)=>{probe.once('error',reject);probe.listen(0,'127.0.0.1',resolve)});
 const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
 const base='http://127.0.0.1:'+port;
-const child=spawn(process.execPath,[path.join(studio,'app.mjs')],{env:{...process.env,STUDIO_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+const child=spawn(process.execPath,[path.join(studio,'app.mjs')],{env:{...process.env,STUDIO_DAILY_NEWS:'0',STUDIO_PORT:String(port)},stdio:['ignore','pipe','pipe']});
 let log='';child.stdout.on('data',x=>log+=x);child.stderr.on('data',x=>log+=x);
 try{
  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;try{const r=await fetch(base,{signal:AbortSignal.timeout(500)});if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
@@ -19,6 +19,15 @@ try{
  const state=await (await fetch(base+'/api/state')).json();assert.ok(state.gallery.length>0);assert.ok(state.token);
  const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.worker.running,'boolean');assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
  const research=await (await fetch(base+'/api/research')).json();assert.ok(research.channels.length>=5);assert.ok(Array.isArray(research.topics));assert.ok(Array.isArray(research.patterns));
+ const daily=await (await fetch(base+'/api/research/daily')).json();
+ assert.ok(Array.isArray(daily.events)&&!('archive' in daily));
+ assert.equal((await fetch(base+'/api/research/daily',{method:'POST'})).status,400);
+ assert.match(js,/data-daily-id/);
+ for(const payload of [{dailyId:'invalid'},{dailyBrief:{links:[]}}]){
+  const res=await fetch(base+'/api/factory/start',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify(payload)});
+  assert.equal(res.status,400);
+  assert.match(await res.text(),/Đề tài đã thay đổi|Select an existing daily idea/);
+ }
  const publishers=await (await fetch(base+'/api/research/news-sources.json')).json();assert(publishers.some(p=>p.domain==='reuters.com'));
  const a=state.gallery.find(x=>x.id==='british_wwi_officer_meme_character');assert.ok(a);
  const image=await fetch(base+a.image);assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);const pixels=Buffer.from(await image.arrayBuffer());assert.equal(pixels.subarray(0,8).toString('hex'),'89504e470d0a1a0a');

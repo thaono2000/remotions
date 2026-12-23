@@ -12,3 +12,6 @@ projects/AUTO-*/
 factory-library.local.json
 factory-worker.lock
 v3-smoke-output/
+daily-news.local.json
+news-host.local.json
+prefetch/

@@ -9,6 +9,7 @@ import {fileDigest} from './public-media.mjs';
 import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
+import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {publishers} from './news.mjs';
 import {listStock,stockDir} from './v3-research-store.mjs';
@@ -31,7 +32,7 @@ const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
 function saveResearch(data){atomicJson(researchFile,data)}
 function researchState(){
- const r=loadResearch();return {...r,daily:daily.state(),ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+ const r=loadResearch();return {...r,daily:daily.state(),ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t),leadCount:topicLeads(t).length})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
 }
 // Research ahead runs beside the Factory: it needs the network, not the memory
 // that voice and rendering use. One topic at a time.
@@ -111,9 +112,16 @@ async function body(req){
 function startJob(label,args,onSuccess=null){
   insist(!active&&!factoryWorker().running,'Another local job is running');
   const job={id:crypto.randomBytes(8).toString('hex'),label,status:'running',log:'',started:new Date().toISOString()};
+  if(args[0]===path.join(STUDIO,'factory.mjs'))job.episode=args[2];
   jobs=[job,...jobs].slice(0,20);active=job;
   const child=spawn(process.execPath,args,{cwd:ROOT,env:process.env,stdio:['ignore','pipe','pipe']});
   const append=x=>{job.log=(job.log+x.toString()).slice(-60000)};
+  if(job.episode){
+    job.stages=[];
+    let pending='';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data',chunk=>{pending=recordStages(job.stages,pending+chunk)});
+  }
   child.stdout.on('data',append);child.stderr.on('data',append);
   child.on('error',e=>{append(e.message);job.status='failed';active=null});
   child.on('close',code=>{if(job.status==='failed')return;try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{job.finished=new Date().toISOString();active=null}});
@@ -146,6 +154,37 @@ const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1:'+port),p=url.pathname;
     if(req.method==='GET'){
       if(p==='/')return sendFile(res,path.join(WEB,'index.html'),'text/html; charset=utf-8');
+      if(p==='/board.js')return sendFile(res,path.join(WEB,'board.js'),'text/javascript; charset=utf-8');
+      if(p==='/board.css')return sendFile(res,path.join(WEB,'board.css'),'text/css; charset=utf-8');
+      if(p.startsWith('/api/factory/board/')){
+        const id=decodeURIComponent(p.slice('/api/factory/board/'.length));
+        safeId(id);
+        const job=jobs.find(j=>j.episode===id);
+        // A start request returns before the CLI has created the episode folder.
+        if(job?.keyword&&!fs.existsSync(path.join(PROJECTS,id,'factory','status.json'))){
+          const running=job.status==='running';
+          const status={stage:running?'CREATED':'BLOCKED',updatedAt:job.finished||job.started,
+            message:running?'Đang khởi tạo tập…':'Không thể khởi tạo tập. Xem Nhật ký để biết nguyên nhân.'};
+          return json(res,200,boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null));
+        }
+        const d=factoryDetail(id);
+        insist(d.request.engineVersion===3,'Chỉ hỗ trợ tập Factory V3');
+        let plan=null;
+        const dir=episodeDir(id),timeline=path.join(dir,'timeline.json');
+        const record=d.review?.inputs.find(x=>x.path==='studio/projects/'+id+'/timeline.json');
+        if(record||!d.review&&['REVIEW_RENDER','RENDER_REPAIR'].includes(d.status.stage)&&fs.existsSync(timeline)){
+          const bytes=fs.readFileSync(contained(dir,timeline));
+          if(record)insist(crypto.createHash('sha256').update(bytes).digest('hex')===record.sha256,'Timeline đã thay đổi. Hãy kiểm tra lại bản duyệt.');
+          plan=JSON.parse(bytes);
+          insist(plan.episode===id&&plan.fps===30,'Timeline khác tập hoặc sai tốc độ khung hình');
+        }
+        const view=boardSnapshot(d,factoryWorker(),job,plan);
+        if(d.status.stage==='RESEARCH'&&!d.draft){
+          const evidence=path.join(dir,'factory','evidence.json');
+          view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);
+        }
+        return json(res,200,view);
+      }
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
       if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
       if(p==='/api/factory')return json(res,200,factoryOverview());
@@ -182,6 +221,8 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/api/factory/start'){
       insist(!active,'Another local job is running');
       insist(!('dailyBrief' in b),'Select an existing daily idea');
+      insist([b.dailyId,b.topicId,b.feed].filter(Boolean).length<=1,'Chỉ chọn một chủ đề');
+      if(b.topicId||b.feed)b.dailyBrief=trendingBrief(b,loadResearch());
       if(b.dailyId){
        const event=daily.state().events.find(item=>item.id===b.dailyId);
        insist(event&&event.title.slice(0,300)===b.keyword,'Đề tài đã thay đổi. Mở lại Trending để chọn tin.');
@@ -189,6 +230,7 @@ const server=http.createServer(async(req,res)=>{
       }
       const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');insist(!factoryWorker().running,'Factory worker already running');
       const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
+      job.keyword=input.keyword;
       return json(res,202,{id,job});
     }
     if(p==='/api/factory/resume'){
@@ -231,7 +273,7 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/api/research/ahead'){
       let input;
       if(b.dailyId){const event=daily.state().events.find(x=>x.id===b.dailyId);insist(event,'Đề tài đã thay đổi. Mở lại Trending để chọn tin.');input=dailyInput(event)}
-      else{const t=loadResearch().topics.find(x=>x.id===b.topicId);insist(t,'Unknown topic');input={keyword:(t.title+' — '+t.period).slice(0,300)}}
+      else{const t=loadResearch().topics.find(x=>x.id===b.topicId);insist(t,'Unknown topic');const keyword=topicKeyword(t),dailyBrief=trendingBrief({topicId:t.id,keyword},{topics:[t]});input={keyword,...(dailyBrief?{dailyBrief}:{})}}
       researchAhead(input);return json(res,202,ahead);
     }
     if(p==='/api/research/refresh'){

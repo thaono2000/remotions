@@ -23,10 +23,10 @@ try{
  assert.ok(Array.isArray(daily.events)&&!('archive' in daily));
  assert.equal((await fetch(base+'/api/research/daily',{method:'POST'})).status,400);
  assert.match(js,/data-daily-id/);
- for(const payload of [{dailyId:'invalid'},{dailyBrief:{links:[]}}]){
+ for(const payload of [{topicId:'invalid'},{feed:'news',feedIndex:-1},{dailyId:'invalid'},{dailyBrief:{links:[]}}]){
   const res=await fetch(base+'/api/factory/start',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify(payload)});
   assert.equal(res.status,400);
-  assert.match(await res.text(),/Đề tài đã thay đổi|Select an existing daily idea/);
+  assert.match(await res.text(),/Đề tài đã thay đổi|Chủ đề đã thay đổi|Select an existing daily idea/);
  }
  const publishers=await (await fetch(base+'/api/research/news-sources.json')).json();assert(publishers.some(p=>p.domain==='reuters.com'));
  const a=state.gallery.find(x=>x.id==='british_wwi_officer_meme_character');assert.ok(a);

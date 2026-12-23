@@ -1,8 +1,9 @@
+import {openBoard} from './board.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let factoryState=null,factorySelected='',factoryEpisode=null;
 let state=null,section='Factory',selected='',search='',onlyApproved=true,category='all',detail=null,polling=false;
-let research=null,draftTopic=null,chosenStudies=[],trendQuery='',topicKeyword='';
+let research=null,draftTopic=null,chosenStudies=[],trendQuery='';
 const tabs=['Factory','Dashboard','Trending','Channels','Characters','Assets','Voices','Scripts','Episodes','Render'];
 const labels={Factory:'AI Video Factory V3',Trending:'Trending Research',Channels:'Channel Research',Dashboard:'Dashboard',Characters:'Character Library',Assets:'Asset Library',Voices:'Voice Engine',Scripts:'Bilingual Scripts',Episodes:'Episodes',Render:'Render & QA',New:'New Video Configuration'};
 const icons={Factory:'✦',Trending:'↗',Channels:'▤',Dashboard:'▦',Characters:'♙',Assets:'▧',Voices:'♫',Scripts:'▤',Episodes:'▣',Render:'▶'};
@@ -80,7 +81,9 @@ async function action(name){if($('episode-select'))selected=$('episode-select').
 function outputs(items){if(!items.length)return '<div class="empty">Chưa có output thực tế.</div>';return items.map(f=>'<div class="panel"><h3>'+esc(f.name)+'</h3>'+(/\.mp4$/.test(f.name)?'<video class="preview" controls preload="metadata" src="'+esc(f.url)+'"></video>':/\.wav$/.test(f.name)?'<audio controls preload="none" src="'+esc(f.url)+'"></audio>':/\.png$/.test(f.name)?'<img class="preview" loading="lazy" src="'+esc(f.url)+'" alt="'+esc(f.name)+'">':'<a href="'+esc(f.url)+'" target="_blank" rel="noopener">Mở báo cáo JSON</a>')+'</div>').join('')}
 function renderPage(){
   $('content').innerHTML='<div class="panel">'+title('Visual smoke test','Kiểm tra ảnh gốc và pose swap, không cần Ryan hay duyệt kịch bản.')+'<button id="smoke" class="primary" '+buttonsDisabled()+'>Render smoke test 540p</button><p class="muted">Mở Remotion bằng node studio/smoke.mjs open nếu cần timeline. Dashboard này là giao diện quản lý riêng.</p></div>'+outputs(state.smoke)+'<div class="panel">'+title('Episode production','Chọn bước cần thực hiện. Các cổng duyệt có sẵn của CLI vẫn được giữ nguyên.')+episodeSelect()+'<div class="actions">'+['assets','brief-assets','voice','plan','stills','beats','preview','final','status','verify'].map(a=>'<button data-action="'+a+'" '+buttonsDisabled()+'>'+a+'</button>').join('')+'</div></div>'+(detail?'<div class="panel">'+approvalForm(['voice','storyboard','stills','beats','preview','final'])+'</div>'+outputs(detail.outputs):'');
-  bind('smoke',async()=>{const job=await post('/api/smoke-check',{});await refresh();watchJob(job.id,'Render')});
+  $('content').insertAdjacentHTML('afterbegin','<div class="panel"><h2>Factory V3</h2><button class="primary" id="open-board">Phòng sản xuất</button></div>');
+ bind('open-board',()=>productionBoard());
+ bind('smoke',async()=>{const job=await post('/api/smoke-check',{});await refresh();watchJob(job.id,'Render')});
   document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(b.dataset.action).catch(e=>notice(e.message)));bindApproval();
 }
 function ext(url,label){return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>'}
@@ -126,8 +129,10 @@ function timingPanel(runs){
   r.stages.map(s=>'<div class="fixed">'+esc(names[s.name]??s.name)+' <strong>'+esc(time(s.seconds))+' · '+s.share+'%</strong></div>').join('')+
   (r.tasks.length?'<small>Việc con, có thể chạy cùng lúc: '+r.tasks.map(t=>esc(t.name)+' '+esc(time(t.seconds))).join(' · ')+'</small>':'')+'</details>').join('')+'</div>';
 }
-function renderTopic(t){return '<article class="panel"><div class="episode"><div><span class="tag">'+esc(t.kind)+'</span><h2>'+esc(t.title)+'</h2><small>'+esc(t.period)+' · '+t.evidence.length+' nguồn</small></div><strong>'+t.score+'/100</strong></div><p>'+esc(t.content)+'</p><p><strong>Hook:</strong> '+esc(t.hook)+'</p><p><strong>Thumbnail:</strong> '+esc(t.thumbnail)+'</p>'+t.evidence.map(e=>'<p><span class="tag">'+esc(e.publisher||e.platform)+'</span> '+ext(e.url,e.title)+'<br><small>'+esc(e.observedAt.slice(0,10))+' · '+esc(e.metric)+' · '+esc(e.note)+'</small></p>').join('')+'<div class="actions"><button data-edit="'+esc(t.id)+'">Sửa / thêm nguồn</button><button data-use="'+esc(t.id)+'">Tạo khung thủ công</button><button class="primary" data-auto="'+esc(t.id)+'">Tạo video tự động</button>'+aheadButton('topic',t.id,(t.title+' — '+t.period).slice(0,300))+'</div></article>'}
-let directory,pressDraft;
+// Must match topicKeyword in render-board.mjs, so research done ahead is found again.
+const topicKeyword=t=>[t.title,t.period].filter(Boolean).join(' — ').slice(0,300);
+function renderTopic(t){return '<article class="panel"><div class="episode"><div><span class="tag">'+esc(t.kind)+'</span><h2>'+esc(t.title)+'</h2><small>'+esc(t.period)+' · '+t.evidence.length+' nguồn</small></div><strong>'+t.score+'/100</strong></div><p>'+esc(t.content)+'</p><p><strong>Hook:</strong> '+esc(t.hook)+'</p><p><strong>Thumbnail:</strong> '+esc(t.thumbnail)+'</p>'+t.evidence.map(e=>'<p><span class="tag">'+esc(e.publisher||e.platform)+'</span> '+ext(e.url,e.title)+'<br><small>'+esc(e.observedAt.slice(0,10))+' · '+esc(e.metric)+' · '+esc(e.note)+'</small></p>').join('')+'<div class="actions"><button data-edit="'+esc(t.id)+'">Sửa / thêm nguồn</button><button data-manual="'+esc(t.id)+'">Tạo thủ công</button><button class="primary" data-use="'+esc(t.id)+'">Tạo video từ topic →</button>'+aheadButton('topic',t.id,topicKeyword(t))+'</div></article>'}
+let directory;
 const countryNames=new Intl.DisplayNames(['vi'],{type:'region'});
 const languageNames=new Intl.DisplayNames(['vi'],{type:'language'});
 const fold=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('đ','d');
@@ -141,7 +146,7 @@ function newsPanel(){
   '<div class="actions"><strong id="press-count"></strong><a href="/api/research/news-sources.json" download="news-sources.json">Tải JSON</a></div><div class="press-list" id="press-list"></div></section>'+
   '<section class="panel"><div class="episode"><h2>Tin mới từ báo</h2><button id="news-refresh">Lấy tin RSS</button></div>'+
   '<p class="muted">Tối đa 25 bài mỗi báo trong 7 ngày, xếp theo thời gian. Mở bài để kiểm tra trước khi trích dẫn.</p>'+
-  (news?'<small>Cập nhật '+esc(new Date(news.observedAt).toLocaleString('vi-VN'))+(news.missing.length?' · Chưa lấy được tin từ '+esc(news.missing.join(', ')):'')+'</small><div class="press-list">'+news.items.map(a=>'<div class="episode"><div>'+ext(a.url,a.title)+'<br><small>'+esc(a.publisher)+' · '+esc(new Date(a.publishedAt).toLocaleString('vi-VN'))+'</small></div><button data-keyword="'+esc(a.title)+'">Nghiên cứu</button></div>').join('')+'</div>':'')+'</section>';
+  (news?'<small>Cập nhật '+esc(new Date(news.observedAt).toLocaleString('vi-VN'))+(news.missing.length?' · Chưa lấy được tin từ '+esc(news.missing.join(', ')):'')+'</small><div class="press-list">'+news.items.map((a,i)=>'<div class="episode"><div>'+ext(a.url,a.title)+'<br><small>'+esc(a.publisher)+' · '+esc(new Date(a.publishedAt).toLocaleString('vi-VN'))+'</small></div><div class="actions"><button data-keyword="'+esc(a.title)+'">Nghiên cứu</button><button class="primary" data-create-trend="news" data-index="'+i+'">Tạo video →</button></div></div>').join('')+'</div>':'')+'</section>';
 }
 function bindDirectory(){
  const label=(k,v)=>k==='country'?countryNames.of(v):k==='language'?languageNames.of(v):v;
@@ -164,14 +169,13 @@ function bindDirectory(){
    const url='https://www.google.com/search?tbm=nws&q='+encodeURIComponent('site:'+p.domain+' '+trendQuery);
    return '<div class="episode"><div><strong>'+esc(p.name)+'</strong>'+(p.founded?' · '+ext(p.historyUrl,String(p.founded)):'')+
     '<br><small>'+esc([countryNames.of(p.country),languageNames.of(p.language),p.category,p.domain,...(p.rss?['RSS']:[])].join(' · '))+'</small></div>'+
-    '<div class="actions">'+ext(url,'Tìm bài')+'<button data-press="'+esc(p.domain)+'">Ưu tiên ở Factory</button></div></div>';
+    '<div class="actions">'+ext(url,'Tìm bài')+'<button data-press="'+esc(p.domain)+'">Tạo video với nguồn này</button></div></div>';
   }).join('')||'<p>Không có báo phù hợp. Hãy thử bỏ bớt bộ lọc.</p>';
  }
  $('press-list').onclick=e=>{
   const domain=e.target.closest('[data-press]')?.dataset.press;
   if(!domain)return;
-  pressDraft={domain,keyword:$('trend-query').value.trim()};
-  navigate('Factory').catch(err=>notice(err.message));
+  startTopic({domain,title:$('trend-query').value.trim()});
  };
  $('news-refresh').textContent='Lấy tin từ '+directory.filter(p=>p.rss).length+' RSS';
  bind('news-refresh',async e=>{
@@ -203,9 +207,9 @@ function dailyPanel(){
    '<details><summary>Nguồn, bối cảnh và điểm</summary><p>'+Object.entries(e.components).map(([k,v])=>esc(labels[k])+' '+v).join(' · ')+'</p><ol>'+articles+'</ol>'+
    '<b>Đọc thêm để đối chiếu</b>'+e.context.map(c=>'<p>'+ext(c.url,c.title)+(c.date?' · '+esc(c.date.slice(0,10)):'')+'</p>').join('')+
    '<p>'+ext('https://www.google.com/search?q='+encodeURIComponent(e.historyQuery),'Tìm bài cũ về sự kiện này')+'</p></details>'+
-   '<button data-daily-id="'+esc(e.id)+'">Đưa vào Factory</button> '+aheadButton('daily',e.id,e.title.slice(0,300))+'</article>';
+   '<button class="primary" data-daily-id="'+esc(e.id)+'">Tạo video →</button> '+aheadButton('daily',e.id,e.title.slice(0,300))+'</article>';
  }).join('');
- $('daily-desk').innerHTML='<div class="episode"><h2>Đề tài trong ngày · '+events.length+'</h2><button id="daily-refresh" '+(running?'disabled':'')+'>'+(running?'Đang lấy tin…':'Cập nhật đề tài')+'</button></div>'+
+ $('daily-desk').innerHTML='<div class="episode"><h2>Đề tài trong ngày · '+events.length+'</h2><div class="actions"><button id="trend-board">Phòng sản xuất</button><button id="daily-refresh" '+(running?'disabled':'')+'>'+(running?'Đang lấy tin…':'Cập nhật đề tài')+'</button></div></div>'+
   (updated?'<p>'+esc(updated)+' giờ Việt Nam · '+sourceCount+' báo · '+articleCount+' bài'+(stale?' · Bản cũ':'')+'</p>':'')+
   (lastError?'<p role="alert">'+esc(lastError)+'</p>':'')+
   (missing?.length?'<small>Chưa lấy được tin từ '+esc(missing.join(', '))+'</small>':'')+
@@ -217,6 +221,7 @@ function dailyPanel(){
   e.currentTarget.setAttribute('aria-expanded',String(expanded));
   e.currentTarget.textContent=expanded?'Thu gọn':'Xem thêm '+(events.length-4)+' đề tài';
  });
+ bind('trend-board',()=>productionBoard());
  bind('daily-refresh',async e=>{
   e.currentTarget.disabled=true;
   e.currentTarget.textContent='Đang lấy tin…';
@@ -224,8 +229,7 @@ function dailyPanel(){
  });
  document.querySelectorAll('[data-daily-id]').forEach(button=>button.onclick=()=>{
   const event=events.find(x=>x.id===button.dataset.dailyId);
-  pressDraft={keyword:event.title.slice(0,300),domain:event.articles[0].domain,event};
-  navigate('Factory').catch(e=>notice(e.message));
+  startTopic({...event,dailyId:event.id,domain:event.articles[0].domain});
  });
  bindAhead();
  clearTimeout(dailyTimer);
@@ -244,7 +248,7 @@ async function updateDaily(poll=false){
 }
 function trending(){
  const feed=research?.feeds?.trends;
- $('content').innerHTML='<section id="daily-desk" class="panel"></section><div class="panel">'+title('Trending Research','Google Trends là tín hiệu tìm kiếm, không phải YouTube trending. X và Truth Social được kiểm tra bằng tìm kiếm công khai và nguồn do bạn nhập.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa cần nghiên cứu" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Snapshot: '+esc(feed.observedAt)+'</p>'+feed.items.map(x=>'<div class="episode"><div>'+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(x.publishedAt)+'</small>'+(x.articles||[]).map(a=>'<br>'+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button></div>').join(''):'<p class="muted">Chưa lấy feed. Không hiển thị số liệu giả.</p>')+'</div></div>'+newsPanel()+'<div class="panel">'+title('Content opportunities','Chấm điểm theo nhu cầu, phù hợp, tuổi thọ, khả thi và cạnh tranh. Các bài đăng không tự động được coi là sự thật.')+'<button id="new-topic">+ Thêm topic</button> <button id="import-research">Import research JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
+ $('content').innerHTML='<section id="daily-desk" class="panel"></section><div class="panel">'+title('Trending Research','Google Trends là tín hiệu tìm kiếm, không phải YouTube trending. X và Truth Social được kiểm tra bằng tìm kiếm công khai và nguồn do bạn nhập.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa cần nghiên cứu" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button class="primary" id="trend-produce">Tạo video →</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Snapshot: '+esc(feed.observedAt)+'</p>'+feed.items.map((x,i)=>'<div class="episode"><div>'+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(x.publishedAt)+'</small>'+(x.articles||[]).map(a=>'<br>'+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><div class="actions"><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button><button class="primary" data-create-trend="trends" data-index="'+i+'">Tạo video →</button></div></div>').join(''):'<p class="muted">Chưa lấy feed. Không hiển thị số liệu giả.</p>')+'</div></div>'+newsPanel()+'<div class="panel">'+title('Content opportunities','Chấm điểm theo nhu cầu, phù hợp, tuổi thọ, khả thi và cạnh tranh. Các bài đăng không tự động được coi là sự thật.')+'<button id="new-topic">+ Thêm topic</button> <button id="import-research">Import research JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
  dailyPanel();
  const updatePress=bindDirectory();
  function links(){updatePress();trendQuery=$('trend-query').value.trim();const q=encodeURIComponent(trendQuery);$('research-links').innerHTML='<div class="actions">'+ext('https://www.youtube.com/results?search_query='+q,'YouTube')+ext('https://x.com/search?q='+q+'&f=live','X — latest')+ext('https://www.google.com/search?q='+encodeURIComponent('site:truthsocial.com '+trendQuery),'Truth Social — public indexed search')+ext('https://trends.google.com/trending?geo=US','Google Trends US')+'</div>'}
@@ -255,8 +259,20 @@ function trending(){
  bind('import-research',()=>{$('research-editor').innerHTML='<div class="panel"><h2>Import từ research bên ngoài</h2><p>JSON theo schema studio/templates/research-seed.json và studio/research.test.mjs. Không tự tạo số liệu còn thiếu.</p><form id="import-form"><textarea name="json" class="code" required placeholder="{&quot;topics&quot;:[],&quot;studies&quot;:[]}"></textarea><button type="submit">Import</button></form></div>';form('import-form',async e=>{await post('/api/research/import',JSON.parse(new FormData(e.currentTarget).get('json')));await navigate('Trending')});$('research-editor').scrollIntoView()});
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const t=research.topics.find(x=>x.id===b.dataset.edit);$('research-editor').innerHTML='<div class="panel">'+topicEditor(t)+evidenceEditor(t.id)+'</div>';bindTopic(t);form('evidence-form',async e=>{await post('/api/research/evidence',{id:t.id,evidence:Object.fromEntries(new FormData(e.currentTarget))});await navigate('Trending')});$('research-editor').scrollIntoView()});
  bindAhead();
- document.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{const t=research.topics.find(x=>x.id===b.dataset.auto);pressDraft=null;topicKeyword=(t.title+' — '+t.period).slice(0,300);navigate('Factory').catch(e=>notice(e.message))});
- document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{draftTopic=research.topics.find(t=>t.id===b.dataset.use);chosenStudies=[];$('research-editor').innerHTML='<div class="panel"><h2>Chọn bài học áp dụng</h2><p class="muted">Chỉ chọn video đã phân tích phù hợp với nội dung mới. Các bài học và nhóm kỹ thuật được lưu vào research brief.</p>'+research.studies.map(s=>'<label class="check"><input type="checkbox" data-study="'+esc(s.id)+'">'+esc(s.title)+' — '+esc(s.lesson)+'</label>').join('')+'<button id="continue-new" class="primary">Mở cấu hình video</button></div>';bind('continue-new',()=>{chosenStudies=[...document.querySelectorAll('[data-study]:checked')].map(x=>x.dataset.study);navigate('New')});$('research-editor').scrollIntoView()});
+ document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{
+  const t=research.topics.find(x=>x.id===b.dataset.use);
+  startTopic({title:topicKeyword(t),topicId:t.id,leadCount:t.leadCount,angle:t.content,hook:t.hook,articles:t.evidence});
+ });
+ document.querySelectorAll('[data-create-trend]').forEach(b=>b.onclick=()=>{
+  const item=research.feeds[b.dataset.createTrend].items[Number(b.dataset.index)];
+  startTopic({title:item.title,domain:item.domain,articles:item.articles||(item.domain?[item]:[]),feed:b.dataset.createTrend,feedIndex:Number(b.dataset.index)});
+ });
+ bind('trend-produce',()=>{
+  const title=$('trend-query').value.trim();
+  if(!title){$('trend-query').focus();notice('Nhập chủ đề video trước khi mở Phòng sản xuất.');return}
+  startTopic({title});
+ });
+ document.querySelectorAll('[data-manual]').forEach(b=>b.onclick=()=>{draftTopic=research.topics.find(t=>t.id===b.dataset.manual);chosenStudies=[];$('research-editor').innerHTML='<div class="panel"><h2>Chọn bài học áp dụng</h2><p class="muted">Chỉ chọn video đã phân tích phù hợp với nội dung mới. Các bài học và nhóm kỹ thuật được lưu vào research brief.</p>'+research.studies.map(s=>'<label class="check"><input type="checkbox" data-study="'+esc(s.id)+'">'+esc(s.title)+' — '+esc(s.lesson)+'</label>').join('')+'<button id="continue-new" class="primary">Mở cấu hình video</button></div>';bind('continue-new',()=>{chosenStudies=[...document.querySelectorAll('[data-study]:checked')].map(x=>x.dataset.study);navigate('New')});$('research-editor').scrollIntoView()});
 }
 function studyEditor(channel,video=null){
  const v=video||{};return '<div class="panel"><h2>Phân tích video — '+esc(channel.name)+'</h2><p class="muted">Xem video thật trước khi điền. Không suy ra retention hay CTR từ số lượt xem.</p><form id="study-form" class="form"><label>Video title<input name="title" required value="'+esc(v.title)+'"></label><label>Video URL<input type="url" name="videoUrl" required value="'+esc(v.url)+'"></label><div class="row"><label>Ngày phát hành<input type="date" name="publishedAt" value="'+esc((v.publishedAt||'').slice(0,10))+'"></label><label>Ngày quan sát<input type="date" name="observedAt" required value="'+nowLocal()+'"></label></div><label>Views (để trống nếu không biết)<input type="number" min="0" name="views" value="'+esc(v.views)+'"></label>'+[['hook','Hook 0–30 giây'],['packaging','Title & thumbnail'],['structure','Cấu trúc kể chuyện'],['pacing','Pacing và chuyển cảnh'],['humor','Hài hước / giọng kể'],['visuals','Visual storytelling'],['lesson','Bài học áp dụng cho kênh của mình'],['avoid','Điểm không nên sao chép']].map(([k,l])=>'<label>'+l+'<textarea name="'+k+'" '+(k==='lesson'?'required':'')+'></textarea></label>').join('')+'<button class="primary" type="submit">Lưu phân tích</button></form></div>'
@@ -281,35 +297,65 @@ function backendPanel(c){
  return '<div class="panel"><h2>Backend readiness</h2><p class="muted">Thiết lập một lần. Các trạng thái dưới đây chỉ là cấu hình, không khẳng định backend đã chạy thành công.</p>'+row('Nghiên cứu, viết kịch bản, đạo diễn, QA',writer)+row('Vẽ hình mới',artist)+ready.map(([l,v])=>row(l,v?'Đã cấu hình':'Cần thiết lập')).join('')+
   (c.imageProvider==='gpt'?'<p class="muted">Vẽ bằng GPT dùng hạn mức ChatGPT/Codex và gửi ảnh mẫu tới OpenAI.</p>':'')+'<p class="muted">Ảnh mới mỗi bản nháp: tối đa 8 cho video đến 1 phút, thêm 3 cho mỗi phút tiếp theo (tính cả phút lẻ), không quá 20.</p><p class="muted">Đổi AI trong studio/factory.local.json (agentProvider, imageProvider). Không dùng API key hay paid API fallback. Studio không kiểm tra được hạn mức còn lại hay cài đặt thanh toán của tài khoản. X, TikTok và Truth Social có thể chỉ truy cập được qua kết quả công khai lập chỉ mục.</p><button id="factory-refresh">Refresh status</button></div>';
 }
+function startTopic(topic){
+ productionBoard(null,topic).catch(e=>notice(e.message));
+}
+async function startProduction(input){
+ const x=await post('/api/factory/start',input);
+ factorySelected=x.id;
+ state.jobs=[x.job,...state.jobs.filter(j=>j.id!==x.job.id)].slice(0,20);
+ watchJob(x.job.id,'Factory');
+ return {id:x.id,request:{keyword:input.keyword,engineVersion:3}};
+}
+async function productionBoard(preferred,topic=null,created=null){
+ const current=topic||created?null:await get('/api/factory');
+ const episodes=created?[created]:topic?[]:current.episodes.filter(e=>e.request.engineVersion===3);
+ const pending=current&&state.jobs.find(j=>j.status==='running'&&j.episode&&j.keyword);
+ if(pending&&!episodes.some(e=>e.id===pending.episode))episodes.unshift({id:pending.episode,request:{keyword:pending.keyword}});
+ if(!episodes.length&&!topic){notice('Chưa có tập Factory V3. Chọn đề tài trong Trending để bắt đầu.');return}
+ const id=created?.id||[preferred,current?.worker.running&&current.worker.id,pending?.episode,factorySelected].find(x=>episodes.some(e=>e.id===x))||episodes[0]?.id;
+ openBoard({episodes,id,topic,start:startProduction,load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
+  media:(id,path)=>factoryUrl(id,{path}),
+  jump:async(d,feedback)=>{
+   try{
+    factorySelected=d.id;
+    await navigate('Factory');
+    if(factoryEpisode?.id!==d.id||factoryEpisode.review?.fingerprint!==d.review||factoryEpisode.draftHash!==d.draftHash){
+     notice('Bản nháp đã thay đổi. Mở lại bảng để kiểm tra.');return;
+    }
+    const form=$(feedback?'factory-revision':'factory-approval');
+    if(feedback&&form){form.elements.feedback.value=feedback;form.elements.feedback.focus()}
+    const target=feedback?form:d.final?$('factory-detail').lastElementChild:form?.closest('.panel');
+    (target||$('factory-detail'))?.scrollIntoView({block:'start'});
+   }catch(e){notice(e.message)}
+  }
+ });
+}
 function factoryPage(){
  const stateF=factoryState||{episodes:[],configuration:{}},d=factoryEpisode,r=d?.review,c=stateF.configuration;
- $('content').innerHTML='<div class="panel factory-hero"><div class="eyebrow">FACTORY V3 · KEYWORD → REVIEW → VIDEO</div><p id="factory-live" class="muted"></p><h2>Tạo video tự động</h2><p class="muted">Nhập một từ khóa. Studio tìm nguồn, viết nội dung, tái sử dụng Host, tạo artwork còn thiếu, gọi Ryan và dựng bản nháp. Bạn duyệt một lần trước khi xuất 1080p.</p><form id="factory-form" class="form"><label>Từ khóa / nội dung cần làm<input name="keyword" required maxlength="300" placeholder="Ví dụ: Trump latest political controversy"></label><div class="row"><label>Thời lượng mục tiêu<select name="minutes"><option value="0.75">Pilot 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label></div><div class="actions">'+['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div>'+fixedRows()+'<button class="primary" type="submit" '+buttonsDisabled()+'>Research &amp; Generate</button></form></div>'+
+ $('content').innerHTML='<div class="panel factory-hero"><div class="eyebrow">FACTORY V3 · KEYWORD → REVIEW → VIDEO</div><p id="factory-live" class="muted"></p><button id="open-board" class="primary">Phòng sản xuất</button><h2>Tạo video tự động</h2><p class="muted">Nhập một từ khóa. Studio tìm nguồn, viết nội dung, tái sử dụng Host, tạo artwork còn thiếu, gọi Ryan và dựng bản nháp. Bạn duyệt một lần trước khi xuất 1080p.</p><form id="factory-form" class="form"><label>Từ khóa / nội dung cần làm<input name="keyword" required maxlength="300" placeholder="Ví dụ: Trump latest political controversy"></label><div class="row"><label>Thời lượng mục tiêu<select name="minutes"><option value="0.75">Pilot 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label></div><div class="actions">'+['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div>'+fixedRows()+'<button class="primary" type="submit" '+buttonsDisabled()+'>Research &amp; Generate</button></form></div>'+
  backendPanel(c)+
  '<div class="panel"><h2>Production jobs</h2>'+stateF.episodes.map(e=>'<div class="episode"><div><strong>'+esc(e.request.keyword)+'</strong><br><small>'+esc(e.id)+' · '+esc(e.status.stage)+'</small></div><button data-factory-id="'+esc(e.id)+'">Mở</button></div>').join('')+(stateF.episodes.length?'':'<p class="muted">Chưa có job.</p>')+'</div><div id="factory-detail"></div>';
- if(topicKeyword){const k=$('factory-form').elements.keyword;k.value=topicKeyword;topicKeyword='';k.focus();notice('Đã điền chủ đề. Chọn thời lượng rồi bấm Research & Generate.')}
- if(pressDraft){
-  const f=$('factory-form');
-  f.elements.keyword.value=pressDraft.keyword;
-  f.elements.keyword.parentElement.insertAdjacentHTML('afterend','<label><input type="checkbox" name="preferredPublisher" checked value="'+esc(pressDraft.domain)+'"> Ưu tiên kiểm tra '+esc(pressDraft.domain)+' và đối chiếu với nguồn khác</label>');
-  if(pressDraft.event){
-   const event=pressDraft.event;
-   f.elements.keyword.parentElement.insertAdjacentHTML('afterend','<div id="daily-brief"><input type="hidden" name="dailyId" value="'+esc(event.id)+'"><p>'+esc(event.angle)+'<br>'+esc(event.hook)+'</p><small>Factory sẽ tìm lại nguồn và đối chiếu bối cảnh. Đổi từ khóa sẽ bỏ gợi ý này.</small></div>');
-   if(event.serious)f.elements.humor.value='light';
-  }
-  f.elements.keyword.oninput=()=>{
-   if($('daily-brief')){$('daily-brief').remove();f.elements.preferredPublisher.checked=false;pressDraft=null}
-   if(pressDraft)pressDraft.keyword=f.elements.keyword.value;
-  };
-  f.elements.preferredPublisher.onchange=()=>{if(!f.elements.preferredPublisher.checked)pressDraft=null};
-  f.elements.keyword.focus();
- }
- form('factory-form',async e=>{const v=Object.fromEntries(new FormData(e.currentTarget));const x=await post('/api/factory/start',v);pressDraft=null;factorySelected=x.id;await refresh();watchJob(x.job.id,'Factory');notice('Đã bắt đầu '+x.id+'. Tiến độ và blocker hiển thị bên dưới.')});
+ form('factory-form',async e=>{
+  const f=e.currentTarget,button=f.querySelector('button[type=submit]');
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+   const created=await startProduction(Object.fromEntries(new FormData(f)));
+   await productionBoard(created.id,null,created);
+  }catch(err){button.disabled=false;throw err}
+ });
+ bind('open-board',()=>productionBoard());
  bind('factory-refresh',()=>navigate('Factory'));
  document.querySelectorAll('[data-factory-id]').forEach(b=>b.onclick=()=>{factorySelected=b.dataset.factoryId;navigate('Factory')});
  if(!d)return;
  const area=$('factory-detail'),s=d.status;
  area.innerHTML='<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(s.stage)+'</span><p>'+esc(s.message)+'</p><small>'+esc(s.updatedAt)+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Tiếp tục từ checkpoint</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
- bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});await refresh();watchJob(x.job.id,'Factory')});
+ if(d.request.engineVersion===3){
+  area.firstElementChild.insertAdjacentHTML('beforeend','<button id="episode-board">Theo dõi tập này</button>');
+  bind('episode-board',()=>productionBoard(d.id));
+ }
+ bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});watchJob(x.job.id,'Factory');await productionBoard(d.id)});
  if(d.timings?.length)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
@@ -345,9 +391,9 @@ function factoryPage(){
   if(warnings.length)area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Cảnh cần xem kỹ ('+warnings.length+')</h3><ul>'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>');
   const preview=r.media.filter(x=>/\.mp4$/i.test(x.path)),art=r.media.filter(x=>/\.(png|jpe?g|webp)$/i.test(x.path)),audio=r.media.filter(x=>/\.wav$/i.test(x.path));
   area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Consolidated review</h2><p>'+esc(r.qa)+'</p><p>Thời lượng thật: '+Math.round(r.seconds)+' giây</p>'+preview.map(x=>factoryMedia(d.id,x)).join('')+'<h3>Publication package</h3><div class="grid">'+r.media.filter(x=>/\/factory-publish\//.test(x.path)).map(x=>factoryMedia(d.id,x)).join('')+'</div><h3>Actual characters, artwork &amp; stills</h3><div class="grid">'+art.map(x=>factoryMedia(d.id,x)).join('')+'</div><details><summary>Ryan WAV — '+audio.length+' groups</summary>'+audio.map(x=>factoryMedia(d.id,x)).join('')+'</details><details><summary>Rights evidence</summary><pre>'+esc(JSON.stringify(r.rights,null,2))+'</pre></details><form id="factory-approval"><label class="check"><input name="confirmed" type="checkbox" required> Tôi đã review nội dung, nguồn, artwork, Ryan, bản preview và quyền sử dụng; đồng ý xuất video từ chính bộ dữ liệu này.</label><button class="primary" type="submit" '+(isRunning()||d.output||d.request.engineVersion!==3?'disabled':'')+'>Approve &amp; Produce 1080p</button></form></div>');
-  form('factory-approval',async e=>{const x=await post('/api/factory/produce',{id:d.id,fingerprint:r.fingerprint,confirmed:new FormData(e.currentTarget).has('confirmed')});await refresh();watchJob(x.job.id,'Factory')});
+  form('factory-approval',async e=>{const x=await post('/api/factory/produce',{id:d.id,fingerprint:r.fingerprint,confirmed:new FormData(e.currentTarget).has('confirmed')});watchJob(x.job.id,'Factory');await productionBoard(d.id)});
  }
- if(d.draft&&d.request.engineVersion===3&&!d.approved){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Yêu cầu sửa có chọn lọc</h2><p class="muted">Chỉ thay đổi nội dung bạn yêu cầu; giữ lại các asset, audio và cảnh không đổi.</p>'+(d.lastRevision?'<p>Đã sửa: '+esc(d.lastRevision.explanation)+'</p>':'')+'<form id="factory-revision" class="form"><label>Yêu cầu<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Ryan nhấn mạnh câu mở đầu hơn, Host phản ứng đúng lúc, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+buttonsDisabled()+'>Apply targeted revision</button></form></div>');form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});await refresh();watchJob(x.job.id,'Factory')});}
+ if(d.draft&&d.request.engineVersion===3&&!d.approved){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Yêu cầu sửa có chọn lọc</h2><p class="muted">Chỉ thay đổi nội dung bạn yêu cầu; giữ lại các asset, audio và cảnh không đổi.</p>'+(d.lastRevision?'<p>Đã sửa: '+esc(d.lastRevision.explanation)+'</p>':'')+'<form id="factory-revision" class="form"><label>Yêu cầu<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Ryan nhấn mạnh câu mở đầu hơn, Host phản ứng đúng lúc, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+buttonsDisabled()+'>Apply targeted revision</button></form></div>');form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});watchJob(x.job.id,'Factory');await productionBoard(d.id)});}
  if(d.output){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Video hoàn chỉnh</h2><p>'+esc(d.output.technical)+'</p><p class="muted">'+esc(d.output.creative)+'</p>'+d.output.files.map(x=>factoryMedia(d.id,x)).join('')+'</div>')}
 }
 

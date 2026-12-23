@@ -102,7 +102,7 @@ The score out of 100 combines estimated coverage (30), freshness (20), editorial
 
 The local cache `studio/daily-news.local.json` keeps at most 6,000 headlines for up to 90 days across successful updates. Context suggestions use earlier related articles, previous corroborated sources and selected institutional histories. The desk prepares a historical search query, an English opening question, a Vietnamese angle and character direction using local rules. Sensitive topics get a sober treatment. No AI job or render starts during collection.
 
-**Đưa vào Factory** carries the selected idea into the form. Editing the keyword discards the brief. Starting research asks the news worker to check the articles, trace reporting credits and find dated historical records. Only the normal evidence review can qualify material for citation.
+**Tạo video →** opens the production board (**Phòng sản xuất**) with the selected idea, where you choose the length, humor and preferred publisher. The board then follows the nine stages, scenes, script and log of the episode. Marking a scene as seen or needing a fix is a private browser note and never approves an export. Starting research asks the news worker to check the articles, trace reporting credits and find dated historical records. Only the normal evidence review can qualify material for citation.
 
 ## Direction checks before rendering
 

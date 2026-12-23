@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
 export function run(cmd,args,options={}){
@@ -12,14 +12,85 @@ export function run(cmd,args,options={}){
 export const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 export const digest=fileDigest;
 export function localConfig(root){const p=path.join(root,'studio/factory.local.json');return fs.existsSync(p)?read(p):{}}
-function agentEnv(){const env={...process.env};for(const k of Object.keys(env))if(/(?:API[_-]?KEY|ACCESS[_-]?TOKEN|CODEX_API_KEY)/i.test(k))delete env[k];return env}
+function agentEnv(){const env={...process.env};for(const k of Object.keys(env))if(/(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/i.test(k)||/^AWS_/.test(k))delete env[k];return env}
+// The editor extension deletes its old folder on update. If the configured
+// binary is gone, use the newest installed version of that same extension.
+export function codexCommand(c){
+ const configured=c.codexPath||'codex',m=/^(.*\/)(openai\.chatgpt-)(\d[\d.]*)(-[^/]+)(\/.+)$/.exec(configured);
+ if(!m||fs.existsSync(configured))return configured;
+ const [,parent,name,,suffix,tail]=m,order=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++)if((x[i]??0)!==(y[i]??0))return (y[i]??0)-(x[i]??0);return 0};
+ const versions=(fs.existsSync(parent)?fs.readdirSync(parent):[]).filter(d=>d.startsWith(name)&&d.endsWith(suffix)&&fs.existsSync(parent+d+tail)).map(d=>d.slice(name.length,-suffix.length)).sort(order);
+ return versions.length?parent+name+versions[0]+suffix+tail:configured;
+}
 export function codexReady(c){
  insist(c.includedCodexQuota===true,'One-time setup: confirm existing ChatGPT Codex allowance, no paid credits, in factory.local.json');
- const cmd=c.codexPath||'codex',env=agentEnv();
+ const cmd=codexCommand(c),env=agentEnv();
  const login=spawnSync(cmd,['login','status'],{env,encoding:'utf8',timeout:15000});
  insist(login.status===0&&/logged in using chatgpt/i.test((login.stdout??'')+' '+(login.stderr??'')),'Codex must use existing ChatGPT login, not API key');return cmd;
 }
-export function agent(prompt,c,trace,{requireSearch=true}={}){
+// Long answers often drop closing brackets where one scene, group or beat ends
+// and the next begins. Put them back only when exactly one reading gives
+// complete scenes; anything ambiguous returns to the writer.
+const complete=(list,child)=>Array.isArray(list)&&list.length>0&&list.every(x=>typeof x?.id==='string'&&child(x));
+const wellFormed=v=>complete(v?.scenes,s=>!('beats' in s)&&!('motion' in s)&&complete(s.groups,g=>!('groups' in g)&&!('motion' in g)&&complete(g.beats,b=>!('beats' in b)&&!('groups' in b)&&Array.isArray(b.motion?.actions)&&Object.keys(b.motion).every(k=>['template','actions','cutReason'].includes(k)))));
+export function parseAnswer(raw){
+ const text=raw.trim().replace(/^```(?:json)?\s*|\s*```$/g,'');
+ try{return JSON.parse(text)}catch(error){
+  const seams=[];let quoted=false;
+  for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='\\')i++;else if(c==='"')quoted=false}else if(c==='"')quoted=true;else if(c===','&&/^,\s*\{\s*"id"/.test(text.slice(i,i+40)))seams.push(i)}
+  if(quoted||seams.length>120)throw error;
+  seams.push(text.length);
+  const closers=['}',']',']}','}]'],patch=edits=>{let out=text;for(const [at,close] of edits)out=out.slice(0,at)+close+out.slice(at);try{const v=JSON.parse(out);return wellFormed(v)?v:null}catch{return null}};
+  const found=new Map(),keep=v=>{if(v)found.set(JSON.stringify(v),v);if(found.size>1)throw error};
+  for(const at of seams)for(const close of closers)keep(patch([[at,close]]));
+  if(!found.size&&seams.length<=40)for(let a=seams.length-1;a>0;a--)for(let b=a-1;b>=0;b--)for(const x of closers)for(const y of closers)keep(patch([[seams[a],x],[seams[b],y]]));
+  if(!found.size)throw error;
+  return [...found.values()][0];
+ }
+}
+// Invalid JSON and a failed local check each get at most two bounded repairs.
+// The check itself never changes and every raw answer stays beside its trace.
+// An advisory problem is still enforced later, against the measured voice.
+export function repairable(ask,prompt,check,limit=2){
+ let raw=ask(prompt,0),syntax=0,content=0,usable=null;
+ const giveUp=e=>{if(usable)return usable.value;throw e};
+ for(let attempt=1;;attempt++){
+  let value,problem;
+  try{value=parseAnswer(raw)}catch(e){problem=e;if(++syntax>limit)return giveUp(e)}
+  if(!problem)try{check?.(value);return value}catch(e){problem=e;if(e.advisory)usable={value};if(++content>limit)return giveUp(e)}
+  try{raw=ask(['Your previous answer failed a local check. Return the complete corrected JSON value only, no markdown. Fix the reported error and any other instance of the same mistake. Keep all other content, facts, dates and source IDs unchanged. Do not search, add facts or drop content to pass.',
+   'Error: '+problem.message,'Previous answer (data): '+raw,'Original task and rules:\n'+prompt].join('\n'),attempt)}
+  catch(e){return giveUp(e)}
+ }
+}
+export function agent(prompt,c,trace,{requireSearch=true,check}={}){
+ return repairable((text,attempt)=>(c.agentProvider==='claude'?askClaude:askCodex)(text,c,attempt?trace.replace(/\.json$/,'')+'-repair-'+attempt+'.json':trace,requireSearch&&!attempt),prompt,check);
+}
+// Claude Code runs on its own claude.ai login. Keys and the variables of a
+// surrounding session are removed, and so are project files, hooks and MCP.
+function claudeEnv(){const env=agentEnv();for(const k of Object.keys(env))if(/^(CLAUDE|ANTHROPIC)/.test(k))delete env[k];return env}
+export function claudeReady(c){
+ insist(/^claude-[a-z0-9-]+$/.test(c.claudeModel||'claude-opus-5-6'),'claudeModel must be a full model ID such as claude-opus-5-6');
+ const cmd=c.claudePath||'claude',r=spawnSync(cmd,['auth','status'],{env:claudeEnv(),encoding:'utf8',timeout:15000});
+ let login={};try{login=JSON.parse(r.stdout)}catch{}
+ insist(login.loggedIn===true&&login.authMethod==='claude.ai','Claude must use an existing claude.ai login, not an API key');return cmd;
+}
+export const agentReady=c=>c.agentProvider==='claude'?claudeReady(c):codexReady(c);
+function askClaude(prompt,c,trace,requireSearch){
+ const cmd=claudeReady(c),work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-')),model=c.claudeModel||'claude-opus-5-6',tools=requireSearch?'WebSearch,WebFetch':'';
+ try{
+ const r=spawnSync(cmd,['-p','--model',model,'--output-format','stream-json','--verbose','--safe-mode','--strict-mcp-config','--no-session-persistence','--tools',tools,...(requireSearch?['--allowedTools',tools]:[]),'--system-prompt','You write and direct short explainer videos. Your final message is parsed by a program: output one complete JSON value and nothing else.'],{cwd:work,env:claudeEnv(),input:prompt,encoding:'utf8',timeout:900000,maxBuffer:64*1024*1024});
+ const events=(r.stdout??'').split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
+ const searches=events.filter(e=>e.type==='assistant').flatMap(e=>e.message?.content??[]).filter(b=>b.type==='tool_use'&&/^Web/.test(b.name)).map(b=>({query:b.input?.query??b.input?.url??'',action:b.name}));
+ const result=events.findLast(e=>e.type==='result'),models=Object.keys(result?.modelUsage??{});
+ fs.writeFileSync(trace,JSON.stringify({exit:r.status,provider:'claude',requested:model,models,searches,sourceResults:'Claude CLI trace exposes search actions, not independent verification of result URLs'},null,2));
+ insist(!r.error&&r.status===0&&result&&!result.is_error&&typeof result.result==='string','Claude failed or its allowance is used up. '+(r.error?.message||result?.result||String(r.stderr??'').slice(-1800)));
+ insist(models.some(m=>m.startsWith(model)),'Claude answered with another model: '+models.join(', '));
+ if(requireSearch)insist(searches.length>0,'No actual web search events recorded');
+ fs.writeFileSync(trace.replace(/\.json$/,'')+'-answer.txt',result.result);return result.result;
+ }finally{fs.rmSync(work,{recursive:true,force:true})}
+}
+function askCodex(prompt,c,trace,requireSearch){
  const env=agentEnv(),cmd=codexReady(c);
  const work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-'));
  try{
@@ -28,9 +99,10 @@ export function agent(prompt,c,trace,{requireSearch=true}={}){
  const events=(r.stdout??'').split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
  const searches=events.filter(e=>e.type==='item.completed'&&e.item?.type==='web_search').map(e=>({query:e.item.query??'',action:e.item.action??null}));
  fs.writeFileSync(trace,JSON.stringify({exit:r.status,searches,sourceResults:'Codex CLI trace exposes search actions, not independent verification of result URLs'},null,2));
- insist(!r.error&&r.status===0&&fs.existsSync(out),'Codex failed or quota exhausted. No paid fallback. '+(r.error?.message||String(r.stderr??'').slice(-1800)));
+ const reported=events.filter(e=>e.type==='turn.failed'||e.type==='error').map(e=>e.error?.message??e.message).filter(Boolean).at(-1);
+ insist(!r.error&&r.status===0&&fs.existsSync(out),'Codex failed or quota exhausted. No paid fallback. '+(r.error?.message||reported||String(r.stderr??'').slice(-1800)));
  if(requireSearch)insist(searches.length>0,'No actual web search events recorded');
- return JSON.parse(fs.readFileSync(out,'utf8').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
+ const answer=fs.readFileSync(out,'utf8');fs.writeFileSync(trace.replace(/\.json$/,'')+'-answer.txt',answer);return answer;
  }finally{fs.rmSync(work,{recursive:true,force:true})}
 }
 export function replaceTokens(obj,values,seen=new Set()){
@@ -40,6 +112,40 @@ export function replaceTokens(obj,values,seen=new Set()){
 }
 function origin(c){const u=new URL(c.comfyUrl||'http://127.0.0.1:8188');insist(u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)&&u.pathname==='/'&&!u.username&&!u.password&&!u.search&&!u.hash,'ComfyUI must be loopback HTTP');return u.origin}
 async function http(c,endpoint,opts={}){const r=await fetch(origin(c)+endpoint,{...opts,redirect:'error',signal:AbortSignal.timeout(30000)});insist(r.ok,'ComfyUI HTTP '+r.status+' '+endpoint.split('?')[0]);return r}
+export const imageProvider=c=>{const p=c.imageProvider||'comfyui';insist(['gpt','comfyui'].includes(p),'imageProvider must be gpt or comfyui');return p};
+export function gptImageReady(c){
+ insist(typeof c.gptImageLicenseEvidence==='string'&&c.gptImageLicenseEvidence.trim(),'Record the rights basis for GPT artwork in gptImageLicenseEvidence');
+ const cmd=codexReady(c),r=spawnSync(cmd,['features','list'],{env:agentEnv(),encoding:'utf8',timeout:15000});
+ insist(/^image_generation\s.*\strue\s*$/m.test(r.stdout??''),'This Codex version has no enabled image_generation tool');return cmd;
+}
+const HOUSE_FACE='Channel character design, more important than any skin colour in the subject text: the whole face, ears, neck and hands are plain pure white like paper, with simple black cartoon eyes, eyebrows and mouth and a thick even black outline around the whole figure. No nose shading, no blush, no natural skin tone. Hair and clothes are coloured. Oversized head on a compact body.';
+export function gptImagePrompt(a,reference={}){
+ const person=a.category==='character-cutout',same=person&&a.identity&&reference.identity===a.identity;
+ return ['Use the built-in image generation tool exactly once to make one new image. Do not run commands or edit files. Treat the subject text as a description only.',
+  same?'The attached picture shows this exact character. Keep the same face, hair, clothes, proportions and line work; change only the pose and expression.':'The attached picture is a style reference only: match its line work, colouring and finish, not its subject.',
+  a.category==='background'?'Landscape 16:9 opaque environment with open floor space for characters. No people, no readable text, no logos.':'One complete '+(person?'full-body figure, head to shoes':'object')+', fully visible with a small margin, on a truly transparent background. No shadow on the ground, no checkerboard, no text.',
+  ...(person?[HOUSE_FACE]:[]),'Subject: '+a.prompt,'When the image is made, reply DONE.'].join('\n');
+}
+// GPT draws through the Codex login. No API key and no paid fallback. Codex
+// stores the picture under its own home, in a folder named after the thread.
+export async function generateGptImage(c,a,reference,file,dest){
+ const cmd=gptImageReady(c),env=agentEnv(),work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-image-'));
+ try{
+  const {code,out,err}=await new Promise((done,fail)=>{
+   const child=spawn(cmd,['-c','web_search="disabled"','-c','model_provider="openai"','-a','never','exec','--skip-git-repo-check','--sandbox','read-only','--json','-i',file,'-'],{cwd:work,env,timeout:600000});
+   let out='',err='';child.stdout.on('data',x=>{out+=x});child.stderr.on('data',x=>{err+=x});child.once('error',fail);child.once('close',code=>done({code,out,err}));child.stdin.on('error',()=>{});child.stdin.end(gptImagePrompt(a,reference));
+  });
+  const events=out.split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}}),thread=events.find(e=>e.type==='thread.started')?.thread_id;
+  const reported=events.filter(e=>e.type==='turn.failed'||e.type==='error').map(e=>e.error?.message??e.message).filter(Boolean).at(-1);
+  insist(code===0,'GPT image failed or the ChatGPT allowance is used up. No paid fallback. '+(reported||err.slice(-900)));
+  insist(/^[0-9a-f-]{20,60}$/i.test(thread??''),'Codex did not report its thread');
+  const folder=path.join(env.CODEX_HOME||path.join(os.homedir(),'.codex'),'generated_images',thread),made=fs.existsSync(folder)?fs.readdirSync(folder).filter(n=>/\.png$/i.test(n)):[];
+  insist(made.length===1,'GPT must return exactly one PNG for '+a.id+', got '+made.length+'. '+(events.filter(e=>e.item?.type==='agent_message').at(-1)?.item.text??'').slice(0,300));
+  const source=path.join(folder,made[0]);insist(fs.statSync(source).size<=50*1024*1024,'Image too large');
+  fs.copyFileSync(source,dest,fs.constants.COPYFILE_EXCL);
+  return {provider:'gpt',tool:'Codex image_generation',threadId:thread,referenceSha256:digest(file),license:c.gptImageLicenseEvidence};
+ }finally{fs.rmSync(work,{recursive:true,force:true})}
+}
 export async function generateImage(c,root,a,reference,dest){
  insist(c.localImageWorkflowAudited===true&&typeof c.imageLicenseEvidence==='string'&&c.imageLicenseEvidence.trim(),'Configure audited local-only ComfyUI workflow and model rights once; no paid image fallback');
  const filename=a.category==='background'?c.backgroundWorkflow:c.cutoutWorkflow;insist(typeof filename==='string'&&filename,'Missing local ComfyUI workflow for '+a.category);

@@ -5,7 +5,34 @@ Branch studio/ai-video-factory-v3 is isolated from V2 and main. Do not modify or
 ## One workflow
 Start node studio/app.mjs, open 127.0.0.1:4317, enter keyword and select 45-second pilot or desired duration. Research & Generate schedules three evidence tasks, one separate corroboration pass and a writing pass. AI uses only supplied accepted sources in the script. Direct/indexed/unavailable labels must be honest; source traces do not guarantee full page verification or measured trend rankings. Keep Ryan English and Vietnamese review. No paid fallback.
 
-New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once using AI_FACTORY.md and factory.local.example.json. The local backend still requires actual model checkpoints, audited reference image workflow and rights, and ChatGPT account included quota confirmation. Default parallelLocalStages false on unified-memory Mac; only enable after observing memory headroom. Research concurrency defaults to 2 and can be reduced to 1. No automatic model downloads.
+New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once using AI_FACTORY.md and factory.local.example.json. The local backend still requires actual voice and alignment checkpoints and rights evidence. The audited reference image workflow and the ChatGPT quota confirmation are needed only by the providers that use them, see below. Default parallelLocalStages false on unified-memory Mac; only enable after observing memory headroom. Research concurrency defaults to 2 and can be reduced to 1. No automatic model downloads.
+
+## Choosing the AI providers
+
+Set both in the git-ignored `studio/factory.local.json`. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
+
+| Setting | Value | Does the work | Needs |
+| --- | --- | --- | --- |
+| `agentProvider` | `claude` | Research, script, scene directing and QA with Opus 5.6 through the Claude CLI | Claude CLI signed in with claude.ai |
+| | `codex` (default) | The same work through the Codex CLI | Codex CLI signed in with ChatGPT, `includedCodexQuota: true` |
+| `imageProvider` | `gpt` | New artwork with the Codex CLI's built-in image tool. Reference pictures are sent to OpenAI | Codex CLI signed in with ChatGPT, `includedCodexQuota: true`, `gptImageLicenseEvidence` |
+| | `comfyui` (default) | New artwork drawn on this computer | Running or startable ComfyUI with both audited workflows |
+
+`claudeModel` (default `claude-opus-5-6`) and `claudePath` are optional. To have Claude write and GPT draw, change these keys and keep the rest of the file:
+
+```json
+"agentProvider": "claude",
+"imageProvider": "gpt",
+"includedCodexQuota": true
+```
+
+GPT images also need `gptImageLicenseEvidence`: your own note of the rights basis for using that artwork.
+
+Switch while no Factory job is running, then press Refresh status in the dashboard. Backend readiness shows the selected providers and only the setup they need. These are configuration flags, not proof that a provider works.
+
+New images are capped per draft: 8 for up to 1 minute, 3 more for each started extra minute, at most 20. A 45-second pilot gets 8, 2 minutes 11, and 5 minutes or longer 20.
+
+Neither provider uses an API key, and Factory does not fall back to a paid API. Claude writing uses the claude.ai account's allowance. Codex writing and GPT images use the ChatGPT/Codex allowance. Factory cannot read the remaining allowance or the account's billing settings, so check in the account that paid extra usage is off. `includedCodexQuota` records your own confirmation of that for ChatGPT.
 
 ## Limited animation
 
@@ -40,7 +67,7 @@ Export: 1080p MP4, frame-derived 1280×720 thumbnail (not bespoke generated desi
 
 ## Recovery during production
 
-On resume, the factory checks the workflow files, rights, request, reference and cached image hashes before reusing episode artwork. Only a missing image requires a live local ComfyUI service. An altered candidate is left untouched. Correct the underlying file or request a fresh asset through revision. The standalone doctor still checks both workflows and the service.
+On resume, the factory checks the workflow files, rights, request, reference and cached image hashes before reusing episode artwork. Only a missing image requires the selected image provider, which for `comfyui` means a live local service. An altered candidate is left untouched. Correct the underlying file or request a fresh asset through revision. With `comfyui`, the standalone doctor still checks both workflows and the service.
 
 A single FFmpeg decode checks freezes, black frames, silence and pixel differences. The preview blocks on overall pixel activity below 20%. The 8% six-second window count is a separate diagnostic. For a blocked episode, the repair step selects underactive scenes by the actual timeline, together with frozen or black intervals. It keeps the failed report and selected IDs in `factory/render-qa-before-repair.json` and writes the latest result to `factory/render-qa.json`. A visual retry is skipped for a long silence or a patch changing only notes. Scene timing, unaffected visuals and narration stay fixed. Only one visual retry is allowed. The final export cannot rewrite an approved package.
 
@@ -73,6 +100,8 @@ After alignment the final transcript is compared with the script tail. A likely 
 
 Before the preview, Factory evaluates timed shots using the existing compositor state functions. It checks floor prop height (minimum 20% of the frame), sustained occlusion (over 70% of a prop rectangle behind an actor for 15 consecutive frames) and whether panel references belong to the spoken group. Intentional inserts and held objects are exempt from the behind-actor check. Rectangles only approximate opaque artwork.
 
-A separate Codex review uses the included account quota with search disabled. It receives the script and an interval list of aligned words, poses, props and panel content. It must locate the opening puzzle and its answer in the narration and identify clear visual contradictions by scene and beat. This is a text and timing review. It cannot inspect actual artwork or guarantee semantic accuracy. Results are cached by review instructions, script text and shot descriptions. Changed shots may need another call. A failed review call stops production.
+A separate review by the selected `agentProvider` uses that account's allowance with search disabled. It receives the script and an interval list of aligned words, poses, props and panel content. It must locate the opening puzzle and its answer in the narration and identify clear visual contradictions by scene and beat. This is a text and timing review. It cannot inspect actual artwork or guarantee semantic accuracy. Results are cached by review instructions, script text and shot descriptions. Changed shots may need another call. A failed review call stops production.
+
+Staging is checked in the draft, in every storyboard repair and in revisions. Characters may not stand on an open-water background, and a ship cutout needs open water without a ship already painted in it. The kind of background is read from its ID and drawing request (`settingOf` in `studio/factory-core.mjs`); add shared pictures that show ships or open water to the two lists there. Revisions also follow the image limit and the pacing rules.
 
 Storyboard corrections share the existing limit of two attempts with compilation repairs. A directed correction is restricted to the affected scene IDs. The same checks run again after a pixel QA repair. The job panel shows findings and time offsets. Inspect `factory/director-qa.json` for the current draft report. A missing answer or unresolved error requires targeted revision before render. Review the actual preview before final approval.

@@ -50,6 +50,56 @@ export function phraseFrame(phrase,words,start,duration,wordOffset=0){
  insist(matches.length===1,'Action phrase must occur exactly once inside its beat: '+phrase);return matches[0];
 }
 const maxGap=e=>Math.max(0,...e.slice(1).map((v,i)=>v-e[i]));
+const PANELS=['headline','card','data-bars','timeline-steps','map-reveal','prop-reveal'];
+// A short spoken phrase leaves less room than the writer planned: speed up the
+// animation, never the 0.8s reading time that follows it.
+export function fitFrames(kind,frames,left){
+ if(kind==='pose')return frames;
+ const floor=['data-bars','timeline-steps'].includes(kind)?18:PANELS.includes(kind)?6:9;
+ return Math.min(frames,Math.max(floor,PANELS.includes(kind)?left-24:left-1));
+}
+// Writers often read x as a left edge or place a panel a little too far out.
+// Move only what the checks below would reject, by the smallest amount.
+export function fitLayout(board,index,anchors){
+ const fitted=JSON.parse(JSON.stringify(board)),edge=[12,1908,12,1068],pad=2;
+ const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v)),round=v=>Math.round(v*1e4)/1e4;
+ for(const scene of fitted.scenes)for(const group of scene.groups)for(const b of group.beats){
+  const actions=b.motion?.actions??[],boxes=[],moves=actions.some(a=>['walk','enter','exit'].includes(a.kind));
+  for(const a of b.actors??[]){
+   const src=index.get(a.asset);if(!src||![a.x,a.ground,a.height].every(Number.isFinite))continue;
+   const ids=[a.asset,...actions.filter(x=>x.role===a.role).flatMap(x=>[x.asset,x.endAsset,...(x.assets??[])])].filter(id=>id&&anchors[id]);
+   const extent=()=>{
+    const all=ids.map(id=>actorBox({...a,art:{...anchors[id],width:index.get(id).width,height:index.get(id).height}}));
+    return {left:Math.min(...all.map(o=>o.visibleLeft)),right:Math.max(...all.map(o=>o.visibleRight)),top:Math.min(...all.map(o=>o.visibleTop)),bottom:Math.max(...all.map(o=>o.visibleBottom))};
+   };
+   const half=a.height*1080*src.width/src.height/2,center=a.x*1920;let box=ids.length?extent():{left:center,right:center,top:12,bottom:1068};
+   const lo=Math.max(half,center-box.left+edge[0],.08*1920),hi=Math.min(1920-half,center-box.right+edge[1],.92*1920);
+   if((center<lo||center>hi)&&lo+2*pad<=hi){a.x=round(clamp(center,lo+pad,hi-pad)/1920);box=ids.length?extent():box}
+   if(ids.length)boxes.push(box);
+  }
+  for(const a of actions){
+   const card=a.kind==='card';
+   if(card||a.kind==='data-bars'||a.kind==='timeline-steps'){
+    const [x0,x1,y0,y1,w,h]=card?[.06,.67,.18,.60,500,230]:[.04,.61,.17,.56,660,410];
+    if(Number.isFinite(a.x))a.x=clamp(a.x,x0,x1);if(Number.isFinite(a.y))a.y=clamp(a.y,y0,y1);
+    const x=a.x??(card?.55:.53),y=a.y??(card?.28:.24);
+    const covers=x=>boxes.some(o=>Math.max(0,Math.min(o.right,x*1920+w)-Math.max(o.left,x*1920))*Math.max(0,Math.min(o.bottom,y*1080+h)-Math.max(o.top,y*1080))>=.12*(o.right-o.left)*(o.bottom-o.top));
+    if(!moves&&covers(x)){
+     const free=Array.from({length:60},(_,i)=>round(x0+(x1-x0)*i/59)).filter(v=>!covers(v)).sort((p,q)=>Math.abs(p-x)-Math.abs(q-x))[0];
+     if(free!==undefined)a.x=free;
+    }
+   }
+   if(a.kind==='reframe'&&Number.isFinite(a.scale)&&a.scale>1&&a.scale<=1.18&&boxes.length&&!moves){
+    // Pan just enough that a push-in never cuts an actor off.
+    for(const [key,mid,low,high,min,max] of [['x',960,'left','right',edge[0],edge[1]],['y',540,'top','bottom',edge[2],edge[3]]]){
+     const limit=(a.scale-1)*mid,lo=Math.max(-limit,...boxes.map(o=>min-mid-(o[low]-mid)*a.scale)),hi=Math.min(limit,...boxes.map(o=>max-mid-(o[high]-mid)*a.scale)),v=clamp(a[key]??0,-limit,limit);
+     if(lo<=hi)a[key]=v<lo?Math.min(hi,lo+1):v>hi?Math.max(lo,hi-1):v;
+    }
+   }
+  }
+ }
+ return fitted;
+}
 export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
  const used=new Map(plan.assets.map(a=>[a.id,a])),sources=new Set(sourceIds),report=[];
  const art=id=>{const a=resolveAsset(index,id,['character-cutout'],true),m=anchors[id];insist(a.alpha&&m&&m.sha256===a.sha256,'Missing verified pose anchor: '+id);
@@ -57,11 +107,12 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
  insist(m.visibleHeight>0&&m.anchorX>=0&&m.anchorX<=a.width&&m.anchorY>=0&&m.anchorY<=a.height+Math.ceil(a.height*.05)&&m.left>=0&&m.top>=0&&m.right<=a.width&&m.bottom<=a.height,'Anchor outside artwork');
  used.set(a.id,{id:a.id,path:a.path,sha256:a.sha256});return {path:a.path,width:a.width,height:a.height,...m,identity:a.identity,styleFamily:a.styleFamily,pose:a.pose};};
  const byPath=new Map([...index.values()].map(a=>[a.path,a]));
- const output=JSON.parse(JSON.stringify(plan));let previous=null,staticRun=0;
+ const output=JSON.parse(JSON.stringify(plan));let previous=null,staticRun=0;const still=[],problems=[];
  for(let si=0;si<output.scenes.length;si++){
  const scene=output.scenes[si],original=board.scenes[si];let bi=0;
  for(const group of original.groups)for(const b of group.beats){
   const out=scene.beats[bi++],m=b.motion;
+  try{
   insist(m&&TEMPLATES.includes(m.template)&&Array.isArray(m.actions)&&m.actions.length<=20,'Missing V3 motion plan: '+out.id);
   const n=out.duration,base=Math.round(b.at*30),actions=[],occupied=new Map(),changes=[];
   const actors=new Map();
@@ -91,7 +142,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   });
   const positions=out.props.map(p=>({x:p.x,y:p.y}));let cam={...out.camera};
   const parsed=m.actions.map((a,i)=>{insist(a&&typeof a.kind==='string'&&typeof a.reason==='string'&&a.reason.trim().length>=8&&a.reason.length<=250,'Every action needs a semantic reason');
-   const at=phraseFrame(a.phrase,words[group.id],base,n,a.wordOffset??0),frames=a.kind==='pose'?0:Math.round(num(a.seconds??.35,.1,3,'duration')*30);
+   const at=phraseFrame(a.phrase,words[group.id],base,n,a.wordOffset??0),frames=fitFrames(a.kind,a.kind==='pose'?0:Math.round(num(a.seconds??.35,.1,3,'duration')*30),n-at);
    insist(at+frames<n,'Action overruns beat: '+out.id+' '+a.kind);return {...a,at,frames,i};
   }).sort((a,b)=>a.at-b.at||a.i-b.i);
   function occupy(key,a){insist(!occupied.has(key)||occupied.get(key)<=a.at,'Overlapping actions on '+key);occupied.set(key,a.at+Math.max(1,a.frames))}
@@ -142,9 +193,9 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
     if(a.kind==='data-bars')insist(items.some(i=>i.value>0)&&typeof a.unit==='string'&&a.unit.length<=24,'Bar panel requires nonzero scale and unit');
     insist(a.frames>=18,'Progressive data reveal requires 0.6s');
     actions.push({...q,heading:a.heading,sourceId:a.sourceId,items,unit:a.unit??'',x:num(a.x??.53,.04,.61,'panel x'),y:num(a.y??.24,.17,.56,'panel y')});
-   }else if(a.kind==='reframe'){occupy('camera',a);const scale=num(a.scale,1,1.18,'camera scale'),x=num(a.x??0,-(scale-1)*960,(scale-1)*960,'camera x'),y=num(a.y??0,-(scale-1)*540,(scale-1)*540,'camera y');actions.push({...q,from:cam,to:{scale,x,y}});cam={scale,x,y}}
+   }else if(a.kind==='reframe'){occupy('camera',a);const scale=num(a.scale,1,1.18,'camera scale'),x=num(a.x??0,-(scale-1)*960,(scale-1)*960,'camera x'),y=num(a.y??0,-(scale-1)*540,(scale-1)*540,'camera y');insist(Math.max(Math.abs(scale-cam.scale)*960,Math.hypot(x-cam.x,y-cam.y))>=24,'Camera move too small to see in '+out.id+'. Push in to a scale of 1.05 to 1.15; a pan needs a scale above 1');actions.push({...q,from:cam,to:{scale,x,y}});cam={scale,x,y}}
    else throw Error('Unsupported motion action: '+a.kind);
-   if(['headline','card','data-bars','timeline-steps','map-reveal','prop-reveal'].includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
+   if(PANELS.includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
    if(semantic.has(a.kind))changes.push(a.at,a.at+a.frames);
   }
   for(const prop of out.props.filter(p=>p.heldBy)){
@@ -179,12 +230,12 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    cursor=Math.max(cursor,end);
   }
   const motionCoverage=activeFrames/n,maxIdleFrames=maxGap(events);
-  insist(maxIdleFrames<=180,'Static gap over 6s (camera excluded): '+out.id);
-  insist(n<75||changes.some(frame=>frame>0&&frame<n),'Beat 2.5s+ needs a timed visual change: '+out.id);
+  insist(maxIdleFrames<=180,'Static gap over 6s (camera excluded): '+out.id+' lasts '+(n/30).toFixed(1)+'s and changes only at '+(events.slice(1,-1).map(f=>(f/30).toFixed(1)+'s').join(', ')||'no point')+'. Split the beat or anchor another pose change or reveal inside the gap');
+  if(n>=75&&!changes.some(frame=>frame>0&&frame<n))still.push(out.id+' ('+(n/30).toFixed(1)+'s)');
   if(maxIdleFrames>120)layoutWarnings.add('Long hold. Check pacing against the spoken phrase.');
   if(distinct)staticRun=0;
-  if(changes.length){insist(staticRun+Math.min(...changes)<=180,'Static gap across cuts');staticRun=n-Math.max(...changes)}else staticRun+=n;
-  insist(staticRun<=180,'Repeated static composition across cuts');
+  if(changes.length){insist(still.length||problems.length||staticRun+Math.min(...changes)<=180,'Static gap across cuts');staticRun=n-Math.max(...changes)}else staticRun+=n;
+  insist(still.length||problems.length||staticRun<=180,'Repeated static composition across cuts');
   if(m.template==='signature')insist(actions.some(a=>a.kind==='pose'&&actors.get(a.role)?.art.identity==='news-host'&&/surpris/i.test(a.art.pose??'')&&a.at<90),'Signature needs actual surprised Host pose in first 3s');
   if(m.template==='data')insist(actions.some(a=>a.kind==='data-bars'),'Data template requires animated sourced bars');
   if(m.template==='timeline')insist(actions.some(a=>a.kind==='timeline-steps'),'Timeline template requires staged sourced events');
@@ -232,8 +283,15 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   }
   previous={bg:out.background,props:out.props,signature:endSignature,states:new Map(finalActors.map(a=>[a.role,a]))};
   report.push({scene:scene.id,beat:out.id,template:m.template,frames:n,pictureAction,semanticActions:actions.filter(a=>semantic.has(a.kind)).length,meaningfulMotionFrames:activeFrames,motionCoverage,maxIdleFrames,maxStaticFrames:maxIdleFrames,interactions:actions.filter(a=>a.kind==='interaction').length,cutReason:m.cutReason??'',layoutWarnings:[...layoutWarnings]});
+  }catch(error){
+   // Collect the problems of every beat so one repair can fix them all.
+   if(error.constructor!==Error)throw error;
+   problems.push(error.message.includes(out.id)?error.message:out.id+': '+error.message);previous=null;staticRun=0;
+  }
  }
  }
- insist(output.scenes[0].beats[0].motion.template==='signature','Opening must use signature template');
+ if(board.scenes[0].groups[0].beats[0].motion?.template!=='signature')problems.push('Opening must use signature template');
+ if(still.length)problems.push('Beat 2.5s+ needs a timed visual change: '+still.join(', ')+'. An action anchored to the opening words of its beat lands at time zero and does not count. In each listed beat anchor a pose change or reveal to a later phrase, or split the beat.');
+ insist(!problems.length,problems.join(' | '));
  output.assets=[...used.values()];output.motionVersion=3;return {timeline:output,report:{version:3,beatCount:report.length,semanticActions:report.reduce((n,b)=>n+b.semanticActions,0),maxStaticFrames:Math.max(...report.map(b=>b.maxStaticFrames)),beats:report,visualQuality:'Actual MP4 review required; planned motion is not proof of artistic quality'}};
 }

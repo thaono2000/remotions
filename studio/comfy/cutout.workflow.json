@@ -1,0 +1,305 @@
+{
+  "unet": {
+    "class_type": "UnetLoaderGGUF",
+    "inputs": {
+      "unet_name": "flux-2-klein-4b-Q8_0.gguf"
+    }
+  },
+  "clip": {
+    "class_type": "CLIPLoaderGGUF",
+    "inputs": {
+      "clip_name": "Qwen3-4B-UD-Q6_K_XL.gguf",
+      "type": "flux2"
+    }
+  },
+  "vae": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-klein-vae.safetensors"
+    }
+  },
+  "ref": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "__REFERENCE__"
+    }
+  },
+  "prompt": {
+    "class_type": "StringConcatenate",
+    "inputs": {
+      "string_a": "Same art style and same proportions as the reference image: thick black ink outlines, thinner interior ink lines, restrained two-tone cel shading. One single subject, completely visible with a margin on every side, centered on a plain flat light gray background.",
+      "string_b": "__PROMPT__",
+      "delimiter": " "
+    }
+  },
+  "text": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "clip",
+        0
+      ],
+      "text": [
+        "prompt",
+        0
+      ]
+    }
+  },
+  "zero": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "text",
+        0
+      ]
+    }
+  },
+  "reflat": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "scaled",
+        0
+      ],
+      "vae": [
+        "vae",
+        0
+      ]
+    }
+  },
+  "styled": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "text",
+        0
+      ],
+      "latent": [
+        "reflat",
+        0
+      ]
+    }
+  },
+  "sampler": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "noise": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": "__SEED__"
+    }
+  },
+  "sample": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "noise",
+        0
+      ],
+      "guider": [
+        "guide",
+        0
+      ],
+      "sampler": [
+        "sampler",
+        0
+      ],
+      "sigmas": [
+        "sched",
+        0
+      ],
+      "latent_image": [
+        "latent",
+        0
+      ]
+    }
+  },
+  "image": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "sample",
+        0
+      ],
+      "vae": [
+        "vae",
+        0
+      ]
+    }
+  },
+  "refsize": {
+    "class_type": "GetImageSize",
+    "inputs": {
+      "image": [
+        "ref",
+        0
+      ]
+    }
+  },
+  "gray": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": [
+        "refsize",
+        0
+      ],
+      "height": [
+        "refsize",
+        1
+      ],
+      "batch_size": 1,
+      "color": 13684944
+    }
+  },
+  "opaque": {
+    "class_type": "InvertMask",
+    "inputs": {
+      "mask": [
+        "ref",
+        1
+      ]
+    }
+  },
+  "flat": {
+    "class_type": "ImageCompositeMasked",
+    "inputs": {
+      "destination": [
+        "gray",
+        0
+      ],
+      "source": [
+        "ref",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "resize_source": false,
+      "mask": [
+        "opaque",
+        0
+      ]
+    }
+  },
+  "scaled": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": [
+        "flat",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "megapixels": 1.0,
+      "resolution_steps": 16
+    }
+  },
+  "outsize": {
+    "class_type": "GetImageSize",
+    "inputs": {
+      "image": [
+        "scaled",
+        0
+      ]
+    }
+  },
+  "guide": {
+    "class_type": "CFGGuider",
+    "inputs": {
+      "model": [
+        "unet",
+        0
+      ],
+      "positive": [
+        "styled",
+        0
+      ],
+      "negative": [
+        "zero",
+        0
+      ],
+      "cfg": 1.0
+    }
+  },
+  "latent": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": [
+        "outsize",
+        0
+      ],
+      "height": [
+        "outsize",
+        1
+      ],
+      "batch_size": 1
+    }
+  },
+  "sched": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+      "steps": 4,
+      "width": [
+        "outsize",
+        0
+      ],
+      "height": [
+        "outsize",
+        1
+      ]
+    }
+  },
+  "bgmodel": {
+    "class_type": "LoadBackgroundRemovalModel",
+    "inputs": {
+      "bg_removal_name": "birefnet.safetensors"
+    }
+  },
+  "fg": {
+    "class_type": "RemoveBackground",
+    "inputs": {
+      "bg_removal_model": [
+        "bgmodel",
+        0
+      ],
+      "image": [
+        "image",
+        0
+      ],
+      "resolution": 1024
+    }
+  },
+  "alpha": {
+    "class_type": "InvertMask",
+    "inputs": {
+      "mask": [
+        "fg",
+        0
+      ]
+    }
+  },
+  "rgba": {
+    "class_type": "JoinImageWithAlpha",
+    "inputs": {
+      "image": [
+        "image",
+        0
+      ],
+      "alpha": [
+        "alpha",
+        0
+      ]
+    }
+  },
+  "save": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "rgba",
+        0
+      ],
+      "filename_prefix": "__PREFIX__"
+    }
+  }
+}

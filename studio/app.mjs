@@ -69,7 +69,8 @@ function sendFactoryMedia(req,res,file,type){
  res.writeHead(206,{'Content-Type':type,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store'});fs.createReadStream(file,{start,end}).pipe(res);
 }
 function factoryOverview(){
- const c=localConfig(ROOT);return {episodes:factoryList(),worker:factoryWorker(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ const c=localConfig(ROOT),agentProvider=c.agentProvider==='claude'?'claude':'codex',imageProvider=['gpt','comfyui'].find(x=>x===(c.imageProvider||'comfyui'))??null;
+ return {episodes:factoryList(),worker:factoryWorker(),configuration:{agentProvider,imageProvider,...(agentProvider==='claude'?{claudeModel:String(c.claudeModel||'claude-opus-5-6')}:{}),includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){

@@ -5,6 +5,7 @@
   "whisperPythonPath": "python3",
   "whisperModelPath": "",
   "comfyUrl": "http://127.0.0.1:8188",
+  "comfyDir": "",
   "cutoutWorkflow": "",
   "backgroundWorkflow": "",
   "localImageWorkflowAudited": false,
@@ -12,6 +13,11 @@
   "modelLicenseEvidence": "",
   "existingArtworkLicenseEvidence": "",
   "poseAnchorFile": "",
-  "researchConcurrency": 2,
-  "parallelLocalStages": false
+  "researchConcurrency": 3,
+  "parallelLocalStages": false,
+  "agentProvider": "codex",
+  "claudePath": "",
+  "claudeModel": "claude-opus-5-6",
+  "imageProvider": "comfyui",
+  "gptImageLicenseEvidence": ""
 }

@@ -8,7 +8,9 @@ export const directingNotes=[
  'Tell a complete story even in a 45-second pilot. Put a concrete event or contradiction in the first sentence after the signature reaction. Use the closing seconds to answer that specific question in a full sentence. Shorten the setup to fit. Never end on a transition, teaser or ellipsis.',
  'Direct each shot around the exact spoken idea. Introduce a focal prop at its mention or an immediately connected setup. Remove it on a change of subject. A document or phone needs a clear insert or a measured grip. Keep large equipment on the floor at least 20% of frame height, clear of actors.',
  'For contrasting outcomes split at the change in the spoken premise. Start the affected character in the appropriate pose and change their reaction at the consequence. Check both branches separately. Use a neutral pose if no matching expression exists. A presenter gesture alone does not show a consequence.',
- 'Use only source IDs cited by the current narration group for information panels. Keep existing poses, hard cuts and static props. Avoid adding artwork just for visual variety.'
+ 'Use only source IDs cited by the current narration group for information panels.',
+ 'Stage the story in the places it talks about. When the subject moves to another place, institution or object, cut to a background that shows it. Return to an earlier place only when the narration returns to it. Never let one room carry the whole episode.',
+ 'Characters need ground under their feet. Use an open-water background (openWater) only for ships, waves and panels, never for standing characters. Put a ship cutout only on open water, and never in front of a background that already shows a ship (showsShip); there the painted ship is the subject and a push-in or a character reaction carries the shot. Check that each background suits the date: no ruins, trenches or barbed wire before the war starts.'
 ].join('\n');
 
 // Text first, then the measured end of the final WAV. A substitution in a
@@ -186,7 +188,7 @@ export function directScenes(initial,{compile,audit,repair}){
   }
   if(attempt>=2)throw problem;
   const affected=targets?scenes.filter(s=>targets.includes(s.id)):scenes;
-  const replacement=repair({affected,problem,attempt});
+  const replacement=repair({scenes,affected,problem,attempt});
   scenes=replaceAffectedScenes(scenes,replacement,affected.map(s=>s.id));
  }
 }

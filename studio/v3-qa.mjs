@@ -47,6 +47,41 @@ export function summarizePixelMotion(samples,{fps=3,windowSeconds=6,threshold=1.
   minWindowActivity:sustained.length?Math.min(...sustained.map(w=>w.activeFraction)):null,
   lowActivityWindows:sustained.filter(w=>w.activeFraction<minWindowFraction).length,repairWindows,blocking};
 }
+// Predict the decoded activity score from a compiled plan, before any render.
+// Calibrated on 564 decoded samples of three real previews (2026-12-23): no
+// sample without a planned change was active. A lone pose swap averages about
+// 1.2 against the 1.5 threshold, so it rarely counts. This is a planning aid;
+// inspectRenderedVideo still decides on the real pixels.
+const activityWeight={reframe:1,'data-bars':.85,'timeline-steps':.85,insert:1,'prop-transfer':.65,walk:.65,interaction:.65,card:.5,enter:.5,exit:.5,'map-reveal':.5,'prop-reveal':.5,headline:.3,pose:.1};
+export function estimateActivity(plan,fps=3){
+ const events=[],step=30/fps;let end=0,first=true;
+ for(const scene of plan.scenes){
+  end=Math.max(end,scene.from+scene.duration);
+  for(const beat of scene.beats){
+   const from=scene.from+beat.from;
+   if(!first)events.push({from,to:from,weight:1});first=false;
+   for(const a of beat.motion.actions){
+    const kind=a.kind==='prop-reveal'&&beat.props?.[a.prop]?.insert?'insert':a.kind;
+    events.push({from:from+a.at,to:from+a.at+a.frames,weight:activityWeight[kind]??0});
+   }
+  }
+ }
+ // The fps filter keeps the source frame nearest to each output timestamp.
+ const offset=Math.ceil(step/2)-1,count=Math.max(1,Math.floor(end/step)-1),scores=[];
+ for(let i=0;i<count;i++){
+  const lo=i*step+offset,hi=lo+step;
+  const hits=events.filter(e=>e.from===e.to?e.from>lo&&e.from<=hi:Math.min(e.to,hi)-Math.max(e.from,lo)>=step*.3);
+  scores.push({frame:(lo+hi)/2,value:hits.length>1?1:hits[0]?.weight??0});
+ }
+ const mean=list=>list.length?list.reduce((n,x)=>n+x.value,0)/list.length:0;
+ return {activeFraction:mean(scores),scenes:plan.scenes.map(s=>({scene:s.id,activeFraction:mean(scores.filter(x=>x.frame>=s.from&&x.frame<s.from+s.duration))}))};
+}
+export function requireActivity(plan,minFraction=.22){
+ const {activeFraction,scenes}=estimateActivity(plan),pct=x=>(100*x).toFixed(0)+'%';
+ insist(activeFraction>=minFraction,'Predicted picture activity '+pct(activeFraction)+' is below '+pct(minFraction)+' ('+scenes.map(s=>s.scene+' '+pct(s.activeFraction)).join(', ')+'). '+activityNote);
+ return activeFraction;
+}
+export const activityNote='The finished video is decoded and at least 20% of its third-of-a-second steps must visibly change. A pose change alone is too small to count. What counts: a cut to another background or composition, a 1 to 1.5 second push-in or pan toward the thing being named, a prop travelling, an insert or data panel appearing. Tie each one to the spoken idea.';
 export function inspectRenderedVideo(file,plan){
  // Detect frozen/black frames at full rate before sampling the same decode.
  const videoFilters=[

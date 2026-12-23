@@ -37,6 +37,89 @@ export function validateDraft(d,catalog){
  const first=d.scenes[0].groups[0].beats[0];insist((first.actors??[]).some(a=>catalog.some(x=>x.id===a.asset&&x.identity==='news-host')),'Signature must use actual approved Host');
  return d;
 }
+// Later repairs cannot add artwork, so a new draft must already contain enough
+// places. Checked for new drafts only; saved drafts keep their own review.
+export function minimumSettings(minutes){return Math.min(10,3+Math.max(0,Math.ceil((minutes*60-60)/45)))}
+// Every requested image is drawn locally, one by one, so a draft has a hard cap.
+export function maximumNewAssets(minutes){return Math.min(20,8+3*Math.max(0,Math.ceil(minutes-1)))}
+// What a background shows, read from its ID and drawing request. Shared pictures
+// have no saved request, so the ones that already hold a ship are listed.
+const shipPictures=new Set(['bg_london_dockyard','bg_u_boat_ocean','bg_naval_battlefield']);
+const openWaterPictures=new Set(['bg_u_boat_ocean','bg_naval_battlefield']);
+export function settingOf({id,prompt=''}){
+ const text=(id.replaceAll('_',' ')+'. '+prompt).toLowerCase().replace(/\b(?:no|without|empty of)\b[^.;,]*/g,'');
+ const ground=/\b(?:decks?|quays?|quayside|piers?|docks?|dockside|dockyard|harbou?r|shore|beach|coast|jetty|promenade|slipway|shipyard|cliffs?|interior|office|room|street|map)\b/.test(text);
+ return {openWater:openWaterPictures.has(id)||(!ground&&/\b(?:seas?|ocean)\b/.test(text)),
+  ship:shipPictures.has(id)||/\b(?:(?:battle|war|steam)?ships?|dreadnoughts?|cruisers?|destroyers?|submarines?|u-boats?)\b/.test(text)};
+}
+const isVessel=id=>/(?:^|_)(?:(?:battle|war|steam|flag)?ships?|dreadnought|u_boat|boat|cruiser|destroyer|submarine|yacht)(?:_|$)/.test(id)&&!/(?:^|_)(?:plans?|model|poster|paper|blueprint|map|document|toy|chart|photo)(?:_|$)/.test(id);
+// Nobody can stand on open water, and a cutout ship floats in front of a street
+// or of a ship that is already painted in the background.
+export function stagingProblems(scenes,requested=[]){
+ const prompts=new Map(requested.map(a=>[a.id,a.prompt])),problems=[];
+ for(const s of scenes)for(const g of s.groups)g.beats.forEach((b,i)=>{
+  const name='beat '+(i+1)+' of '+g.id,setting=settingOf({id:b.background,prompt:prompts.get(b.background)});
+  if(setting.openWater&&b.actors?.length)problems.push('Characters in '+name+' would stand on open water in '+b.background+'; move them to a place with ground, or remove them and let a ship carry the shot');
+  const vessel=(b.props??[]).find(p=>!p.insert&&isVessel(p.asset));
+  if(vessel&&setting.ship)problems.push(vessel.asset+' in '+name+' would float in front of the ship already painted in '+b.background+'; remove the prop or use an empty open-water background');
+  else if(vessel&&!setting.openWater)problems.push(vessel.asset+' in '+name+' needs an open-water background, not '+b.background);
+ });
+ return problems;
+}
+export function validatePlan(d,req){
+ // Short lines may hold only common accents, so the special letters are looked
+ // for in the whole text and any accented vowel is enough for one line.
+ const lines=[d.summary,...d.script.groups.map(g=>g.vi)].map(x=>String(x??'').normalize('NFC')),vietnamese=/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i,accented=/[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ\u1ea0-\u1ef9]/i;
+ insist(vietnamese.test(lines.join(' '))&&lines.every(x=>accented.test(x)),'summary and every vi field must be written in Vietnamese');
+ const requested=(d.assets??[]).length,limit=maximumNewAssets(req.minutes);
+ insist(requested<=limit,'The draft requests '+requested+' new images; the limit is '+limit+'. Remove at least '+(requested-limit)+' from assets and update every scene that used them: reuse catalog artwork and existing Host poses, reuse one new background in several beats, and drop minor props, extra characters and extra poses');
+ const used=d.scenes.flatMap(s=>s.groups.flatMap(g=>g.beats.map(b=>b.background))),count=new Map();
+ for(const id of used)count.set(id,(count.get(id)??0)+1);
+ const need=minimumSettings(req.minutes),[top,most]=[...count].sort((a,b)=>b[1]-a[1])[0];
+ insist(count.size>=need,'Use at least '+need+' different backgrounds; the scenes use '+count.size+'. Request new background assets and place them where the narration changes subject');
+ insist(most<=Math.ceil(used.length/2),'Background '+top+' fills '+most+' of '+used.length+' beats; keep each background to half or less');
+ for(const s of d.scenes)for(const g of s.groups)g.beats.forEach((b,i)=>{
+  const panels=(b.motion?.actions??[]).filter(a=>['card','data-bars','timeline-steps'].includes(a.kind)).length,name='beat '+(i+1)+' of '+g.id;
+  insist(panels<=1,'Only one card or data panel fits in a beat; split '+name);
+  insist(!panels||b.motion.template!=='analogy','An analogy beat shows objects, not a panel; change the template or move the panel out of '+name);
+ });
+ const staging=stagingProblems(d.scenes,d.assets);insist(!staging.length,staging.join(' | '));
+ const beats=d.scenes.flatMap(s=>s.groups.flatMap(g=>g.beats));
+ if(beats.every(b=>b.motion)){
+  const {share,missing}=draftPace(d,beats),problems=draftStills(d);
+  if(missing>0)problems.push('The pictures would change in only about '+Math.round(share*100)+'% of the video; at least 22% is needed. Add about '+missing+' more motivated push-ins, pans or prop moves of 1 to 1.5 seconds, or split long beats with a cut to another background. Spread them over all scenes');
+  if(problems.length)throw Object.assign(Error(problems.join(' | ')),{advisory:true});
+ }
+ return d;
+}
+// Rough share of third-of-a-second steps that visibly change, before the voice
+// exists: 2.2 spoken words a second, a cut fills one step, a move every step.
+export function draftPace(d,beats){
+ const actions=beats.flatMap(b=>b.motion.actions??[]),count=kinds=>actions.filter(a=>kinds.includes(a.kind));
+ const steps=3*d.script.groups.flatMap(g=>g.en.trim().split(/\s+/)).length/2.2;
+ const moving=beats.flatMap(b=>(b.motion.actions??[]).filter(a=>['prop-transfer','walk'].includes(a.kind)||a.kind==='reframe'&&!(a.scale===1&&(b.camera?.scale??1)===1))).reduce((n,a)=>n+Math.min(3,Number(a.seconds)||.35),0);
+ const changing=beats.length-1+3*moving+.5*count(['headline','card','data-bars','timeline-steps']).length;
+ return {share:changing/steps,missing:Math.ceil((.22*steps-changing)/3.6)};
+}
+// Long beats need a change after their first words. Word counts stand in for
+// time here; the measured voice is checked again after recording.
+export function draftStills(d){
+ const texts=new Map(d.script.groups.map(g=>[g.id,tokens(g.en)])),problems=[];
+ const find=(all,phrase,from,to)=>{const p=tokens(phrase??'');if(!p.length)return from;for(let i=from;i+p.length<=to;i++)if(p.every((t,j)=>all[i+j]===t))return i;return -1};
+ for(const s of d.scenes)for(const g of s.groups){
+  const all=texts.get(g.id)??[],starts=[];
+  g.beats.forEach((b,i)=>starts.push(i?find(all,b.phrase,starts[i-1]+1,all.length):0));
+  if(starts.includes(-1))continue;
+  g.beats.forEach((b,i)=>{
+   const from=starts[i],to=starts[i+1]??all.length,name='beat '+(i+1)+' of '+g.id;
+   const at=(b.motion.actions??[]).filter(a=>a.kind!=='reframe').map(a=>{const k=find(all,a.phrase,from,to);return k<0?k:k+(a.wordOffset??0)+(a.kind==='pose'?0:Math.max(1,Math.round((Number(a.seconds)||.35)*2.2)))}).filter(k=>k>from&&k<to).sort((x,y)=>x-y);
+   if(to-from>=6&&!at.length)return problems.push(name+' ('+(to-from)+' words) has no pose change, reveal or panel after its opening words; anchor one to a later phrase or split it');
+   const stops=[from,...at,to],gap=Math.max(...stops.slice(1).map((v,k)=>v-stops[k]));
+   if(gap>11)problems.push(name+' stays still for '+gap+' words; split it or add a pose change or reveal inside, at most 11 words apart');
+  });
+ }
+ return problems;
+}
 export function tokens(s){return s.toLowerCase().replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)??[]}
 export function speechAnchors(beats,words,duration){
  insist(Array.isArray(words)&&words.length&&duration>0,'Actual word timing required');

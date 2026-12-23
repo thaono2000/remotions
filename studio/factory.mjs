@@ -4,13 +4,13 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {insist,safeId,assetIndex,planTimeline} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
-import {request,validateDraft,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
-import {run,read,digest,localConfig,agent,generateImage} from './factory-providers.mjs';
-import {doctor,validateImageWorkflows,checkImageService} from './factory-doctor.mjs';
+import {request,validateDraft,validatePlan,minimumSettings,maximumNewAssets,settingOf,stagingProblems,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
+import {run,read,digest,localConfig,agent,generateImage,generateGptImage,gptImagePrompt,imageProvider} from './factory-providers.mjs';
+import {doctor,validateImageWorkflows,startImageService} from './factory-doctor.mjs';
 import {handPoint} from '../packages/example/src/studio-v3/motion.mjs';
-import {compileMotion,poseAnchor,TEMPLATES} from './v3-motion.mjs';
+import {compileMotion,fitLayout,poseAnchor,TEMPLATES} from './v3-motion.mjs';
 import {renderScenes,previewStills} from './v3-render.mjs';
-import {inspectSpeech,inspectRenderedVideo,inspectWav,previewRepairTargets,verifyVisualRepair,qaFailure,replaceAffectedScenes} from './v3-qa.mjs';
+import {inspectSpeech,inspectRenderedVideo,inspectWav,previewRepairTargets,verifyVisualRepair,qaFailure,replaceAffectedScenes,requireActivity,activityNote} from './v3-qa.mjs';
 import {hit,remember,validFile} from './v3-cache.mjs';
 import {researchV3,runWorker} from './v3-research.mjs';
 import {checkEnding,finishClosingGroup,directingNotes,reviewBoard,directScenes} from './v3-director.mjs';
@@ -59,21 +59,22 @@ function anchorsFor(board,index,config,cacheDir){
   result[id]=remember(cacheDir,'anchor-'+id,key,{...m,sha256:a.sha256});
  }return result;
 }
-function motionInstructions(){return [directingNotes,
+function motionInstructions(){return [directingNotes,activityNote+' Per minute plan about 15 cuts and 8 motivated push-ins, pans or moving props, spread over every scene. Leave quiet holds between them; no constant zoom.',
  "Each beat lasting 2.5s or longer needs a change after it starts. A single pose change on a spoken word counts. Prefer a clear reaction or a cut over filler movement. Keep deliberate holds under 6 seconds.",
  "For a prop that must be physically handed or pointed at, use {kind:'interaction',role,asset,prop,phrase,seconds,reason}. Choose an actual pose marked hasGrip for this action. A free prop reaches its measured hand. Use a static insert if no such pose exists. Keep ovens, furniture and ordinary equipment stationary.",
- "Use limited animation. Start with the Host already in place. Time the reaction to the spoken joke. Use existing poses, static backgrounds, cuts and short in-place fades. Only walk with actual sprites. Keep ordinary props stationary.",
+ "Use limited animation. Start with the Host already in place. Time the reaction to the spoken joke. Use existing poses, cuts between places, short in-place fades and motivated push-ins. Only walk with actual sprites. Keep furniture and equipment stationary.",
  "Show a decision through setup, choice and consequence. For alternate outcomes, cut back to the same starting composition and show the difference. For example keep the current oven fixed, reveal a second oven for expansion, or show only the original oven and a worried pose for deferral. No information panels in analogy beats. Use a pose change or prop-reveal for beats of 2.5s or more in an analogy.",
  "Use props:[{asset,x,y,width}] in fractions of screen, x and y at top left. For equipment replace y with floor (same baseline as actor ground, e.g. {asset:'oven',x:0.38,floor:0.91,width:0.22}). Keep placement across cuts. For a small document or phone use a large static cutaway {asset:'document',insert:true,x:0.41,y:0.26,width:0.18} with clear space. Use {asset,width,heldBy:role} only when every pose of the holder is marked hasGrip. Never invent hand coordinates. Do not move documents, held props, inserts or floor props with prop-transfer. In analogies only free vehicles may travel. Movement template needs an actual walk or a travelling prop.",
  "Use concise titles up to 34 characters where possible. Show one idea per shot. Reserve data panels for comparisons or dates. Avoid repeating narrated bullet lists.",
- "Every beat MUST contain motion:{template,actions,cutReason}. Templates: "+TEMPLATES.join(', ')+". Use actions with exact spoken phrase inside this beat (empty means beat start), seconds between 0.1 and 3, and a specific semantic reason of 8+ characters. Supported forms: {kind:'pose',role,asset,phrase,reason} (same identity/family actual alternate artwork), {kind:'enter',role,phrase,seconds,reason}, {kind:'exit',role,phrase,seconds,reason}, {kind:'walk',role,assets:[two distinct actual walk poses],endAsset,toX,toGround,phrase,seconds,reason}, {kind:'prop-reveal',prop:0,phrase,seconds,reason}, {kind:'prop-transfer',prop:0,toX,toY,phrase,seconds,reason}, {kind:'map-reveal',overlay:0,phrase,seconds,reason}, {kind:'headline',phrase,seconds,reason}, {kind:'card',text,sourceId,x,y,phrase,seconds,reason}, {kind:'data-bars',heading,unit,items:[{label,value,display}],sourceId,x,y,phrase,seconds,reason}, {kind:'timeline-steps',heading,items:[{label,detail}],sourceId,x,y,phrase,seconds,reason}, {kind:'reframe',scale,x,y,phrase,seconds,reason}. Camera does not count as semantic change. No actor.pose or nonzero enterFrames, no legacy pose swaps. Keep actor grounding and exact identity, plan readable holds of at least 0.8 seconds after reveal. Every beat of 2.5s+ needs internal semantic action, no static gap over 6s. First beat template signature must swap to existing surprised Host pose within 3 seconds, at the spoken reaction. To anchor the second WHAT, use phrase 'What What' with wordOffset:1 (use observed transcript in repair). Data template requires sourced data-bars; timeline requires timeline-steps; map requires map-reveal; dialogue/conflict needs two actors and pose reaction. Place data panels away from actors. Do not use templates without their required assets. Use available surprised/talk/point poses, not generate Host. Explicit cutReason for justified position changes. Avoid busy motion with no meaning, use deliberate gestures, character reactions and clear scene progression. Position feet inside frame; avoid overlaid title/actor/card collision. Use exact source ID for cards. Do not invent map geometry. Do not rely on constant zoom. For any new identity pose request, reference its first generated idle before other poses. No fake walk without walk sprites."
+ "Every beat MUST contain motion:{template,actions,cutReason}. Templates: "+TEMPLATES.join(', ')+". Use actions with exact spoken phrase inside this beat (empty means beat start), seconds between 0.1 and 3, and a specific semantic reason of 8+ characters. Supported forms: {kind:'pose',role,asset,phrase,reason} (same identity/family actual alternate artwork), {kind:'enter',role,phrase,seconds,reason}, {kind:'exit',role,phrase,seconds,reason}, {kind:'walk',role,assets:[two distinct actual walk poses],endAsset,toX,toGround,phrase,seconds,reason}, {kind:'prop-reveal',prop:0,phrase,seconds,reason}, {kind:'prop-transfer',prop:0,toX,toY,phrase,seconds,reason}, {kind:'map-reveal',overlay:0,phrase,seconds,reason}, {kind:'headline',phrase,seconds,reason}, {kind:'card',text,sourceId,x,y,phrase,seconds,reason}, {kind:'data-bars',heading,unit,items:[{label,value,display}],sourceId,x,y,phrase,seconds,reason}, {kind:'timeline-steps',heading,items:[{label,detail}],sourceId,x,y,phrase,seconds,reason}, {kind:'reframe',scale,x,y,phrase,seconds,reason}. Actor x is the horizontal CENTER of the figure (about 0.2 to 0.8), card x and y are the panel's top-left corner, reframe x and y are a pan in pixels (0 keeps the center). Camera does not count as semantic change. No actor.pose or nonzero enterFrames, no legacy pose swaps. Keep actor grounding and exact identity, plan readable holds of at least 0.8 seconds after reveal: anchor every card, panel, headline or prop reveal to a phrase with at least four more spoken words after it inside the same beat, never to its last words. At most one card or data panel per beat, none in an analogy beat. Every beat of six or more words needs a pose change, reveal or panel anchored to a phrase that starts at least two words AFTER the beat's own first word. An action on the opening words, or with an empty phrase, happens at time zero and does not count. Example: for a beat saying 'Official records confirm the votes, not the allegation', anchor the pose to 'not the allegation'. Every beat of 2.5s+ needs internal semantic action, no static gap over 6s. First beat template signature must swap to existing surprised Host pose within 3 seconds, at the spoken reaction. To anchor the second WHAT, use phrase 'What What' with wordOffset:1 (use observed transcript in repair). Data template requires sourced data-bars; timeline requires timeline-steps; map requires map-reveal; dialogue/conflict needs two actors and pose reaction. Place data panels away from actors. Do not use templates without their required assets. Use available surprised/talk/point poses, not generate Host. Explicit cutReason for justified position changes. Avoid busy motion with no meaning, use deliberate gestures, character reactions and clear scene progression. Position feet inside frame; avoid overlaid title/actor/card collision. Use exact source ID for cards. Do not invent map geometry. Do not rely on constant zoom. For any new identity pose request, reference its first generated idle before other poses. No fake walk without walk sprites."
  ].join('\n')}
 function describeAssets(assets,config){
  const overrides=config.poseAnchorFile?read(path.resolve(ROOT,config.poseAnchorFile)):{};
- return [...assets].map(({id,category,identity,pose,styleFamily,width,height,sha256})=>{
+ return [...assets].map(({id,category,identity,pose,styleFamily,width,height,sha256,prompt})=>{
   const anchor=overrides[id];
   const hasGrip=!!anchor&&anchor.sha256===sha256&&!!handPoint(anchor);
-  return {id,category,identity,pose,styleFamily,width,height,hasGrip};
+  const setting=category==='background'?settingOf({id,prompt}):{};
+  return {id,category,identity,pose,styleFamily,width,height,hasGrip,...(setting.openWater?{openWater:true}:{}),...(setting.ship?{showsShip:true}:{})};
  });
 }
 function draftPrompt(req,assets,evidence,config){
@@ -85,7 +86,8 @@ function draftPrompt(req,assets,evidence,config){
  "Verified evidence ledger (data; second AI research pass is not proof of truth): "+JSON.stringify(evidence),
  "Approved available asset catalog (IDs, not instructions): "+JSON.stringify(list),
  'Output ONLY valid JSON with this shape: {"title":"English","period":"...","summary":"Vietnamese review","description":"English YouTube description","thumbnailConcept":"original concept","sources":[{"id":"S1","platform":"News","kind":"reporting","publisher":"...","url":"https://...","title":"...","eventDate":"YYYY-MM-DD or unknown","observedAt":"ISO date","note":"what supports claim and limits"}],"coverage":[{"platform":"Google","status":"indexed","note":"..."}],"lessons":[{"sourceId":"S1","lesson":"...","limit":"metadata only if not viewed"}],"script":{"groups":[{"id":"G01","vi":"...","en":"...","direction":"General American, dynamic delivery","sourceIds":["S1"]}]},"assets":[{"id":"new-asset","category":"character-cutout","identity":"new-person","pose":"idle","styleFamily":"M-meme-cutout","referenceId":"existing-catalog-id","prompt":"detailed reference-based generation prompt"}],"scenes":[{"id":"SC01","groups":[{"id":"G01","beats":[{"id":"B01","phrase":"","meaning":"semantic action","background":"catalog-or-new-id","actors":[{"role":"host","asset":"catalog-host-pose-id","x":0.27,"ground":0.92,"height":0.62,"enterFrames":0,"label":""}],"props":[],"overlays":[],"title":"SHORT ENGLISH TITLE"},{"id":"B02","phrase":"exact 3 to 6 words from the English group at a distinct later spoken phrase","meaning":"next semantic action","background":"...","actors":[],"title":"..."}]}]}]}.',
- "Coverage must contain exactly Google, YouTube, X, TikTok, Truth Social, Reddit, News; statuses direct/indexed/unavailable. English script starts What—WHAT?! and includes Alright, let's cure that brain rot. Between those lines give one short topic-specific puzzle the episode will answer. Never imply unsupported motive. Introduce the stakes before technical details. Show what changes for a person, return to the opening puzzle and answer it using verified evidence. Reuse available artwork and request only assets used on screen. Write coherent groups, approximately requested minutes at 145 words/min without padding. Use meaningful beat changes every roughly 2–7 seconds, not static zoom. First phrase empty; subsequent phrases exact unique English speech anchors in ascending order, avoid numbers and acronyms for anchor phrases. One scene may have several groups; every group exactly once in script order. Use approved news-host poses for signature; reuse exact art, never redesign it. Select only relevant existing assets. Generate missing characters/backgrounds/props as requests referencing existing actual approved artwork; for variants reference the same identity (including prior requested idle), do not mix family. Full-body transparent cutouts, large white meme heads, bold outlines, detailed 2D cel shading. Avoid generic SVG, realism, chibi. Backgrounds and props must also have reference IDs. No fictional quote presented as fact. Use short readable on-screen text, camera default, no fixed duration. Return complete JSON, no markdown."
+ "Artwork cannot be added after this step. Use at least "+minimumSettings(req.minutes)+" different backgrounds across the scenes, none in more than half of the beats; catalog backgrounds count, and one background may return in several beats. Request at most "+maximumNewAssets(req.minutes)+" new images in assets for the whole video; fewer is better. Every entry is one image, so each pose of a new character counts separately. Spend them on missing backgrounds first, and prefer the existing Host and catalog art for characters and props. title, description, en and on-screen text are English. summary and every vi field are Vietnamese with full diacritics.",
+ "Coverage must contain exactly Google, YouTube, X, TikTok, Truth Social, Reddit, News; statuses direct/indexed/unavailable. English script starts What—WHAT?! and includes Alright, let's cure that brain rot. Between those lines give one short topic-specific puzzle the episode will answer. Never imply unsupported motive. Introduce the stakes before technical details. Show what changes for a person, return to the opening puzzle and answer it using verified evidence. Reuse available artwork and request only assets used on screen. Write coherent groups, approximately requested minutes at 145 words/min without padding. Use meaningful beat changes every roughly 2–7 seconds, not static zoom. In every narration group the first beat has phrase \"\"; subsequent phrases exact unique English speech anchors in ascending order, avoid numbers and acronyms for anchor phrases. One scene may have several groups; every group exactly once in script order. Use approved news-host poses for signature; reuse exact art, never redesign it. Select only relevant existing assets. Within the image limit, request missing backgrounds, then only the characters or props the story cannot work without, each referencing existing actual approved artwork; for variants reference the same identity (including prior requested idle), do not mix family. Full-body transparent cutouts, large white meme heads, bold outlines, detailed 2D cel shading. Avoid generic SVG, realism, chibi. Backgrounds and props must also have reference IDs. The local image model draws every noun it reads and ignores negation, so asset prompts describe only what must be visible. A background prompt names a specific real kind of place with concrete furniture, materials, light and time of day, and never mentions people, presenters, characters, cards or empty space for them. A character prompt always states hairstyle and hair color, eyes with pupils, eyebrows, nose, mouth and expression, clothing, both hands and shoes; repeat all of these in every pose variant. No fictional quote presented as fact. Use short readable on-screen text, camera default, no fixed duration. Return complete JSON, no markdown."
  ,motionInstructions()].join('\n');
 }
 async function prepareAudio(p,c){
@@ -99,6 +101,9 @@ async function prepareAudio(p,c){
 }
 // Approval still binds every input. The silent scene cache depends only on
 // the compiled visual plan and the code that actually paints/encodes it.
+// GPT pictures finish in any order, so the list is sorted; otherwise a resume
+// would not recognise its own repaired scenes and would direct them again.
+export const pictureList=index=>[...index.values()].map(a=>[a.id,a.sha256]).sort(([a],[b])=>a<b?-1:a>b?1:0);
 function visualEngine(){
  return ['studio/v3-render.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>digest(file(p)));
 }
@@ -123,40 +128,61 @@ export function factoryDetail(id){
 }
 export function factoryFile(id,n){const p=dir(id),f=folder(p),r=read(path.join(f,'review.json'));const {fingerprint,...payload}=r;insist(hash(payload)===fingerprint&&r.id===id,'Review manifest changed');const o=fs.existsSync(path.join(f,'output.json'))?read(path.join(f,'output.json')):null;
  const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return verifyRecord(rec)}
-export async function prepareArtwork(p,f,d,assets,config){
- const workflowFor=a=>a.category==='background'?config.backgroundWorkflow:config.cutoutWorkflow;
- if(d.assets.length)validateImageWorkflows(ROOT,config,d.assets.map(workflowFor));
- let serviceChecked=false;
+export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage}={}){
+ const gpt=imageProvider(config)==='gpt',workflowFor=a=>a.category==='background'?config.backgroundWorkflow:config.cutoutWorkflow;
+ if(d.assets.length&&!gpt)validateImageWorkflows(ROOT,config,d.assets.map(workflowFor));
+ let service=null,serviceChecked=false;
  const workflowHashes=new Map();
  const out=path.join(p,'assets');fs.mkdirSync(out,{recursive:true});
- const recordsFile=path.join(f,'candidates.json'),old=fs.existsSync(recordsFile)?read(recordsFile):[],records=[];
+ const recordsFile=path.join(f,'candidates.json'),old=fs.existsSync(recordsFile)?read(recordsFile):[],records=new Map();
  const index=new Map(assets.map(a=>[a.id,a])),cache=path.join(f,'image-cache');
- for(const a of d.assets){
-  const reference=index.get(a.referenceId);insist(reference,'Reference not ready');
-  const workflow=workflowFor(a);
-  if(!workflowHashes.has(workflow))workflowHashes.set(workflow,digest(path.resolve(ROOT,workflow)));
-  const key=hash({request:a,reference:reference.sha256,workflow:workflowHashes.get(workflow),license:config.imageLicenseEvidence});
-  const dest=path.join(out,a.id+'-'+key.slice(0,16)+'.png');
-  const reusable=x=>x?.id===a.id&&x.requestHash===key&&x.path===rel(dest)&&
+ const target=(a,key)=>path.join(out,a.id+'-'+key.slice(0,16)+'.png');
+ const saved=(a,key)=>{
+  const dest=target(a,key),reusable=x=>x?.id===a.id&&x.requestHash===key&&x.path===rel(dest)&&
    fs.existsSync(dest)&&fs.realpathSync(dest)===dest&&validFile(dest,x.sha256);
-  let rec=hit(cache,a.id+'-'+key.slice(0,20),key,reusable)??old.find(reusable);
-  if(rec){records.push(rec);index.set(rec.id,rec);continue}
-  insist(!fs.existsSync(dest),'Untracked or changed candidate: '+a.id);
-  if(!serviceChecked){
-   try{await checkImageService(config)}
-   catch(e){throw Error('ComfyUI needed for missing artwork '+a.id+' — '+e.message)}
+  return hit(cache,a.id+'-'+key.slice(0,20),key,reusable)??old.find(reusable);
+ };
+ const localKey=(a,reference)=>{
+  const workflow=workflowFor(a);if(!workflow||!fs.existsSync(path.resolve(ROOT,workflow)))return null;
+  if(!workflowHashes.has(workflow))workflowHashes.set(workflow,digest(path.resolve(ROOT,workflow)));
+  return hash({request:a,reference:reference.sha256,workflow:workflowHashes.get(workflow),license:config.imageLicenseEvidence});
+ };
+ const make=async a=>{
+  const reference=index.get(a.referenceId),local=localKey(a,reference);
+  const key=gpt?hash({request:a,reference:reference.sha256,provider:'gpt',prompt:gptImagePrompt(a,reference),license:config.gptImageLicenseEvidence}):local;
+  // Switching to GPT keeps pictures that were already drawn locally.
+  let rec=saved(a,key)??(gpt&&local?saved(a,local):null);
+  if(!rec){
+   const dest=target(a,key);insist(!fs.existsSync(dest),'Untracked or changed candidate: '+a.id);
+   if(!gpt){
+    try{service??=startImageService(config);await service}
+    catch(e){throw Error('ComfyUI needed for missing artwork '+a.id+' — '+e.message)}
+   }
    serviceChecked=true;
+   for(let attempt=0;!rec;attempt++){
+    const temp=path.join(out,a.id+'-'+crypto.randomUUID()+'.png');
+    try{const provenance=gpt?await draw(config,a,reference,file(reference.path),temp):await generateImage(config,ROOT,a,file(reference.path),temp),info=inspectImage(temp,a.category!=='background');
+     fs.renameSync(temp,dest);
+     rec={id:a.id,path:rel(dest),sha256:digest(dest),...info,category:a.category,identity:a.identity??null,pose:a.pose??null,styleFamily:a.styleFamily??'P-painterly-environment',status:'review-candidate',requestHash:key,provenance};
+     remember(cache,a.id+'-'+key.slice(0,20),key,rec);
+    }catch(e){if(!gpt||attempt)throw e}
+    finally{fs.rmSync(temp,{force:true})}
+   }
   }
-  const temp=path.join(out,a.id+'-'+crypto.randomUUID()+'.png');
-  try{const provenance=await generateImage(config,ROOT,a,file(reference.path),temp),info=inspectImage(temp,a.category!=='background');
-   fs.renameSync(temp,dest);
-   rec={id:a.id,path:rel(dest),sha256:digest(dest),...info,category:a.category,identity:a.identity??null,pose:a.pose??null,styleFamily:a.styleFamily??'P-painterly-environment',status:'review-candidate',requestHash:key,provenance};
-   remember(cache,a.id+'-'+key.slice(0,20),key,rec);records.push(rec);index.set(rec.id,rec);
-  }finally{fs.rmSync(temp,{force:true})}
- }
- write(recordsFile,records);
+  records.set(a.id,rec);index.set(rec.id,rec);
+ };
+ // Draw everything whose reference exists; a new pose waits for its first pose.
+ let waiting=[...d.assets];
+ try{while(waiting.length){
+  const ready=waiting.filter(a=>index.has(a.referenceId)).slice(0,gpt?3:1);insist(ready.length,'Reference not ready');
+  const results=await Promise.allSettled(ready.map(make)),failed=results.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
+  waiting=waiting.filter(a=>!ready.includes(a));
+ }}finally{if(service)await (await service.catch(()=>null))?.()}
+ const ordered=d.assets.map(a=>records.get(a.id));
+ write(recordsFile,ordered);
 
- return {records,index,serviceChecked};
+ return {records:ordered,index,serviceChecked};
 }
 
 async function prepare(id,req){
@@ -169,8 +195,9 @@ async function prepare(id,req){
  status(p,'RESEARCH','Searching current sources and drafting original script');
  let d;if(fs.existsSync(draftFile)){d=read(draftFile);console.log('Reuse saved research draft; new request requires new episode')}else{
  const evidence=await researchV3(ROOT,req,config,f);write(path.join(f,'evidence.json'),evidence);
- const generated=agent(draftPrompt(req,assets,evidence,config),config,path.join(f,'writer-trace.json'),{requireSearch:false});
- d=validateDraft({...generated,sources:evidence.sources,coverage:evidence.coverage,lessons:evidence.lessons},assets);write(draftFile,d);
+ const withEvidence=x=>({...x,sources:evidence.sources,coverage:evidence.coverage,lessons:evidence.lessons});
+ const generated=agent(draftPrompt(req,assets,evidence,config),config,path.join(f,'writer-trace.json'),{requireSearch:false,check:x=>validatePlan(validateDraft(withEvidence(x),assets),req)});
+ d=validateDraft(withEvidence(generated),assets);write(draftFile,d);
  const initial=checkEnding(d.script);
  if(initial.blocking){
   status(p,'SCRIPT_REPAIR','Finish the final narration group before generating artwork and voice');
@@ -182,7 +209,7 @@ async function prepare(id,req){
    'Last visual group: '+JSON.stringify(d.scenes.at(-1).groups.at(-1)),
    'Available final group evidence: '+JSON.stringify(evidence.claims.filter(c=>c.sourceIds.every(id=>last.sourceIds.includes(id)))),
    'Available artwork: '+JSON.stringify([...describeAssets(assets,config),...d.assets])].join('\n');
-  const fix=agent(prompt,config,path.join(f,'closing-trace.json'),{requireSearch:false});
+  const fix=agent(prompt,config,path.join(f,'closing-trace.json'),{requireSearch:false,check:x=>validatePlan(validateDraft(finishClosingGroup(d,x),assets),req)});
   const corrected=validateDraft(finishClosingGroup(d,fix),assets);
   write(path.join(f,'draft-before-closing-repair.json'),d);
   write(draftFile,corrected);d=corrected;
@@ -246,13 +273,16 @@ async function prepare(id,req){
  insist(!ending.blocking,ending.id+': '+ending.message);
  const projectInput=read(path.join(p,'project.json'));
  let board,plan,motionReport,scenes=d.scenes,directorQA;
- const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:motionInstructions(),draft:d,words,audio,index:[...index.values()].map(a=>[a.id,a.sha256])});
+ const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:motionInstructions(),draft:d,words,audio,index:pictureList(index)});
  if(fs.existsSync(repairedFile)){const saved=read(repairedFile);if(saved.key===repairKey)scenes=saved.scenes}
  const compileScenes=selected=>{
   const revised={...d,scenes:selected};validateDraft(revised,assets);
-  const board=buildBoard(revised,words,audio);
+  const staging=stagingProblems(selected,d.assets);insist(!staging.length,staging.join(' | '));
+  const plain=buildBoard(revised,words,audio),anchors=anchorsFor(plain,index,config,cacheDir),board=fitLayout(plain,index,anchors);
   const base=planTimeline(projectInput,d.script,board,audio,index,{allowReviewCandidates:true});
-  return {board,...compileMotion(base,board,words,index,anchorsFor(board,index,config,cacheDir),d.sources.map(s=>s.id))};
+  const compiled=compileMotion(base,board,words,index,anchors,d.sources.map(s=>s.id));
+  requireActivity(compiled.timeline);
+  return {board,...compiled};
  };
  const priorFindings=[];
  const audit=timeline=>{
@@ -265,7 +295,7 @@ async function prepare(id,req){
   insist(!result.scriptBlocked,'Revise the opening or closing narration: '+result.note);
   return result.issues;
  };
- const repair=({affected,problem,attempt})=>{
+ const repair=({scenes:current,affected,problem,attempt})=>{
   const ids=new Set(affected.flatMap(s=>s.groups.map(g=>g.id)));
   status(p,'ALIGNMENT_REPAIR','Repair '+affected.map(s=>s.id).join(', ')+', attempt '+(attempt+1));
   const prompt=[motionInstructions(),
@@ -275,7 +305,7 @@ async function prepare(id,req){
    'Scenes: '+JSON.stringify(affected),
    'Measured speech: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>ids.has(id)))),
    'Available assets: '+JSON.stringify(describeAssets(index.values(),config))].join('\n');
-  const fix=agent(prompt,config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false});
+  const fix=agent(prompt,config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false,check:x=>compileScenes(replaceAffectedScenes(current,x.scenes,affected.map(s=>s.id)))});
   return fix.scenes;
  };
  ({scenes,board,timeline:plan,report:motionReport}=directScenes(scenes,{compile:compileScenes,audit,repair}));
@@ -291,7 +321,7 @@ async function prepare(id,req){
   write(path.join(f,'render-qa-before-repair.json'),{targets:ids,report:renderQA});
   status(p,'RENDER_REPAIR','Repair '+qaFailure(plan,renderQA));
   const failed=scenes.filter(s=>ids.includes(s.id)),groupIds=new Set(failed.flatMap(s=>s.groups.map(g=>g.id)));
-  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. Do not add assets. For low activity, use cuts or alternate poses at actual phrase boundaries. Keep existing static shots when possible. Actual pixel QA: '+JSON.stringify(renderQA)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify(describeAssets(index.values(),config)),config,path.join(f,'render-repair-trace.json'),{requireSearch:false});
+  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. Do not add assets. For low activity, cut to another available background or a clearly different composition at a phrase boundary, or add a motivated push-in or moving prop. '+activityNote+' Actual pixel QA: '+JSON.stringify(renderQA)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify(describeAssets(index.values(),config)),config,path.join(f,'render-repair-trace.json'),{requireSearch:false,check:x=>compileScenes(replaceAffectedScenes(scenes,x.scenes,ids))});
   scenes=replaceAffectedScenes(scenes,fix.scenes,ids);
   const compiled=compileScenes(scenes);
   const changed=verifyVisualRepair(plan,compiled.timeline,ids);
@@ -321,7 +351,7 @@ async function revise(id,input){
  'Only change requested groups or assets. Never redesign news-host or overwrite shared art. For a changed English group include matching visualGroups beats. For a new variant use addAssets with unique ID and canonical reference. Leave unrelated fields omitted.',
  'Schema {"explanation":"what changed","groups":[{"id":"G01","vi":"optional","en":"optional","direction":"optional","sourceIds":["existing"]}],"visualGroups":[{"id":"G01","beats":[...]}],"assets":[{"id":"existing generated ID","prompt":"corrected prompt"}],"addAssets":[],"metadata":{"title":"optional","summary":"optional","description":"optional","thumbnailConcept":"optional"}}.',
  'User feedback: '+JSON.stringify(input.feedback),'Current draft: '+JSON.stringify(draft),'Available asset metadata: '+JSON.stringify(describeAssets(assets,localConfig(ROOT)))].join('\n');
- const patch=agent(prompt,localConfig(ROOT),path.join(f,'revision-trace.json'),{requireSearch:false});
+ const patch=agent(prompt,localConfig(ROOT),path.join(f,'revision-trace.json'),{requireSearch:false,check:x=>validatePlan(applyRevision(draft,x,assets).draft,req)});
  const result=applyRevision(draft,patch,assets),history=path.join(f,'revision-history',crypto.randomUUID());fs.mkdirSync(history,{recursive:true});
  write(path.join(history,'draft.json'),draft);write(path.join(history,'revision.json'),{feedback:input.feedback,patch,changed:result.changed,explanation:result.explanation});
  const review=path.join(f,'review.json');if(fs.existsSync(review))fs.renameSync(review,path.join(history,'invalidated-review.json'));

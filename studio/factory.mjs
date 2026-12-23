@@ -46,6 +46,20 @@ function inspectImage(p,cutout){
  else insist(visible>width*height*.95,'Background must be opaque');
  return {width,height,alpha:cutout};
 }
+// A shoe outline may reach the last row of a drawing without being cut. Such a
+// character gets a transparent margin; one that is really cut off is refused,
+// here rather than after the voice and storyboard are finished.
+export function settleCutout(p,id){
+ const {width:w,height:h}=inspectImage(p,true),raw=run('ffmpeg',['-v','error','-xerror','-i',p,'-frames:v','1','-f','rawvideo','-pix_fmt','rgba','-'],{encoding:null,maxBuffer:80*1024*1024});
+ const count=(n,at)=>{let c=0;for(let i=0;i<n;i++)if(raw[at(i)*4+3]>=128)c++;return c};
+ const edges=[['left',h,i=>i*w],['right',h,i=>i*w+w-1],['top',w,i=>i],['bottom',w,i=>(h-1)*w+i]].map(([side,n,at])=>[side,count(n,at),n]);
+ if(edges.every(([,c])=>!c))return false;
+ const cut=edges.find(([,c,n])=>c>n*.03);insist(!cut,'Character '+id+' is cut off at the '+cut?.[0]+' edge');
+ const margin=Math.ceil(Math.max(w,h)*.02),out=p+'.margin.png';
+ try{run('ffmpeg',['-v','error','-y','-i',p,'-vf','format=rgba,pad='+(w+2*margin)+':'+(h+2*margin)+':'+margin+':'+margin+':color=black@0','-frames:v','1','-pix_fmt','rgba',out]);fs.renameSync(out,p)}
+ finally{fs.rmSync(out,{force:true})}
+ return true;
+}
 function catalog(p){
  const reg=read(path.join(p,'registry.json')),snapshot=path.join(folder(p),'library-snapshot.json');
  const saved=fs.existsSync(snapshot);
@@ -181,6 +195,10 @@ export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage}
   const key=gpt?hash({request:a,reference:reference.sha256,provider:'gpt',prompt:gptImagePrompt(a,reference),license:config.gptImageLicenseEvidence}):local;
   // Switching to GPT keeps pictures that were already drawn locally.
   let rec=saved(a,key)??(gpt&&local?saved(a,local):null);
+  if(rec&&a.category==='character-cutout'&&settleCutout(file(rec.path),a.id)){
+   rec={...rec,...inspectImage(file(rec.path),true),sha256:digest(file(rec.path))};
+   remember(cache,a.id+'-'+rec.requestHash.slice(0,20),rec.requestHash,rec);
+  }
   if(!rec){
    const dest=target(a,key);insist(!fs.existsSync(dest),'Untracked or changed candidate: '+a.id);
    if(!gpt){
@@ -190,7 +208,9 @@ export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage}
    serviceChecked=true;
    for(let attempt=0;!rec;attempt++){
     const temp=path.join(out,a.id+'-'+crypto.randomUUID()+'.png');
-    try{const provenance=gpt?await draw(config,a,reference,file(reference.path),temp):await generateImage(config,ROOT,a,file(reference.path),temp),info=inspectImage(temp,a.category!=='background');
+    try{const provenance=gpt?await draw(config,a,reference,file(reference.path),temp):await generateImage(config,ROOT,a,file(reference.path),temp);
+     if(a.category==='character-cutout')settleCutout(temp,a.id);
+     const info=inspectImage(temp,a.category!=='background');
      fs.renameSync(temp,dest);
      rec={id:a.id,path:rel(dest),sha256:digest(dest),...info,category:a.category,identity:a.identity??null,pose:a.pose??null,styleFamily:a.styleFamily??'P-painterly-environment',status:'review-candidate',requestHash:key,provenance};
      remember(cache,a.id+'-'+key.slice(0,20),key,rec);

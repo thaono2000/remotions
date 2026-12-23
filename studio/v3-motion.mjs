@@ -7,11 +7,11 @@ const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfe
 const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds]);
 const num=(v,min,max,label)=>{insist(Number.isFinite(v)&&v>=min&&v<=max,'Invalid '+label);return v};
 const idx=(v,arr,label)=>{insist(Number.isInteger(v)&&v>=0&&v<arr.length,'Invalid '+label);return v};
-export function alphaAnchor(raw,w,h){
+export function alphaAnchor(raw,w,h,id=''){
  insist(raw.length===w*h*4,'RGBA length mismatch');
  let left=w,right=-1,top=h,bottom=-1,visible=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(raw[(y*w+x)*4+3]>=128){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);visible++}
- insist(visible>w*h*.01&&left>0&&top>0&&right<w-1&&bottom<h-1,'Character cutout empty or touches canvas boundary');
+ insist(visible>w*h*.01&&left>0&&top>0&&right<w-1&&bottom<h-1,'Character cutout empty or touches canvas boundary'+(id&&': '+id));
  let fl=w,fr=-1;
  for(let y=Math.max(top,bottom-Math.max(1,Math.ceil((bottom-top+1)*.075)));y<=bottom;y++)for(let x=left;x<=right;x++)if(raw[(y*w+x)*4+3]>=128){fl=Math.min(fl,x);fr=Math.max(fr,x)}
  return {left,right:right+1,top,bottom:bottom+1,anchorX:(fl+fr+1)/2,anchorY:bottom+1,visibleHeight:bottom-top+1,method:'alpha-foot-band-heuristic'};
@@ -22,7 +22,7 @@ export function productionAnchor(anchor,w,h,alignment){
  return {...anchor,anchorX:w/2-x,anchorY:h-y,method:'registered-production-alignment'};
 }
 export function poseAnchor(raw,a,o){
- const m=alphaAnchor(raw,a.width,a.height),id=a.id;
+ const id=a.id,m=alphaAnchor(raw,a.width,a.height,id);
   if(o){
    insist(o.sha256===a.sha256,'Manual anchor hash mismatch: '+id);
    if([o.anchorX,o.anchorY,o.visibleHeight].some(x=>x!==undefined)){

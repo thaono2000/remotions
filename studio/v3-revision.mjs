@@ -5,7 +5,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const only=(x,keys)=>insist(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k)),'Unexpected revision field');
 export function applyRevision(d,patch,catalog){
  only(patch,['explanation','groups','visualGroups','assets','addAssets','metadata','story']);
- insist(typeof patch.explanation==='string'&&patch.explanation.trim()&&patch.explanation.length<=3000,'Missing revision explanation');
+ insist(typeof patch.explanation==='string'&&patch.explanation.trim()&&patch.explanation.length<=20000,'Missing revision explanation');
  const next=clone(d),before=JSON.stringify(d),changed={groups:[],visualGroups:[],assets:[],metadata:[]};
  const byGroup=new Map(next.script.groups.map(g=>[g.id,g])),visuals=new Map(next.scenes.flatMap(s=>s.groups.map(g=>[g.id,g])));
  const seen=new Set();

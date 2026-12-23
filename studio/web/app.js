@@ -367,7 +367,9 @@ function factoryPage(){
   const arc=[['Gài tình huống',story.setup],['Quyết định',story.decision],['Nhắc lại câu đùa',story.payoff]]
    .map(([label,item])=>'<p><strong>'+label+' · '+esc(item?.group)+'</strong><br>'+esc(item?.quote)+'</p>').join('');
   const cues=(report?.cues??story.cues??[]).map(c=>'<li>'+esc(c.group)+' · '+esc(c.at==null?'Chưa đo':c.at+'s')+' · '+esc(c.sound)+' — '+esc(c.quote)+'</li>').join('');
+  const openings=(Array.isArray(story.openings)?story.openings:[]).map(o=>'<li><b>'+esc(o?.score)+'/10</b> · '+esc(o?.line)+'<br><small>'+esc(o?.reason)+'</small></li>').join('');
   area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Mạch chuyện và diễn xuất</h2><p><strong>'+esc(story.role)+'</strong> · '+esc(story.goal)+'</p><ol>'+phases+'</ol>'+arc+
+   (openings?'<details><summary>Các câu mở đầu đã cân nhắc</summary><ol>'+openings+'</ol></details>':'')+
    (cues?'<details><summary>Gợi ý âm thanh chưa phối</summary><ul>'+cues+'</ul></details>':'')+'</div>');
  }
  if(qa?.story?.warnings?.length){

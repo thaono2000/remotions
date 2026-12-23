@@ -152,7 +152,7 @@ const instructions=[
 
 function validateReview(raw,script,shots){
  const groups=script.groups;
- insist(typeof raw?.complete==='boolean'&&typeof raw.note==='string'&&raw.note.trim()&&raw.note.length<=1500,'Invalid director assessment');
+ insist(typeof raw?.complete==='boolean'&&typeof raw.note==='string'&&raw.note.trim()&&raw.note.length<=20000,'Invalid director assessment');
  function excerpt(item){
   if(item===null)return null;
   const group=groups.find(g=>g.id===item?.group);
@@ -163,7 +163,7 @@ function validateReview(raw,script,shots){
  insist(Array.isArray(raw.issues)&&raw.issues.length<=shots.length*3,'Invalid director issues');
  const issues=raw.issues.map(x=>{
   const shot=shots.find(b=>b.scene===x.scene&&b.beat===x.beat);
-  insist(shot&&['reaction','prop','panel'].includes(x.kind)&&typeof x.message==='string'&&x.message.trim()&&x.message.length<=600,'Invalid director finding');
+  insist(shot&&['reaction','prop','panel'].includes(x.kind)&&typeof x.message==='string'&&x.message.trim()&&x.message.length<=5000,'Invalid director finding');
   return {scene:shot.scene,beat:shot.beat,group:shot.group,at:shot.intervals[0].at,kind:x.kind,message:x.message};
  });
  const position=item=>groups.findIndex(g=>g.id===item.group);

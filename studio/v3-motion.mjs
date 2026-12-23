@@ -142,7 +142,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    if(!p.heldBy&&Math.min(p.width*960,height*540)<36)layoutWarnings.add('Small prop at 540p: '+source.asset);
   });
   const positions=out.props.map(p=>({x:p.x,y:p.y}));let cam={...out.camera};
-  const parsed=m.actions.map((a,i)=>{insist(a&&typeof a.kind==='string'&&typeof a.reason==='string'&&a.reason.trim().length>=8&&a.reason.length<=250,'Every action needs a semantic reason');
+  const parsed=m.actions.map((a,i)=>{insist(a&&typeof a.kind==='string'&&typeof a.reason==='string'&&a.reason.trim().length>=8&&a.reason.length<=5000,'Every action needs a semantic reason');
    const at=phraseFrame(a.phrase,words[group.id],base,n,a.wordOffset??0),frames=fitFrames(a.kind,a.kind==='pose'?0:Math.round(num(a.seconds??.35,.1,3,'duration')*30),n-Math.max(at,...(a.items??[]).filter(i=>i.phrase).map(i=>phraseFrame(i.phrase,words[group.id],base,n,i.wordOffset??0))));
    insist(at+frames<n,'Action overruns beat: '+out.id+' '+a.kind);return {...a,at,frames,i};
   }).sort((a,b)=>a.at-b.at||a.i-b.i);

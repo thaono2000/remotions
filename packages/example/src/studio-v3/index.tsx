@@ -129,8 +129,7 @@ const ActorView: React.FC<{actor: Actor; actions: Action[]; frame: number}> = ({
 					opacity: s.opacity,
 				}}
 			/>
-			<Img
-				src={staticFile(s.art.path)}
+			<div
 				style={{
 					position: 'absolute',
 					left: b.left,
@@ -138,9 +137,19 @@ const ActorView: React.FC<{actor: Actor; actions: Action[]; frame: number}> = ({
 					width: b.width,
 					height: b.height,
 					opacity: s.opacity,
-					transform: s.flip ? 'scaleX(-1)' : undefined,
+					transform: `rotate(${s.leanDegrees}deg)`,
+					transformOrigin: `${(100 * s.art.anchorX) / s.art.width}% ${(100 * s.art.anchorY) / s.art.height}%`,
 				}}
-			/>
+			>
+				<Img
+					src={staticFile(s.art.path)}
+					style={{
+						width: '100%',
+						height: '100%',
+						transform: s.flip ? 'scaleX(-1)' : undefined,
+					}}
+				/>
+			</div>
 			{s.label && s.opacity > 0.95 ? (
 				<div
 					style={{

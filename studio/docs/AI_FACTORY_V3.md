@@ -192,6 +192,20 @@ A freshness check does not extend the three days, and a source that no claim cit
 
 **Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
 
+## Writing rules
+
+`writingInstructions()` in `studio/v3-story.mjs` guides every new script:
+
+1. The writer drafts and scores ten opening lines under 12 words, then speaks the strongest. All ten stay in `script.story.openings` and appear in the Factory panel.
+2. Hook, problem and answer each do one job.
+3. Sentences are short, spoken and easy to read aloud.
+4. Pictures are planned sentence by sentence, with a change about every 3 seconds in a pilot and every 3 to 5 seconds in a longer video.
+5. A pilot ends by leading back into its opening line. There is no goodbye or request to subscribe.
+
+Verified facts, the signature and the story rules below take priority.
+
+Text that only explains the work, such as source notes and reasons, has no practical length limit. Text that viewers read or hear keeps one.
+
 ## Story direction and chapters
 
 New Factory drafts carry `script.story`. See the [bilingual story example](../research-packs/2026-12-10-trump-fed/script.json).

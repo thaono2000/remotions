@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {validateStory,storyReport,storyInstructions} from './v3-story.mjs';
+import {validateStory,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
 import {chapters} from './v3-export.mjs';
 import {reviewBoard} from './v3-director.mjs';
 import {compileMotion} from './v3-motion.mjs';
@@ -40,6 +40,9 @@ const script={story,groups:["What—WHAT?! Why pay? Alright, let's cure that bra
 }))};
 validateStory(script,.75);
 assert.match(storyInstructions({minutes:.75,humor:'high'}),/hook, explanation, payoff/);
+const pilotWriting=writingInstructions({minutes:.75}),longWriting=writingInstructions({minutes:5});
+assert.match(pilotWriting,/10 different candidates/);assert.match(pilotWriting,/every 3 seconds/);
+assert.match(pilotWriting,/back into the opening puzzle line/);assert.doesNotMatch(longWriting,/replay feels continuous/);
 const plan={duration:1350,scenes:[
  {from:0,audio:[{id:'G0',from:0,duration:450},{id:'G1',from:450,duration:450}],beats:[{title:'Intro'}]},
  {from:900,audio:[{id:'G2',from:0,duration:450}],beats:[{title:'End'}]}

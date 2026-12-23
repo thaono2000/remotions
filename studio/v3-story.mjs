@@ -22,6 +22,19 @@ export function storyInstructions(req){
  ].join('\n');
 }
 
+// How the script should sound. Facts, the signature and the story rules win over
+// all of this; the opening lines that were considered are kept for the review.
+export function writingInstructions(req){
+ const short=req.minutes===.75;
+ return [
+  'Opening: write 10 different candidates for the puzzle line between What—WHAT?! and Alright. Each has fewer than 12 words and uses a number, a question or a warning that the ledger fully supports. Score each from 1 to 10 for how much a viewer needs the answer, and speak the strongest one unchanged. Return all ten, best first, as script.story.openings:[{line,score,reason}] with the reason in Vietnamese. Never exaggerate to raise a score.',
+  'Give each part of the story one job. The hook only opens the question. The '+(short?'explanation':'middle')+' only shows the problem through what it costs or changes for the affected character. The payoff only answers it, with something the viewer can use or retell. Move any sentence that does a second job, or cut it.',
+  'Write for the ear: short sentences, one idea in each, usually under 14 words. Use everyday words, contractions and active verbs. No essay phrases such as "in conclusion", "it is important to note" or "in today\'s world". Read every sentence aloud in your head and rewrite any that trips the tongue: stacked names, several numbers together, long noun chains or repeated sounds. Write the vi field the same way, as natural spoken Vietnamese.',
+  'Plan the pictures sentence by sentence: what is seen, close or wide or large text, and how long. '+(short?'Change the picture, framing or pose about every 3 seconds.':'Change the picture, framing or pose about every 3 to 5 seconds.')+' Existing artwork, cuts and pose changes count; the image limit does not change.',
+  short?'Ending: the last sentence completes the answer and leads straight back into the opening puzzle line, so a replay feels continuous. It must still be a complete sentence. No goodbye, no thanks for watching and no request to follow or subscribe.':'Ending: finish on the transformed callback to the opening question. No goodbye and no thanks for watching.'
+ ].join('\n');
+}
+
 export function validateStory(script,minutes=null){
  const {groups,story}=script;
  if(story===undefined&&minutes===null)return; // Saved drafts predating story direction.

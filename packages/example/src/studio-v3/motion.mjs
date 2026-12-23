@@ -9,7 +9,7 @@ export function progress(frame, a) {
 	return ease((frame - a.at) / Math.max(1, a.frames));
 }
 export function actorState(actor, actions, frame) {
-	let s = {...actor, opacity: 1};
+	let s = {...actor, opacity: 1, leanDegrees: 0};
 	for (const a of actions.filter((a) => a.role === actor.role)) {
 		if (a.kind === 'enter' && frame < a.at) {
 			s.opacity = 0;
@@ -33,7 +33,27 @@ export function actorState(actor, actions, frame) {
 					? a.art[Math.floor((frame - a.at) / a.cycleFrames) % a.art.length]
 					: a.endArt;
 		}
-		if (a.kind === 'pose' || a.kind === 'interaction') s.art = a.art;
+		if (a.kind === 'pose') {
+			s.art = a.art;
+			const duration = 18,
+				pose = a.art.pose ?? '',
+				toward = actor.x <= 0.5 ? 1 : -1,
+				guarded = /skeptical|surpris|worried/i.test(pose),
+				amount = /point/i.test(pose)
+					? 3.2
+					: /explain/i.test(pose)
+						? 2.5
+						: guarded
+							? 2.8
+							: 1.8;
+			s.leanDegrees =
+				frame < a.at + duration
+					? (guarded ? -toward : toward) *
+						amount *
+						Math.sin(Math.PI * clamp01((frame - a.at) / duration))
+					: 0;
+		}
+		if (a.kind === 'interaction') s.art = a.art;
 	}
 	return s;
 }
@@ -76,8 +96,8 @@ export function propState(prop, index, actions, frame, actors = []) {
 	for (const a of actions.filter((a) => a.prop === index)) {
 		if (a.kind === 'prop-reveal') {
 			const t = progress(frame, a);
-			s.opacity = frame < a.at ? 0 : 1;
-			s.scale = lerp(0.92, 1, t);
+			s.opacity = frame < a.at ? 0 : t;
+			s.scale = lerp(0.82, 1, t);
 		}
 		if (
 			(a.kind === 'prop-transfer' || a.kind === 'interaction') &&
@@ -85,7 +105,9 @@ export function propState(prop, index, actions, frame, actors = []) {
 		) {
 			const t = progress(frame, a);
 			s.x = lerp(a.fromX, a.toX, t);
-			s.y = lerp(a.fromY, a.toY, t);
+			s.y =
+				lerp(a.fromY, a.toY, t) -
+				(a.kind === 'interaction' ? 0.035 * Math.sin(Math.PI * t) : 0);
 		}
 	}
 	if (prop.heldBy) {

@@ -16,8 +16,9 @@ assert.equal(actorState({...a,role:'host'},move,0).opacity,0);
 assert.equal(propState({x:.2,y:.2,atFrame:0},0,[{kind:'prop-transfer',prop:0,at:0,frames:20,fromX:.2,toX:.6,fromY:.2,toY:.4}],20).x,.6);
 const reveal=[{kind:'prop-reveal',prop:0,at:10,frames:20}];
 assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,9).opacity,0);
-assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,10).opacity,1);
-assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,10).scale,.92);
+assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,10).opacity,0);
+assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,10+reveal[0].frames).opacity,1);
+assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,10).scale,.82);
 assert.equal(propState({x:.2,y:.2,atFrame:0},0,reveal,30).scale,1);
 assert.equal(cameraState({scale:1,x:0,y:0},[{kind:'reframe',at:0,frames:10,from:{scale:1,x:0,y:0},to:{scale:1.1,x:0,y:0}}],10).scale,1.1);
 const h='a'.repeat(64),mk=(id,pose,category='character-cutout')=>({id,path:'assets/'+id+'.png',sha256:h,width:10,height:10,status:'approved',category,alpha:true,identity:category==='character-cutout'?'news-host':undefined,styleFamily:category==='character-cutout'?'M-meme-cutout':undefined,pose});
@@ -39,7 +40,7 @@ const interactions=[
  {kind:'interaction',prop:0,at:40,frames:10,fromX:.5,fromY:.6,toX:.8,toY:.3}
 ];
 const close=(v,target)=>assert.ok(Math.abs(v-target)<1e-8,v+' differs from '+target);
-for(const [frame,x,y] of [[0,.2,.3],[9,.2,.3],[15,.35,.45],[20,.5,.6],[39,.5,.6],[45,.65,.45],[50,.8,.3]]){
+for(const [frame,x,y] of [[0,.2,.3],[9,.2,.3],[15,.35,.415],[20,.5,.6],[39,.5,.6],[45,.65,.415],[50,.8,.3]]){
  const state=propState(item,0,interactions,frame);
  close(state.x,x);close(state.y,y);
 }

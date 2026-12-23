@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {TASKS,researchV3,checkFreshness,runWorker} from './v3-research.mjs';
+import {TASKS,researchV3,checkFreshness,runWorker,verifyPacket} from './v3-research.mjs';
 import {findStock,listStock,saveStock,LIMITS} from './v3-research-store.mjs';
 import {renderThreads,researchThreads,drawWhileSpeaking} from './v3-performance.mjs';
 import {beginRun,markStage,timed,readTimings,summarize} from './v3-timing.mjs';
@@ -165,4 +165,13 @@ test('ending the parent by a signal stops the worker and its program',{skip:proc
  const p=path.join(root(),'pid'),module=new URL('./v3-research.mjs',import.meta.url).href;
  const parent=spawn(process.execPath,['--input-type=module','-e',`import {runWorker} from ${JSON.stringify(module)};await runWorker(process.execPath,${JSON.stringify(nested(p))})`],{stdio:'ignore'});
  const pid=await written(p);parent.kill('SIGTERM');assert.equal(await gone(pid),true);
+});
+test('an unsupported claim is left out, and many of them fail the check',()=>{
+ const news=(n,kind)=>({id:'NEWS-'+n,platform:'News',kind,url:'https://www.'+['reuters','bbc','kpmg'][n-1]+'.com/a'});
+ const merged={sources:[news(1,'reporting'),news(2,'reporting'),news(3,'reference')],coverage:[],lessons:[]};
+ const verdicts=merged.sources.map(s=>({sourceId:s.id,status:'corroborated',note:'ok'})),ok={text:'Fact',kind:'fact',sourceIds:['NEWS-1']},weak={text:'Rule',kind:'context',sourceIds:['NEWS-3']};
+ const kept=verifyPacket({verdicts,claims:[ok,ok,ok,weak]},merged);
+ assert.equal(kept.claims.length,3);assert.equal(kept.unsupported[0].text,'Rule');
+ assert.throws(()=>verifyPacket({verdicts,claims:[ok,ok,weak]},merged),/lacks corroborated source \(1 of 3 claims\)/);
+ assert.throws(()=>verifyPacket({verdicts,claims:[ok,ok,ok,{...ok,sourceIds:['NEWS-9']}]},merged),/unknown source/);
 });

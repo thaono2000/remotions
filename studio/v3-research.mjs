@@ -45,10 +45,20 @@ export function verifyPacket(raw,merged){
  insist(independent(factual),'Need two independently corroborated factual outlets. Reprints of one story count once.');
  insist(Array.isArray(raw.claims)&&raw.claims.length>=1&&raw.claims.length<=50,'Missing supported claim ledger');
  const eligible=new Set(accepted.filter(s=>s.verification.status!=='metadata-only').map(s=>s.id));
- const claims=raw.claims.map(c=>{insist(Array.isArray(c.sourceIds)&&c.sourceIds.length&&c.sourceIds.every(id=>eligible.has(id)),'Claim uses unverified source');insist(['fact','attributed-claim','context','uncertainty'].includes(c.kind),'Invalid claim type');if(c.kind==='fact'||c.kind==='context')insist(c.sourceIds.some(id=>factual.some(s=>s.id===id)),'Factual claim lacks corroborated source');return {text:str(c.text,1000),kind:c.kind,sourceIds:c.sourceIds}});
+ // One claim without support is left out; it does not discard the others. When
+ // more than a quarter lack support, the whole second pass is not trusted.
+ const claims=[],unsupported=[];
+ for(const c of raw.claims){
+  insist(Array.isArray(c.sourceIds)&&c.sourceIds.length&&c.sourceIds.every(id=>ids.has(id)),'Claim cites an unknown source');
+  insist(['fact','attributed-claim','context','uncertainty'].includes(c.kind),'Invalid claim type');
+  const claim={text:str(c.text,1000),kind:c.kind,sourceIds:c.sourceIds};
+  const reason=!c.sourceIds.every(id=>eligible.has(id))?'Claim uses unverified source':['fact','context'].includes(c.kind)&&!c.sourceIds.some(id=>factual.some(s=>s.id===id))?'Factual claim lacks corroborated source':null;
+  if(reason)unsupported.push({...claim,reason});else claims.push(claim);
+ }
+ insist(claims.length&&unsupported.length*4<=raw.claims.length,unsupported[0]?.reason+' ('+unsupported.length+' of '+raw.claims.length+' claims)');
  const coverage=merged.coverage.map(c=>c.status!=='unavailable'&&!accepted.some(s=>s.platform===c.platform)?{...c,status:'unavailable',note:c.note+' | No source passed the second research pass.'}:c);
  const lessons=merged.lessons.filter(l=>accepted.some(s=>s.id===l.sourceId));
- return {sources:accepted,coverage,lessons,claims,excluded:merged.sources.filter(s=>!accepted.some(a=>a.id===s.id)).map(s=>({source:s,verdict:map.get(s.id)})),limits:'Two separate agent passes, not a guarantee of truth. Search action logs do not necessarily expose full fetched pages. Review actual source links; no private CTR/retention, no platform-wide trend rank inferred.'};
+ return {sources:accepted,coverage,lessons,claims,...(unsupported.length?{unsupported}:{}),excluded:merged.sources.filter(s=>!accepted.some(a=>a.id===s.id)).map(s=>({source:s,verdict:map.get(s.id)})),limits:'Two separate agent passes, not a guarantee of truth. Search action logs do not necessarily expose full fetched pages. Review actual source links; no private CTR/retention, no platform-wide trend rank inferred.'};
 }
 export async function bounded(tasks,limit){
  insist(Number.isInteger(limit)&&limit>=1&&limit<=3,'Invalid task concurrency');

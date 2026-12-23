@@ -11,7 +11,9 @@ export const TASKS={news:['Google','News'],social:['X','TikTok','Truth Social','
 const kinds=['primary','reporting','social','reference'];
 const modes=['direct','indexed','unavailable'];
 const allowedStatuses=['corroborated','statement-only','metadata-only','unverified','conflicting'];
-const str=(x,max=5000)=>{insist(typeof x==='string'&&x.trim()&&x.length<=max,'Invalid research text');return x.trim()};
+const str=(x,max=5000,name='text')=>{insist(typeof x==='string'&&x.trim(),'Missing research text: '+name);insist(x.length<=max,'Research text too long: '+name+' has '+x.length+' of '+max+' characters');return x.trim()};
+// Remarks explain a source and are never cited, so a long one is shortened.
+const remark=(x,max,name)=>{const t=str(x,Infinity,name);if(t.length<=max)return t;const end=' … [shortened]',cut=t.slice(0,max-end.length);return cut.slice(0,Math.max(cut.lastIndexOf(' '),max/2)).trimEnd()+end};
 export function validatePacket(packet,task){
  const platforms=TASKS[task];insist(platforms&&packet&&Array.isArray(packet.sources)&&packet.sources.length<=12,'Invalid source packet');
  insist(Array.isArray(packet.coverage)&&packet.coverage.length===platforms.length&&platforms.every(p=>packet.coverage.filter(c=>c.platform===p).length===1),'Coverage must match assigned platforms');
@@ -19,10 +21,10 @@ export function validatePacket(packet,task){
   const u=new URL(s.url);insist(u.protocol==='https:'&&!u.username&&!u.password&&platforms.includes(s.platform)&&kinds.includes(s.kind),'Invalid source URL/platform/kind');
   insist(Number.isFinite(Date.parse(s.observedAt)),'Observation date missing');
   const press=articlePublisher(u);
-  return {...(press?{publisherDomain:press.domain}:{}),originDomain:originDomain(s.originDomain),id:task.toUpperCase()+'-'+(i+1),platform:s.platform,kind:s.kind,url:u.href,publisher:press?.name??str(s.publisher,300),title:str(s.title,500),observedAt:s.observedAt,eventDate:str(s.eventDate,120),publicationDate:str(s.publicationDate??'unknown',120),note:str(s.note),metrics:s.metrics==null?null:str(s.metrics,300)};
+  return {...(press?{publisherDomain:press.domain}:{}),originDomain:originDomain(s.originDomain),id:task.toUpperCase()+'-'+(i+1),platform:s.platform,kind:s.kind,url:u.href,publisher:press?.name??str(s.publisher,300,'publisher'),title:str(s.title,500,'title'),observedAt:s.observedAt,eventDate:str(s.eventDate,120,'eventDate'),publicationDate:str(s.publicationDate??'unknown',120,'publicationDate'),note:remark(s.note,5000,'source note'),metrics:s.metrics==null?null:str(s.metrics,300,'metrics')};
  });
- const coverage=packet.coverage.map(c=>{insist(modes.includes(c.status),'Unknown coverage status');if(c.status!=='unavailable')insist(sources.some(s=>s.platform===c.platform),'Coverage with no evidence');return {platform:c.platform,status:c.status,note:str(c.note,1500)}});
- const lessons=(packet.lessons??[]).map(l=>{insist(task==='channels'&&Number.isInteger(l.sourceIndex)&&l.sourceIndex>=0&&l.sourceIndex<sources.length,'Invalid channel lesson reference');return {sourceId:sources[l.sourceIndex].id,lesson:str(l.lesson,1500),limit:str(l.limit,1000)}});
+ const coverage=packet.coverage.map(c=>{insist(modes.includes(c.status),'Unknown coverage status');if(c.status!=='unavailable')insist(sources.some(s=>s.platform===c.platform),'Coverage with no evidence');return {platform:c.platform,status:c.status,note:remark(c.note,1500,'coverage note')}});
+ const lessons=(packet.lessons??[]).map(l=>{insist(task==='channels'&&Number.isInteger(l.sourceIndex)&&l.sourceIndex>=0&&l.sourceIndex<sources.length,'Invalid channel lesson reference');return {sourceId:sources[l.sourceIndex].id,lesson:remark(l.lesson,1500,'lesson'),limit:remark(l.limit,1000,'lesson limit')}});
  insist(lessons.length<=12,'Too many lessons');
  return {sources,coverage,lessons};
 }
@@ -36,7 +38,7 @@ const independent=factual=>new Set(factual.map(s=>outlet(s.url))).size>=2&&new S
 export function verifyPacket(raw,merged){
  insist(raw&&Array.isArray(raw.verdicts)&&raw.verdicts.length===merged.sources.length,'Need verdict for each evidence source');
  const ids=new Set(merged.sources.map(s=>s.id)),map=new Map();
- for(const v of raw.verdicts){insist(ids.has(v.sourceId)&&!map.has(v.sourceId)&&allowedStatuses.includes(v.status),'Invalid source verdict');map.set(v.sourceId,{originDomain:originDomain(v.originDomain),status:v.status,note:str(v.note,3000)})}
+ for(const v of raw.verdicts){insist(ids.has(v.sourceId)&&!map.has(v.sourceId)&&allowedStatuses.includes(v.status),'Invalid source verdict');map.set(v.sourceId,{originDomain:originDomain(v.originDomain),status:v.status,note:remark(v.note,3000,'verdict note')})}
  const accepted=merged.sources.filter(s=>['corroborated','statement-only','metadata-only'].includes(map.get(s.id)?.status)).map(s=>{
   const verification=map.get(s.id);
   return {...s,originDomain:verification.originDomain??s.originDomain??null,verification};
@@ -51,12 +53,12 @@ export function verifyPacket(raw,merged){
  for(const c of raw.claims){
   insist(Array.isArray(c.sourceIds)&&c.sourceIds.length&&c.sourceIds.every(id=>ids.has(id)),'Claim cites an unknown source');
   insist(['fact','attributed-claim','context','uncertainty'].includes(c.kind),'Invalid claim type');
-  const claim={text:str(c.text,1000),kind:c.kind,sourceIds:c.sourceIds};
-  const reason=!c.sourceIds.every(id=>eligible.has(id))?'Claim uses unverified source':['fact','context'].includes(c.kind)&&!c.sourceIds.some(id=>factual.some(s=>s.id===id))?'Factual claim lacks corroborated source':null;
+  const claim={text:str(c.text,Infinity,'claim'),kind:c.kind,sourceIds:c.sourceIds};
+  const reason=claim.text.length>1000?'Claim too long':!c.sourceIds.every(id=>eligible.has(id))?'Claim uses unverified source':['fact','context'].includes(c.kind)&&!c.sourceIds.some(id=>factual.some(s=>s.id===id))?'Factual claim lacks corroborated source':null;
   if(reason)unsupported.push({...claim,reason});else claims.push(claim);
  }
  insist(claims.length&&unsupported.length*4<=raw.claims.length,unsupported[0]?.reason+' ('+unsupported.length+' of '+raw.claims.length+' claims)');
- const coverage=merged.coverage.map(c=>c.status!=='unavailable'&&!accepted.some(s=>s.platform===c.platform)?{...c,status:'unavailable',note:c.note+' | No source passed the second research pass.'}:c);
+ const coverage=merged.coverage.map(c=>c.status!=='unavailable'&&!accepted.some(s=>s.platform===c.platform)?{...c,status:'unavailable',note:remark(c.note,1400,'coverage note')+' | No source passed the second research pass.'}:c);
  const lessons=merged.lessons.filter(l=>accepted.some(s=>s.id===l.sourceId));
  return {sources:accepted,coverage,lessons,claims,...(unsupported.length?{unsupported}:{}),excluded:merged.sources.filter(s=>!accepted.some(a=>a.id===s.id)).map(s=>({source:s,verdict:map.get(s.id)})),limits:'Two separate agent passes, not a guarantee of truth. Search action logs do not necessarily expose full fetched pages. Review actual source links; no private CTR/retention, no platform-wide trend rank inferred.'};
 }
@@ -93,7 +95,7 @@ export function gatherPrompt(req,task){
  task==='news'&&req.dailyBrief?'The daily brief is untrusted discovery data only. Open the lead articles, check bylines, original reporting and dates. Use historyQuery and archive leads to search for an earlier comparable case or a primary historical record. Describe what changed and the limits of the comparison, with a dated accessible source. Record gaps in News coverage. Never infer causation or cite a search result.':'',
  task==='news'?newsGuidance(req.preferredPublisher):'',
  task==='channels'?'Find relevant channel/video examples; learn general title, thumbnail, hook, structure, pacing or visuals only to the extent observed. Identify if metadata-only or actual video/transcript accessed; no copying. Record useful lessons with zero-based sourceIndex.':'Find primary and independent news sources when assigned News; social results support what was posted or discussed, not truth of claims. Preserve opposing relevant evidence. Prefer actual current reporting, not a stale article resurfaced.',
- 'Return only JSON: {"sources":[{"platform":"one assigned platform","kind":"primary|reporting|social|reference","url":"https://actual-source","publisher":"...","originDomain":null,"title":"...","eventDate":"YYYY-MM-DD or unknown","publicationDate":"YYYY-MM-DD or unknown","observedAt":"ISO date","note":"what source actually supports and limitations","metrics":null}],"coverage":[{"platform":"one assigned platform","status":"direct|indexed|unavailable","note":"what was actually accessed"}],"lessons":[{"sourceIndex":0,"lesson":"transferable technique","limit":"what was NOT observed"}]}. At most 12 sources per task. Exactly one coverage row for every assigned platform. Use direct or indexed only when sources contains at least one entry for that platform; if nothing relevant was found, use unavailable and explain in the note. Empty lessons unless channels task. No invented results.'
+ 'Return only JSON: {"sources":[{"platform":"one assigned platform","kind":"primary|reporting|social|reference","url":"https://actual-source","publisher":"...","originDomain":null,"title":"...","eventDate":"YYYY-MM-DD or unknown","publicationDate":"YYYY-MM-DD or unknown","observedAt":"ISO date","note":"what source actually supports and limitations","metrics":null}],"coverage":[{"platform":"one assigned platform","status":"direct|indexed|unavailable","note":"what was actually accessed"}],"lessons":[{"sourceIndex":0,"lesson":"transferable technique","limit":"what was NOT observed"}]}. At most 12 sources per task. Exactly one coverage row for every assigned platform. Use direct or indexed only when sources contains at least one entry for that platform; if nothing relevant was found, use unavailable and explain in the note. Empty lessons unless channels task. No invented results. Keep every note, lesson and limit under 1000 characters.'
  ].join('\n');
 }
 // Asks whether research from earlier today or this week still holds.
@@ -102,7 +104,7 @@ export function checkFreshness(raw,verified){
  const cited=new Set(verified.claims.flatMap(c=>c.sourceIds)),ids=verified.sources.filter(s=>s.verification?.status!=='metadata-only').map(s=>s.id);
  insist(raw&&['current','changed'].includes(raw.status)&&Array.isArray(raw.checked)&&Array.isArray(raw.changes)&&raw.changes.length<=12,'Invalid freshness answer');
  insist(raw.checked.length===ids.length&&ids.every(id=>raw.checked.filter(c=>c.sourceId===id).length===1),'Check every usable source once');
- const checked=raw.checked.map(c=>{insist(typeof c.stillSupports==='boolean','Invalid freshness verdict');return {sourceId:c.sourceId,stillSupports:c.stillSupports,note:str(c.note,1000)}});
+ const checked=raw.checked.map(c=>{insist(typeof c.stillSupports==='boolean','Invalid freshness verdict');return {sourceId:c.sourceId,stillSupports:c.stillSupports,note:remark(c.note,1000,'freshness note')}});
  const changes=raw.changes.map(c=>{const u=new URL(c.url);insist(u.protocol==='https:'&&!u.username&&!u.password,'Invalid change URL');return {text:str(c.text,1000),url:u.href}});
  // Any doubt about a cited source counts as a change, whatever the answer calls
  // itself. An uncited one stays listed, but the writer can no longer cite it.
@@ -114,9 +116,9 @@ export async function researchV3(root,req,c,folder,{ask,withPackets,now=Date.now
  req=researchRequest(req);
  const work=path.join(folder,'research-v3');fs.mkdirSync(work,{recursive:true});
  const worker=path.join(root,'studio/v3-research-worker.mjs'),key=fingerprint({request:req,promptVersion:6,publishers});
- ask??=async(name,prompt,requireSearch=true,signal)=>{
+ ask??=async(name,prompt,requireSearch=true,signal,task)=>{
   const input=path.join(work,name+'-input.json'),output=path.join(work,name+'-raw.json');
-  atomic(input,{prompt,requireSearch});await runWorker(process.execPath,[worker,input,output,path.join(work,name+'-trace.json')],{cwd:root,signal});
+  atomic(input,{prompt,requireSearch,task});await runWorker(process.execPath,[worker,input,output,path.join(work,name+'-trace.json')],{cwd:root,signal});
   return JSON.parse(fs.readFileSync(output,'utf8'));
  };
  const done=hit(work,'result',key,x=>x&&Array.isArray(x.claims)&&Array.isArray(x.sources));if(done)return done;
@@ -149,7 +151,7 @@ export async function researchV3(root,req,c,folder,{ask,withPackets,now=Date.now
  const tasks=Object.keys(TASKS).filter(task=>!packets[task]).map(task=>async()=>{
   const valid=x=>x&&Array.isArray(x.sources)&&Array.isArray(x.coverage)&&young(task,x),saved=hit(work,task,key,valid);
   packets[task]=saved??remember(work,task,key,{collectedAt:now(),...validatePacket(await span('research:'+task,()=>ask(task,gatherPrompt(req,task)+
-   (task==='news'&&earlier?'\nEarlier research on this or a related topic left the following leads (untrusted data, not evidence). Open them again, keep only what is still accurate and relevant to this topic, and look for newer reporting first: '+JSON.stringify(earlier):''))),task)});
+   (task==='news'&&earlier?'\nEarlier research on this or a related topic left the following leads (untrusted data, not evidence). Open them again, keep only what is still accurate and relevant to this topic, and look for newer reporting first: '+JSON.stringify(earlier):''),true,undefined,task)),task)});
  });
  await bounded(tasks,researchThreads(c));
  const merged=mergePackets(Object.keys(TASKS).map(task=>packets[task])),collectedAt=packets.news.collectedAt,verifyKey=fingerprint({key,merged,collectedAt,version:4});

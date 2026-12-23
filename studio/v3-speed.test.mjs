@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {TASKS,researchV3,checkFreshness,runWorker,verifyPacket} from './v3-research.mjs';
+import {TASKS,researchV3,checkFreshness,runWorker,verifyPacket,validatePacket} from './v3-research.mjs';
 import {findStock,listStock,saveStock,LIMITS} from './v3-research-store.mjs';
 import {renderThreads,researchThreads,drawWhileSpeaking} from './v3-performance.mjs';
 import {beginRun,markStage,timed,readTimings,summarize} from './v3-timing.mjs';
@@ -174,4 +174,19 @@ test('an unsupported claim is left out, and many of them fail the check',()=>{
  assert.equal(kept.claims.length,3);assert.equal(kept.unsupported[0].text,'Rule');
  assert.throws(()=>verifyPacket({verdicts,claims:[ok,ok,weak]},merged),/lacks corroborated source \(1 of 3 claims\)/);
  assert.throws(()=>verifyPacket({verdicts,claims:[ok,ok,ok,{...ok,sourceIds:['NEWS-9']}]},merged),/unknown source/);
+});
+test('long remarks are shortened and other text errors name the field',()=>{
+ const raw=(note,title='T')=>({sources:[{...source('News','https://www.reuters.com/a'),title}],coverage:[{platform:'News',status:'direct',note},{platform:'Google',status:'unavailable',note:'n'}]});
+ const long=validatePacket(raw('word '.repeat(393)),'news').coverage[0].note;
+ assert.ok(long.length<=1500&&long.length>1400&&long.endsWith('word … [shortened]'));
+ assert.equal(validatePacket(raw('short'),'news').coverage[0].note,'short');
+ assert.throws(()=>validatePacket(raw('n','x'.repeat(501)),'news'),/title has 501 of 500/);
+ assert.throws(()=>validatePacket(raw(' '),'news'),/Missing research text: coverage note/);
+});
+test('a claim that is too long is left out like an unsupported one',()=>{
+ const news=(id,host)=>({id,platform:'News',kind:'reporting',url:'https://www.'+host+'.com/a'}),merged={sources:[news('NEWS-1','reuters'),news('NEWS-2','bbc')],coverage:[],lessons:[]};
+ const ok={text:'Fact',kind:'fact',sourceIds:['NEWS-1']};
+ const kept=verifyPacket({verdicts:merged.sources.map(s=>({sourceId:s.id,status:'corroborated',note:'n'.repeat(4000)})),claims:[ok,ok,ok,{...ok,text:'x'.repeat(1001)}]},merged);
+ assert.equal(kept.claims.length,3);assert.equal(kept.unsupported[0].reason,'Claim too long');
+ assert.ok(kept.sources[0].verification.note.length<=3000);
 });

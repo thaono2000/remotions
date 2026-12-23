@@ -193,7 +193,7 @@ export function directScenes(initial,{compile,audit,repair}){
  let scenes=initial,targets=null;
  for(let attempt=0;;attempt++){
   let compiled,problem;
-  try{compiled=compile(scenes)}catch(error){problem=error}
+  try{compiled=compile(scenes)}catch(error){problem=error;if(error.scenes?.length)targets=error.scenes}
   if(!problem){
    const findings=audit(compiled.timeline);
    if(!findings.length)return {scenes,...compiled};

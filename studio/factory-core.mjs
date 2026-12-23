@@ -131,6 +131,33 @@ export function draftStills(d){
  return problems;
 }
 export function tokens(s){return s.toLowerCase().replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)??[]}
+// Whisper knows when a word was spoken, the script knows how it is written.
+// "licence" heard as "license" or "fifteen" as "15" keeps the measured time and
+// takes the script's spelling. Speech that is missing or clearly different stays
+// as heard, so an anchor in it still fails.
+export function scriptWords(en,words,limit=8){
+ const raw=en.split(/\s+/).flatMap((word,i)=>tokens(word).map((token,k,all)=>({token,i,k,of:all.length,word}))),heard=words.flatMap((w,i)=>tokens(w.word).map(token=>({token,i})));
+ const n=heard.length,m=raw.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+ for(let a=n-1;a>=0;a--)for(let b=m-1;b>=0;b--)L[a][b]=heard[a].token===raw[b].token?L[a+1][b+1]+1:Math.max(L[a+1][b],L[a][b+1]);
+ const match=new Map();for(let a=0,b=0;a<n&&b<m;){if(heard[a].token===raw[b].token){match.set(a,b);a++;b++}else if(L[a+1][b]>=L[a][b+1])a++;else b++}
+ const spans=words.map(()=>[]);heard.forEach((h,a)=>spans[h.i].push(match.get(a)??-1));
+ const kept=spans.map(s=>s.length>0&&s.every((b,k)=>b>=0&&(!k||b===s[k-1]+1)));
+ const out=[];let from=0;
+ for(let i=0;i<words.length;){
+  if(kept[i]){out.push(words[i]);from=spans[i].at(-1)+1;i++;continue}
+  let j=i;while(j<words.length&&!kept[j])j++;
+  const run=words.slice(i,j),part=raw.slice(from,j<words.length?spans[j][0]:m),spoken=run.flatMap(w=>tokens(w.word)).length;
+  if(!part.length||!spoken||part.length>limit||spoken>limit)out.push(...run);
+  else{
+   // Whole script words keep their punctuation for captions.
+   const pieces=[];for(let k=0;k<part.length;k++){const p=part[k];if(p.k===0&&part[k+p.of-1]?.i===p.i){pieces.push({text:p.word,size:p.word.length});k+=p.of-1}else pieces.push({text:p.token,size:p.token.length})}
+   const start=run[0].start,end=Math.max(start,run.at(-1).end??run.at(-1).start),total=pieces.reduce((x,p)=>x+p.size,0),probability=Math.min(...run.map(w=>w.probability??1));let done=0;
+   for(const p of pieces){const at=start+(end-start)*done/total;done+=p.size;out.push({word:' '+p.text,start:at,end:start+(end-start)*done/total,probability})}
+  }
+  i=j;
+ }
+ return out;
+}
 export function speechAnchors(beats,words,duration){
  insist(Array.isArray(words)&&words.length&&duration>0,'Actual word timing required');
  const ts=words.flatMap(w=>{insist(Number.isFinite(w.start)&&w.start>=0&&w.start<duration+.15,'Invalid word time');return tokens(w.word).map(token=>({token,start:w.start}))});
@@ -140,8 +167,9 @@ export function speechAnchors(beats,words,duration){
  }insist(at<duration,'Anchor exceeds narration');const {phrase,...rest}=b;return {...rest,at};});
 }
 export function buildBoard(d,align,audio){
- return {scenes:d.scenes.map(s=>({...s,groups:s.groups.map(g=>{
-  const beats=speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000);
+ const missing=[];
+ const board={scenes:d.scenes.map(s=>({...s,groups:s.groups.map(g=>{
+  let beats;try{beats=speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000)}catch(e){missing.push(s.id+' '+g.id+': '+e.message);return g}
   // The shared legacy planner checks a top-left rectangle. V3 resolves the
   // actual floor/hand positions after loading the measured pose anchors.
   return {...g,beats:beats.map(b=>({...b,props:(b.props??[]).map(p=>{
@@ -150,5 +178,6 @@ export function buildBoard(d,align,audio){
    return p;
   })}))};
  })}))};
+ insist(!missing.length,missing.join(' | '));return board;
 }
 export function approveReview(expected,received,confirmed){insist(confirmed===true&&typeof expected==='string'&&/^[a-f0-9]{64}$/.test(expected)&&received===expected,'Review changed or explicit approval missing');return true}

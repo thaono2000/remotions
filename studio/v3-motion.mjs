@@ -318,6 +318,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
  }
  if(board.scenes[0].groups[0].beats[0].motion?.template!=='signature')problems.push('Opening must use signature template');
  if(still.length)problems.push('Beat 2.5s+ needs a timed visual change: '+still.join(', ')+'. An action anchored to the opening words of its beat lands at time zero and does not count. In each listed beat anchor a pose change or reveal to a later phrase, or split the beat.');
- insist(!problems.length,problems.join(' | '));
+ // Name the scenes, so a repair does not rewrite the ones that are fine.
+ if(problems.length)throw Object.assign(Error(problems.join(' | ')),{scenes:output.scenes.filter((s,i)=>s.beats.some(b=>problems.some(p=>p.includes(b.id)))||(!i&&problems.some(p=>p.startsWith('Opening ')))).map(s=>s.id)});
  output.assets=[...used.values()];output.motionVersion=3;return {timeline:output,report:{version:3,beatCount:report.length,semanticActions:report.reduce((n,b)=>n+b.semanticActions,0),maxStaticFrames:Math.max(...report.map(b=>b.maxStaticFrames)),beats:report,visualQuality:'Actual MP4 review required; planned motion is not proof of artistic quality'}};
 }

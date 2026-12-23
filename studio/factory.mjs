@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {insist,safeId,assetIndex,planTimeline} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
-import {request,validateDraft,validatePlan,minimumSettings,maximumNewAssets,settingOf,stagingProblems,buildBoard,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
+import {request,validateDraft,validatePlan,minimumSettings,maximumNewAssets,settingOf,stagingProblems,buildBoard,scriptWords,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
 import {run,read,digest,localConfig,agent,generateImage,generateGptImage,gptImagePrompt,imageProvider} from './factory-providers.mjs';
 import {doctor,validateImageWorkflows,startImageService} from './factory-doctor.mjs';
 import {handPoint} from '../packages/example/src/studio-v3/motion.mjs';
@@ -340,6 +340,8 @@ async function prepare(id,req){
  const speechQA=inspectSpeech(d.script,words);write(path.join(f,'speech-qa.json'),speechQA);
  saveDirection({stage:'speech',ending,blocking:ending.blocking});
  insist(!ending.blocking,ending.id+': '+ending.message);
+ // Checked as heard above; from here the script's own spelling is used.
+ words=Object.fromEntries(d.script.groups.map(g=>[g.id,scriptWords(g.en,words[g.id])]));
  const projectInput=read(path.join(p,'project.json'));
  let board,plan,motionReport,scenes=d.scenes,directorQA;
  const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:motionInstructions(),draft:d,words,audio,index:pictureList(index)});
@@ -375,7 +377,11 @@ async function prepare(id,req){
    'Scenes: '+JSON.stringify(affected),
    'Measured speech: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>ids.has(id)))),
    'Available assets: '+JSON.stringify(describeAssets(index.values(),config))].join('\n');
-  const fix=agent(prompt,config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false,check:x=>compileScenes(replaceAffectedScenes(current,x.scenes,affected.map(s=>s.id)))});
+  const fix=agent(prompt,config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false,check:x=>{
+   const own=affected.map(s=>s.id);
+   // Trouble in a scene this answer may not touch is left to the next attempt.
+   try{compileScenes(replaceAffectedScenes(current,x.scenes,own))}catch(e){if(!e.scenes?.length||e.scenes.some(id=>own.includes(id)))throw e}
+  }});
   return fix.scenes;
  };
  ({scenes,board,timeline:plan,report:motionReport}=directScenes(scenes,{compile:compileScenes,audit,repair}));

@@ -41,6 +41,7 @@ const script={story,groups:["What—WHAT?! Why pay? Alright, let's cure that bra
 validateStory(script,.75);
 assert.match(storyInstructions({minutes:.75,humor:'high'}),/hook, explanation, payoff/);
 const pilotWriting=writingInstructions({minutes:.75}),longWriting=writingInstructions({minutes:5});
+for(const rules of [pilotWriting,longWriting])assert.match(rules,/signature is fixed.*What—WHAT\?!.*Alright, let's cure that brain rot\./);
 assert.match(pilotWriting,/10 different candidates/);assert.match(pilotWriting,/every 3 seconds/);
 assert.match(pilotWriting,/back into the opening puzzle line/);assert.doesNotMatch(longWriting,/replay feels continuous/);
 const plan={duration:1350,scenes:[
@@ -78,6 +79,11 @@ const draft={script,title:'Title',period:'Today',summary:'Summary',description:'
  scenes:[{id:'SC',groups:script.groups.map(({id},i)=>({id,beats:[{phrase:'',background:'studio',meaning:'Act',
   actors:[i?{role:'owner',asset:'owner'}:{role:'host',asset:'host'}],motion:{template:i?'reaction':'signature',actions:[]}}]}))}]};
 validateDraft(draft,catalog);
+// Neither half of the signature may be dropped or reworded.
+for(const change of [en=>en.replace('What—WHAT?!','Wait, what?!'),en=>en.replace(/Alright, let['’]s cure that brain rot\./,''),en=>en.replace('Alright, let','Okay, let')]){
+ const d=structuredClone(draft),g=d.script.groups[0],before=g.en;g.en=change(before);
+ assert.notEqual(g.en,before);assert.throws(()=>validateDraft(d,catalog),/signature/);
+}
 const swap=structuredClone(draft);
 swap.scenes[0].groups[1].beats[0].actors[0].role='host';
 assert.throws(()=>validateDraft(swap,catalog),/host role/);

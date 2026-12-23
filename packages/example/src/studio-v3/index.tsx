@@ -13,7 +13,9 @@ const ActorView:React.FC<{actor:Actor;actions:Action[];frame:number}>=({actor,ac
  if(s.opacity<=0)return null;
  return <>
   <div style={{position:'absolute',left:s.x*1920-42,top:s.ground*1080-5,width:84,height:12,background:'rgba(12,14,18,.32)',filter:'blur(4px)',borderRadius:'50%',opacity:s.opacity}}/>
-  <Img src={staticFile(s.art.path)} style={{position:'absolute',left:b.left,top:b.top,width:b.width,height:b.height,opacity:s.opacity,transform:s.flip?'scaleX(-1)':undefined}}/>
+  <div style={{position:'absolute',left:b.left,top:b.top,width:b.width,height:b.height,opacity:s.opacity,transform:`rotate(${s.leanDegrees}deg)`,transformOrigin:`${100*s.art.anchorX/s.art.width}% ${100*s.art.anchorY/s.art.height}%`}}>
+   <Img src={staticFile(s.art.path)} style={{width:'100%',height:'100%',transform:s.flip?'scaleX(-1)':undefined}}/>
+  </div>
   {s.label&&s.opacity>.95?<div style={{position:'absolute',left:s.x*1920,top:Math.max(128,b.visibleTop-38),transform:'translateX(-50%)',fontFamily:'Arial,sans-serif',fontSize:25,fontWeight:800,color:'#fff5dc',textShadow:'0 2px 5px #111',whiteSpace:'nowrap'}}>{s.label}</div>:null}
  </>;
 };

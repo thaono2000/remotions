@@ -24,6 +24,9 @@ const steps=[
 // Which AI choice belongs to a step, or the fixed tool that does the work.
 const stepModel=[null,'research','script','artwork',null,'director'];
 const stepTool=['Không dùng AI',,,,'Whisper · trên máy',,'Remotion · trên máy','Bạn xem và duyệt','Remotion · trên máy'];
+// GPT levels carry the names Codex shows in its own menu. Claude keeps its CLI names.
+const gptEffort={low:'Light',medium:'Medium',high:'High',xhigh:'Extra High',max:'Max',ultra:'Ultra'};
+export const effortName=(option,effort)=>/^(codex|gpt)(:|$)/.test(option?.value??'')?gptEffort[effort]??effort:effort;
 function modelRow(i,models,locked,saved){
  const step=stepModel[i],m=models?.[step];
  if(!m)return '<div class="rb-model"><small>'+(step?'Khởi động lại dashboard để chọn model':stepTool[i])+'</small></div>';
@@ -31,7 +34,7 @@ function modelRow(i,models,locked,saved){
  const option=x=>`<option value="${h(x.value)}" ${x.value===m.value?'selected':''} ${x.blocked?'disabled':''}>${h(x.label+(x.blocked?' — '+x.blocked:''))}</option>`;
  const unknown='<option value="?" selected disabled>Chưa rõ, hãy chọn</option>';
  const groups=[...new Set(m.options.map(x=>x.group))].map(g=>`<optgroup label="${h(g)}">${m.options.filter(x=>x.group===g).map(option).join('')}</optgroup>`).join('');
- const efforts=now?.efforts??[],effort=efforts.length?`<label>Mức <select data-effort="${step}" aria-label="Mức suy luận cho bước ${steps[i][0]}" ${off}>${m.effort&&!efforts.includes(m.effort)?unknown:''}<option value="" ${m.effort?'':'selected'}>Mặc định${now.usual?' ('+h(now.usual)+')':''}</option>${efforts.map(x=>`<option value="${x}" ${x===m.effort?'selected':''}>${x}</option>`).join('')}</select></label>`:'';
+ const efforts=now?.efforts??[],effort=efforts.length?`<label>Mức <select data-effort="${step}" aria-label="Mức suy luận cho bước ${steps[i][0]}" ${off}>${m.effort&&!efforts.includes(m.effort)?unknown:''}<option value="" ${m.effort?'':'selected'}>Mặc định${now.usual?' ('+h(effortName(now,now.usual))+')':''}</option>${efforts.map(x=>`<option value="${x}" ${x===m.effort?'selected':''}>${h(effortName(now,x))}</option>`).join('')}</select></label>`:'';
  return `<div class="rb-model"><select data-model="${step}" aria-label="Model cho bước ${steps[i][0]}" ${off}>${now?'':unknown}${groups}</select>${effort}${saved===step?'<small role="status">✓ Đã lưu</small>':''}</div>`;
 }
 const modelHint=locked=>'<p class="rb-hint">'+(locked?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>';

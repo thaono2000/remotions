@@ -100,3 +100,10 @@ test('the choice reaches the command that runs',t=>{
  assert.match(sent({stepEfforts:{script:'max'}}),/--model claude-opus-5-6 --effort max/);
  assert.doesNotMatch(sent({}),/--effort/);
 });
+test('GPT levels are named as in Codex, Claude levels stay as they are',async()=>{
+ const {effortName}=await import('./web/board.js'),names=value=>['low','medium','high','xhigh','max','ultra'].map(x=>effortName({value},x));
+ const codex=['Light','Medium','High','Extra High','Max','Ultra'];
+ for(const value of ['codex','codex:gpt-6.3-astra','gpt','gpt:gpt-6-sol'])assert.deepEqual(names(value),codex);
+ assert.equal(effortName({value:'claude:claude-opus-5-6'},'xhigh'),'xhigh');
+ assert.equal(effortName({value:'codex'},'new-level'),'new-level');
+});

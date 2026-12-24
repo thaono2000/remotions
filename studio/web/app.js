@@ -1,4 +1,4 @@
-import {openBoard} from './board.js';
+import {effortName,openBoard} from './board.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let factoryState=null,factorySelected='',factoryEpisode=null;
@@ -291,7 +291,7 @@ function factoryMedia(id,r){const u=esc(factoryUrl(id,r)),label=esc(r.label),fil
 // An older dashboard process or a mistyped setting leaves a model unknown.
 // Say so, and keep every requirement visible, instead of guessing.
 function backendPanel(c,m){
- const chosen=step=>{const o=m?.[step]?.options.find(x=>x.value===m[step].value);return o?o.label+(m[step].effort?' · '+m[step].effort:''):'Chưa rõ — khởi động lại dashboard'},value=step=>String(m?.[step]?.value??'').split(':')[0];
+ const chosen=step=>{const o=m?.[step]?.options.find(x=>x.value===m[step].value);return o?o.label+(m[step].effort?' · '+effortName(o,m[step].effort):''):'Chưa rõ — khởi động lại dashboard'},value=step=>String(m?.[step]?.value??'').split(':')[0];
  const gpt=!m||value('artwork')==='gpt',codex=gpt||['research','script','director'].some(x=>value(x)==='codex'),comfy=!m||!gpt;
  const row=(l,v)=>'<div class="fixed">'+esc(l)+' <strong>'+esc(v)+'</strong></div>',ready=[...(codex?[['Xác nhận hạn mức Codex / ChatGPT',c.includedCodexQuota]]:[]),...(comfy?[['Workflow ComfyUI vẽ theo ảnh mẫu',c.localArtworkConfigured]]:[]),['Khớp lời đọc trên máy (Whisper)',c.localAlignmentConfigured],['Bằng chứng quyền sử dụng',c.rightsRecorded],...(gpt?[['Cơ sở quyền dùng ảnh GPT',c.gptArtworkRightsRecorded]]:[])];
  return '<div class="panel"><h2>Backend readiness</h2><p class="muted">Thiết lập một lần. Các trạng thái dưới đây chỉ là cấu hình, không khẳng định backend đã chạy thành công.</p>'+row('Nghiên cứu',chosen('research'))+row('Kịch bản',chosen('script'))+row('Vẽ hình mới',chosen('artwork'))+row('Đạo diễn & QA',chosen('director'))+ready.map(([l,v])=>row(l,v?'Đã cấu hình':'Cần thiết lập')).join('')+

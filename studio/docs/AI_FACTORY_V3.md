@@ -181,6 +181,8 @@ These settings live in the ignored `studio/factory.local.json`. They change spee
 | `parallelLocalStages` | `"auto"` | Artwork and Ryan together. Auto does this when GPT draws; ComfyUI and the voice model take turns to save memory |
 | `prefetchTopics` | 0 | Daily leads researched ahead while the dashboard is open, at most 3 per edition. Each one uses AI allowance even if no video follows |
 
+**Memory check.** Before the dashboard starts a Factory job, a voice recording or a render, `studio/v3-memory.mjs` looks at this Mac. The job is refused, with the reason on screen, while another heavy job runs (ComfyUI, Factory, Ryan, Whisper or a render), when macOS reports memory pressure, or when free memory is below 50% (Factory with ComfyUI, and voice), 45% (Factory with GPT artwork) or 20% (render only). It also needs 10 GB of free disk. The check runs once, when the button is pressed; it does not stop a job that is already running, and it does not cover commands typed in a terminal.
+
 **Research ahead.** Use “Research trước” on a Trending card, or run `node studio/v3-prefetch.mjs "keyword"`. It uses the same prompts, second pass and checks as an episode. Results stay in the ignored `studio/prefetch/`.
 
 | Earlier research | What an episode does |
@@ -208,7 +210,9 @@ An episode of five minutes or more is written in parts by `studio/v3-chapters.mj
 
 Each answer is checked and saved in `factory/writing/`. A stopped job continues from there and asks only for what is missing. A new picture that no scene uses is not drawn.
 
-## Speaking pace
+## Ryan's voice and pace
+
+The default reading style in `studio/ryan.config.json` is the one of the World War I video. `pitch` holds Ryan's usual range there, 130 to 180 Hz. A group outside it is recorded again, up to four takes, and the nearest take is kept.
 
 `tempo` in `studio/ryan.config.json` speeds up Ryan's recordings after they are made. Each group is brought toward `wordsPerMinute` (165), never by less than `min` (1.10) or more than `max` (1.25). FFmpeg's `atempo` keeps the pitch. The recording itself stays in `audio/natural/`, so another tempo needs no new recording. The writer, the rehearsal and the word counts assume about 160 words a minute. An episode keeps the settings in its own `voice.config.json`.
 

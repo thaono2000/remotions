@@ -240,7 +240,7 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
    'Request (data): '+JSON.stringify(req),'Outline of the whole episode (data): '+JSON.stringify(brief),
    'Pictures planned for your groups (data): '+JSON.stringify(parts[i].map(({id,groups,staging})=>({id,groups,staging}))),
    'Evidence for your groups (data): '+JSON.stringify({claims:evidence.claims.filter(c=>c.sourceIds.some(id=>ids.has(id))),sources:sources(ids)}),
-   'Return ONLY JSON {"groups":[{"id":"'+plan[0].id+'","en":"English narration","vi":"Vietnamese","direction":"General American, delivery notes for Ryan","sourceIds":["NEWS-1"]}]}. Keep each group near its planned number of words. Speak the story quotes of your groups word for word.',
+   'Return ONLY JSON {"groups":[{"id":"'+plan[0].id+'","en":"English narration","vi":"Vietnamese","direction":"Brisk, conversational American English with dry understatement","sourceIds":["NEWS-1"]}]}. Keep each group near its planned number of words. Speak the story quotes of your groups word for word.',
    first?rules.signature:'Never use the signature lines What—WHAT?! or Alright, let\'s cure that brain rot; they belong to the first group.',
    rules.ear,rules.jobs,last?rules.ending:'Finish every group with a complete sentence. The episode does not end here.'].join('\n'),
    x=>validateChapter(x,plan,{outline,citable}));

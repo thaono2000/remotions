@@ -7,7 +7,8 @@
   "backend": "local-mlx",
   "sampleRate": 24000,
   "tempo": {"min": 1.1, "max": 1.25, "wordsPerMinute": 165},
-  "style": "Natural General American English. Witty conversational history storyteller. Dynamic word stress, natural connected speech, short breath pauses and subtle character dialogue. Playful sarcasm, restrained serious passages. No shouting, impersonation or artificial pitch effects.",
+  "pitch": {"min": 130, "max": 180, "takes": 4},
+  "style": "Ryan speaking fluent, natural American English as an energetic YouTube history storyteller. Use a lively, moderately brisk pace, around 155 to 165 words per minute. Connect thoughts and keep phrases moving, with only short breath pauses instead of pauses after every sentence. Articulate clearly without rushing names or drawing out words. Keep jokes nimble and serious history restrained but flowing. Do not imitate other voices or add pitch effects. Brisk, forward-moving phrasing; short breaths only, no drawn-out pauses.",
   "approval": "Ryan identity selected; generated performance must be listened to and explicitly approved per episode.",
   "licenseReview": "Verify exact base model, MLX conversion and voice usage rights before publication."
 }

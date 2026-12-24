@@ -12,6 +12,7 @@ import {localConfig} from './factory-providers.mjs';
 import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
 import {addProgress} from './board-progress.mjs';
 import {readTimings} from './v3-timing.mjs';
+import {requireMemory} from './v3-memory.mjs';
 import {modelSettings,saveModelSettings} from './model-settings.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {publishers} from './news.mjs';
@@ -116,6 +117,7 @@ async function body(req){
 }
 function startJob(label,args,onSuccess=null){
   insist(!active&&!factoryWorker().running,'Another local job is running');
+  requireMemory(args,localConfig(ROOT));
   const job={id:crypto.randomBytes(8).toString('hex'),label,status:'running',log:'',started:new Date().toISOString()};
   if(args[0]===path.join(STUDIO,'factory.mjs'))job.episode=args[2];
   jobs=[job,...jobs].slice(0,20);active=job;

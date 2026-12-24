@@ -60,6 +60,21 @@ def change_tempo(source, dest, factor):
     finally:
         temp.unlink(missing_ok=True)
 
+def median_pitch(np, samples, rate=24000):
+    """Median pitch in Hz of the voiced parts, or None if there are too few."""
+    width, hop, low, high = int(.04 * rate), int(.02 * rate), rate // 300, rate // 60
+    level, found = .5 * float(np.sqrt(np.mean(samples ** 2))), []
+    for i in range(0, len(samples) - width, hop):
+        part = samples[i:i + width]
+        if np.sqrt(np.mean(part ** 2)) < level:
+            continue
+        spectrum = np.abs(np.fft.rfft((part - part.mean()) * np.hanning(width), 2 * width)) ** 2
+        same = np.fft.irfft(spectrum)
+        lag = low + int(np.argmax(same[low:high]))
+        if same[lag] > .45 * same[0]:
+            found.append(rate / lag)
+    return round(float(np.median(found)), 1) if len(found) >= 10 else None
+
 def finish(root, group, tempo, natural, source, dest, old):
     factor = tempo_factor(tempo, group["en"], natural["samples"] / 24000)
     fingerprint = digest({"natural": natural["sha256"], "tempo": factor})
@@ -100,8 +115,12 @@ def main():
     tempo = config.get("tempo")
     if tempo and not (0.8 <= tempo["min"] <= tempo["max"] <= 1.5 and 100 <= tempo["wordsPerMinute"] <= 220):
         raise SystemExit("Voice tempo must stay between 0.8 and 1.5")
-    # The recording itself does not depend on the tempo and is kept.
-    recording = {k: v for k, v in config.items() if k != "tempo"}
+    pitch = config.get("pitch")
+    if pitch and not (60 <= pitch["min"] < pitch["max"] <= 300 and 1 <= pitch["takes"] <= 6):
+        raise SystemExit("Invalid voice pitch range")
+    # A finished recording does not depend on the tempo or the choice between
+    # takes and is kept.
+    recording = {k: v for k, v in config.items() if k not in ("tempo", "pitch")}
     revision = config["revision"]
     if len(revision) != 40 or any(x not in "0123456789abcdef" for x in revision):
         raise SystemExit("Pin an exact model revision")
@@ -168,15 +187,27 @@ def main():
             if "ryan" not in supported:
                 raise SystemExit("Ryan unavailable in pinned model; no substitution")
         print(gid + ": generating Ryan (local MLX)", flush=True)
-        pieces = list(model.generate_custom_voice(text=group["en"], speaker="ryan", language="english", instruct=instruction, verbose=False))
-        if not pieces or any(p.sample_rate != 24000 for p in pieces):
-            raise SystemExit("Invalid generation or sample rate: " + gid)
-        samples = np.concatenate([np.asarray(p.audio).reshape(-1) for p in pieces]).astype(np.float32)
-        if not samples.size or not np.isfinite(samples).all():
-            raise SystemExit("Empty/nonfinite audio: " + gid)
-        peak = float(np.max(np.abs(samples)))
-        if not 0.001 < peak < 1.0:
-            raise SystemExit("Silent or clipping-risk audio: " + gid)
+        # Ryan sometimes reads a line in a much higher voice. Record it again
+        # and keep the take nearest to his usual range.
+        best = None
+        for take in range(1, (pitch["takes"] if pitch else 1) + 1):
+            pieces = list(model.generate_custom_voice(text=group["en"], speaker="ryan", language="english", instruct=instruction, verbose=False))
+            if not pieces or any(p.sample_rate != 24000 for p in pieces):
+                raise SystemExit("Invalid generation or sample rate: " + gid)
+            samples = np.concatenate([np.asarray(p.audio).reshape(-1) for p in pieces]).astype(np.float32)
+            if not samples.size or not np.isfinite(samples).all():
+                raise SystemExit("Empty/nonfinite audio: " + gid)
+            peak = float(np.max(np.abs(samples)))
+            if not 0.001 < peak < 1.0:
+                raise SystemExit("Silent or clipping-risk audio: " + gid)
+            hz = median_pitch(np, samples) if pitch else None
+            away = max(0, pitch["min"] - hz, hz - pitch["max"]) if hz else 0
+            if best is None or away < best[0]:
+                best = (away, samples, peak, hz, take)
+            if not away:
+                break
+            print(f"{gid}: take {take} at {hz:.0f} Hz is outside Ryan's usual range", flush=True)
+        _, samples, peak, hz, take = best
         # Preserve the model's natural timing here. The tempo is applied to a
         # copy afterwards. No pitch shift, EQ, compression, sentence trimming, or loudness masking in this stage.
         pcm = np.rint(samples * 32767).astype("<i2")
@@ -198,6 +229,7 @@ def main():
             "durationSeconds": count / 24000,
             "peakDbfs": round(20 * float(np.log10(peak)), 2),
             "status": "GENERATED_NOT_LISTENED",
+            **({"pitchHz": hz, "take": take} if hz else {}),
         }
         manifest["groups"][gid] = finish(root, group, tempo, entry, dest, final, {}) if tempo else entry
         # Persist each result for safe resume. An incomplete manifest cannot

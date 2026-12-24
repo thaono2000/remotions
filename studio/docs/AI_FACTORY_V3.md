@@ -63,7 +63,7 @@ Separate Remotion entry packages/example/src/studio-v3/index.tsx and shared pure
 Each pose uses verified artwork dimensions, alpha-derived foot-band anchor and visible-height normalization; hash-bound optional anatomical overrides in poseAnchorFile contain {assetId:{sha256,anchorX,anchorY,visibleHeight}} in source pixels. Heuristic anchors are not proof of anatomical identity or head-size consistency. Do not double-apply existing offsets. Compare actual PNGs and actual rendered motion. Keep ground, identity, full feet, safe margins. Every frame checks actor clipping and panels; title-area warnings recorded. Static gap over 6s and long camera-only beats blocked; readable payoffs need >=0.8s. QA does not prove semantic correctness or high-quality acting.
 
 ## Selective production
-Per-image cache binds request/reference/workflow/license; changed parent image invalidates dependent poses. Ryan per-group cache and local Whisper word cache; scene cache key includes compiled visual actions, used pixels, renderer version and resolution. Absolute scene time, audio bytes and planning notes are excluded. The original inputs are still hash-checked. Only missing scenes and their visual media are staged for the muted render. Full input fingerprints remain mandatory for approval. Render silent scene chunks, stitch video and mux exactly 800 original PCM samples per frame with <1 frame padding per group; no speed change. Actual preview freeze/black/silence detection, one bounded repair of affected scenes or long-silence group retry. Persistent worker lock prevents duplicate Factory writers. If repair fails, show blocker rather than declare success.
+Per-image cache binds request/reference/workflow/license; a finished picture is kept when the drawing tool changes between GPT and ComfyUI; changed parent image invalidates dependent poses. Ryan per-group cache and local Whisper word cache; scene cache key includes compiled visual actions, used pixels, renderer version and resolution. Absolute scene time, audio bytes and planning notes are excluded. The original inputs are still hash-checked. Only missing scenes and their visual media are staged for the muted render. Full input fingerprints remain mandatory for approval. Render silent scene chunks, stitch video and mux exactly 800 original PCM samples per frame with <1 frame padding per group; no speed change. Actual preview freeze/black/silence detection, one bounded repair of affected scenes or long-silence group retry. Persistent worker lock prevents duplicate Factory writers. If repair fails, show blocker rather than declare success.
 
 User review contains real MP4, artwork, WAV, evidence, motion report and publishing files. Natural-language revision is restricted to preapproval draft groups, scene beats, generated asset prompts and metadata; changed spoken words must carry matching visual group. Unchanged scene/audio/image cache reused. Existing shared art is immutable; new asset IDs for new variants. Source refresh beyond existing evidence requires a new research job. Old review invalidated when draft changes; historical metadata not a valid reusable approval. Approve & Produce checks exact package fingerprint and every file hash. After successful final export, only used candidates from approved review are available for reuse in Factory-specific shared library. No changes to canonical WWI registry and no automatic LOCK or publishing.
 
@@ -176,6 +176,7 @@ These settings live in the ignored `studio/factory.local.json`. They change spee
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `researchConcurrency` | 3 | Research groups at the same time, 1 to 3 |
+| `writingConcurrency` | 4 | Chapters written, and groups of scenes directed, at the same time, 1 to 4 |
 | `renderConcurrency` | `"auto"` | Render threads. Auto uses half the cores and about 1 GB of free memory each, from 2 to 5. A number from 1 to 8 overrides it |
 | `parallelLocalStages` | `"auto"` | Artwork and Ryan together. Auto does this when GPT draws; ComfyUI and the voice model take turns to save memory |
 | `prefetchTopics` | 0 | Daily leads researched ahead while the dashboard is open, at most 3 per edition. Each one uses AI allowance even if no video follows |
@@ -195,6 +196,21 @@ A freshness check does not extend the three days, and a source that no claim cit
 **Reusable artwork.** Approving a video adds its new pictures to the shared library with a short description for later writers. If two episodes used one name, the first approved picture keeps it.
 
 **Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
+
+## Writing by chapters
+
+An episode of five minutes or more is written in parts by `studio/v3-chapters.mjs`. A shorter one keeps one writing call.
+
+1. **Outline:** one call fixes the title, story, key sentences, facts and length of each group, plus the places, cast and new pictures of each scene.
+2. **Chapters:** up to four calls write the narration at the same time, each from the full outline.
+3. **Joining:** one call reads the whole narration and smooths links, repetition and tone. It returns only changed groups. It may not add a number, lose a key sentence or change a group's length by more than about 15%.
+4. **Scenes:** up to four calls direct the scenes at the same time from the final narration.
+
+Each answer is checked and saved in `factory/writing/`. A stopped job continues from there and asks only for what is missing. A new picture that no scene uses is not drawn.
+
+## Rehearsal before the voice
+
+`studio/v3-rehearsal.mjs` estimates when Ryan says each word and runs the storyboard checks before any voice or picture exists. It tries a normal, a faster and a slower reading. Only the scenes with a problem go back to the writer, at most twice, and the writer returns only the groups it changed. Too little movement is reported together with the faults of a scene, so one correction can settle both. A correction that breaks a scene is dropped, and the next request says why. A remaining question about timing waits for the real recording. A structural fault stops the job before artwork and voice work. The checks after the real voice are unchanged.
 
 ## Writing rules
 

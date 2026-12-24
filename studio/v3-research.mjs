@@ -65,7 +65,7 @@ export function verifyPacket(raw,merged){
  return {sources:accepted,coverage,lessons,claims,...(unsupported.length?{unsupported}:{}),excluded:merged.sources.filter(s=>!accepted.some(a=>a.id===s.id)).map(s=>({source:s,verdict:map.get(s.id)})),limits:'Two separate agent passes, not a guarantee of truth. Search action logs do not necessarily expose full fetched pages. Review actual source links; no private CTR/retention, no platform-wide trend rank inferred.'};
 }
 export async function bounded(tasks,limit){
- insist(Number.isInteger(limit)&&limit>=1&&limit<=3,'Invalid task concurrency');
+ insist(Number.isInteger(limit)&&limit>=1&&limit<=4,'Invalid task concurrency');
  let cursor=0;const result=[],errors=[];
  await Promise.all(Array.from({length:Math.min(limit,tasks.length)},async()=>{for(;;){const i=cursor++;if(i>=tasks.length)return;try{result[i]=await tasks[i]()}catch(e){errors.push(e)}}}));
  if(errors.length)throw Error(errors.map(e=>e.message).join('; '));return result;

@@ -101,7 +101,8 @@ export function fitLayout(board,index,anchors){
  }
  return fitted;
 }
-export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
+// opening:false checks a later part of an episode on its own.
+export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{opening=true}={}){
  const used=new Map(plan.assets.map(a=>[a.id,a])),sources=new Set(sourceIds),report=[];
  const art=id=>{const a=resolveAsset(index,id,['character-cutout'],true),m=anchors[id];insist(a.alpha&&m&&m.sha256===a.sha256,'Missing verified pose anchor: '+id);
  for(const k of ['anchorX','anchorY','visibleHeight','left','right','top','bottom'])insist(Number.isFinite(m[k]),'Invalid anchor '+id);
@@ -254,7 +255,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
    cursor=Math.max(cursor,end);
   }
   const motionCoverage=activeFrames/n,maxIdleFrames=maxGap(events);
-  insist(maxIdleFrames<=180,'Static gap over 6s (camera excluded): '+out.id+' lasts '+(n/30).toFixed(1)+'s and changes only at '+(events.slice(1,-1).map(f=>(f/30).toFixed(1)+'s').join(', ')||'no point')+'. Split the beat or anchor another pose change or reveal inside the gap');
+  insist(maxIdleFrames<=180,'Static gap over 6s (camera excluded): '+out.id+' lasts '+(n/30).toFixed(1)+'s and '+(events.length>2?'changes only at '+events.slice(1,-1).map(f=>(f/30).toFixed(1)+'s').join(', '):'nothing changes inside it')+'. Split the beat or anchor another pose change or reveal inside the gap');
   if(n>=75&&!changes.some(frame=>frame>0&&frame<n))still.push(out.id+' ('+(n/30).toFixed(1)+'s)');
   if(maxIdleFrames>120)layoutWarnings.add('Long hold. Check pacing against the spoken phrase.');
   if(distinct)staticRun=0;
@@ -316,7 +317,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[]){
   }
  }
  }
- if(board.scenes[0].groups[0].beats[0].motion?.template!=='signature')problems.push('Opening must use signature template');
+ if(opening&&board.scenes[0].groups[0].beats[0].motion?.template!=='signature')problems.push('Opening must use signature template');
  if(still.length)problems.push('Beat 2.5s+ needs a timed visual change: '+still.join(', ')+'. An action anchored to the opening words of its beat lands at time zero and does not count. In each listed beat anchor a pose change or reveal to a later phrase, or split the beat.');
  // Name the scenes, so a repair does not rewrite the ones that are fine.
  if(problems.length)throw Object.assign(Error(problems.join(' | ')),{scenes:output.scenes.filter((s,i)=>s.beats.some(b=>problems.some(p=>p.includes(b.id)))||(!i&&problems.some(p=>p.startsWith('Opening ')))).map(s=>s.id)});

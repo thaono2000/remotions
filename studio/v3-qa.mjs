@@ -77,9 +77,14 @@ export function estimateActivity(plan,fps=3){
  return {activeFraction:mean(scores),scenes:plan.scenes.map(s=>({scene:s.id,activeFraction:mean(scores.filter(x=>x.frame>=s.from&&x.frame<s.from+s.duration))}))};
 }
 export function requireActivity(plan,minFraction=.22){
- const {activeFraction,scenes}=estimateActivity(plan),pct=x=>(100*x).toFixed(0)+'%';
- insist(activeFraction>=minFraction,'Predicted picture activity '+pct(activeFraction)+' is below '+pct(minFraction)+' ('+scenes.map(s=>s.scene+' '+pct(s.activeFraction)).join(', ')+'). '+activityNote);
+ const {activeFraction,scenes}=estimateActivity(plan);
+ const low=scenes.filter(s=>s.activeFraction<minFraction).map(s=>s.scene);
+ if(!(activeFraction>=minFraction))throw Object.assign(Error(lowActivity(activeFraction,scenes,minFraction)),{scenes:low});
  return activeFraction;
+}
+export function lowActivity(activeFraction,scenes,minFraction=.22){
+ const pct=x=>(100*x).toFixed(0)+'%';
+ return 'Predicted picture activity '+pct(activeFraction)+' is below '+pct(minFraction)+' ('+scenes.map(s=>s.scene+' '+pct(s.activeFraction)).join(', ')+'). '+activityNote;
 }
 export const activityNote='The finished video is decoded and at least 20% of its third-of-a-second steps must visibly change. A pose change alone is too small to count. What counts: a cut to another background or composition, a 1 to 1.5 second push-in or pan toward the thing being named, a prop travelling, an insert or data panel appearing. Tie each one to the spoken idea.';
 export function inspectRenderedVideo(file,plan){

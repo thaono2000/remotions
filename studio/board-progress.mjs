@@ -61,6 +61,13 @@ export function stepProgress(dir,d,plan,engine){
   const done=fs.existsSync(path.join(work,'result.json'))?4:parts.filter(n=>fs.existsSync(path.join(work,n+'.json'))).length;
   return {percent:share(done,4),label:done<3?`Đã tìm ${done}/3 nhóm nguồn`:done===3?'Đủ 3 nhóm nguồn · đang kiểm chứng':'Đã kiểm chứng nguồn'};
  }
+ if(stage==='WRITING'){
+  // Long episodes are written in parts: outline, chapters, one edit, scenes.
+  const work=path.join(dir,'factory/writing'),total=read(path.join(work,'parts.json'))?.value?.total,files=names(work);
+  if(!total)return null;
+  const n=re=>files.filter(f=>re.test(f)).length,half=(total-2)/2,told=n(/^narration-\d+\.json$/),edited=n(/^edit\.json$/),shown=n(/^scenes-\d+-checked\.json$/);
+  return {percent:share(1+told+edited+shown,total+1),label:told<half?`Đã viết ${told}/${half} chương`:!edited?`Đủ ${half} chương · đang ghép cho liền mạch`:shown<half?`Đã phân cảnh ${shown}/${half} phần`:'Đang duyệt thử toàn bộ cảnh'};
+ }
  if(stage==='ASSETS_AND_VOICE'&&groups.length){
   const total=d.draft.assets?.length??0,drawn=total?pictures(dir,d.draft):0,spoken=voices(dir,groups);
   return {percent:share(drawn+spoken,total+groups.length),label:`${total?`Hình ${drawn}/${total} · `:''}Giọng đọc ${spoken}/${groups.length}`};

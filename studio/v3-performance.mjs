@@ -18,5 +18,7 @@ export function renderThreads(c={},{cores=os.cpus().length,memory=availableMemor
  return choice(c.renderConcurrency,1,8)??clamp(Math.min(Math.floor(cores/2),Math.floor(memory/2**30)),2,5);
 }
 export const researchThreads=(c={})=>choice(c.researchConcurrency,1,3)??3;
+// Chapters of a long episode that are written at the same time.
+export const writingThreads=(c={})=>choice(c.writingConcurrency,1,4)??4;
 // GPT draws elsewhere, so the voice model has the memory to itself.
 export const drawWhileSpeaking=(c={})=>typeof c.parallelLocalStages==='boolean'?c.parallelLocalStages:c.imageProvider==='gpt';

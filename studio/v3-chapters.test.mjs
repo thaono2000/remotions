@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {mergeGroups,splitScenes,validateOutline,applyEdit,polishScenes,writeByChapters} from './v3-chapters.mjs';
+import {validateDraft} from './factory-core.mjs';
+
+const sha='a'.repeat(64),project={schemaVersion:1,id:'T',fps:30,size:[1920,1080]},req={minutes:5,humor:'balanced',keyword:'Fixture'};
+const cutout=(id,identity,pose)=>({id,category:'character-cutout',identity,pose,styleFamily:'M-meme-cutout',width:1024,height:1536,alpha:true,path:id+'.png',sha256:sha,status:'approved'});
+const places=Array.from({length:9},(_,i)=>'bg_room_'+(i+1));
+const catalog=[cutout('host_idle','news-host','idle'),cutout('host_talk','news-host','talk'),cutout('host_surprised','news-host','surprised'),cutout('nora_idle','nora','idle'),cutout('nora_worried','nora','worried'),
+ ...places.map(id=>({id,category:'background',styleFamily:'P-painterly-environment',width:1672,height:941,alpha:false,path:id+'.png',sha256:sha,status:'approved'}))];
+const index=new Map(catalog.map(a=>[a.id,a])),measure=ids=>Object.fromEntries([...ids].map(id=>[id,{left:200,right:824,top:60,bottom:1500,anchorX:512,anchorY:1500,visibleHeight:1440,sha256:index.get(id).sha256}]));
+const source=(id,url,platform='News')=>({id,platform,kind:'reporting',publisher:id,url,title:'Report',eventDate:'2026-12-01',observedAt:'2026-12-02T00:00:00Z',note:'Fixture',verification:{status:'corroborated'}});
+const evidence={sources:[source('N1','https://a.example/x'),source('N2','https://b.example/x')],claims:[{text:'A fact',kind:'fact',sourceIds:['N1']}],lessons:[],coverage:['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(p=>({platform:p,status:p==='News'?'indexed':'unavailable',note:'Fixture'}))};
+const phases=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'],ids=phases.map((_,i)=>'G0'+(i+1)),opening='Who signs for one small box?';
+const quotes={setup:{group:'G02',quote:'the paper needs its own suitcase'},decision:{group:'G07',quote:'Nora keeps the box at home'},payoff:{group:'G08',quote:'the suitcase was the cargo all along'}};
+const outline=()=>({title:'Fixture',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
+ story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,score:9-i/2,reason:'Lý do'}))},
+ groups:ids.map(id=>({id,words:90,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
+ assets:[{id:'bg_unused',category:'background',referenceId:'bg_room_1',prompt:'An empty hall'}],
+ scenes:ids.map((id,i)=>({id:'SC0'+(i+1),groups:[id],backgrounds:[places[i],places[i+1]],cast:[{role:'host',assets:['host_idle']},{role:'nora',assets:['nora_idle']}],props:[],staging:'A room'}))});
+// Six numbered sentences of about fifteen words; every beat gets one of them.
+const ordinals=['first','second','third','fourth','fifth','sixth'];
+const sentence=(id,k)=>`Then the ${ordinals[k]} clerk of ${id} walks slowly over and quietly opens another heavy drawer`;
+const narration=id=>[id==='G01'?`What—WHAT?! ${opening} Alright, let's cure that brain rot.`:'',...ordinals.map((_,k)=>sentence(id,k)+'.'),...Object.values(quotes).filter(q=>q.group===id).map(q=>'In the end '+q.quote+'.')].filter(Boolean).join(' ');
+const group=id=>({id,en:narration(id),vi:'Lời đọc tiếng Việt',direction:'Calm',sourceIds:['N1']});
+const push=phrase=>({kind:'reframe',scale:1.1,phrase,seconds:1.5,reason:'toward the named thing'}),pose=(role,asset,phrase,extra={})=>({kind:'pose',role,asset,phrase,reason:'reaction to the words',...extra});
+const shot=(k,phrase,background,actions,template='explain')=>({id:'B0'+k,phrase,meaning:'Fixture',background,title:'TITLE',props:[],overlays:[],
+ actors:[{role:'host',asset:'host_idle',x:.27,ground:.92,height:.62},{role:'nora',asset:'nora_idle',x:.7,ground:.92,height:.6}],motion:{template,cutReason:'New place for the next clerk',actions}});
+const beats=(id,[a,b])=>{
+ const opening=id==='G01',list=opening?[shot(0,'',a,[pose('host','host_surprised','What What',{wordOffset:1}),push('signs for one'),pose('host','host_talk','cure that brain')],'signature')]:[];
+ ordinals.forEach((o,k)=>list.push(shot(k+1,k||opening?`Then the ${o} clerk`:'',k%2?b:a,[push(`${o} clerk of`),pose('nora','nora_worried','quietly opens another')])));
+ const quote=Object.values(quotes).find(q=>q.group===id);
+ if(quote)list.push(shot(7,'In the end',a,[push('the end'),pose('host','host_talk',quote.quote.split(' ').slice(-2).join(' '))]));
+ return list;
+};
+const scene=s=>({id:s.id,groups:s.groups.map(id=>({id,beats:beats(id,s.backgrounds)}))});
+const asked=prompt=>[...outline().scenes].filter(s=>new RegExp('^Direct the scenes [^.]*\\b'+s.id+'\\b','m').test(prompt));
+function writer({slow=false,fail=()=>false}={}){
+ const calls=[],state={active:0,peak:0};
+ return {calls,state,ask:async(name,prompt)=>{
+  calls.push(name);state.active++;state.peak=Math.max(state.peak,state.active);
+  try{
+   if(slow)await new Promise(r=>setTimeout(r,5));
+   if(fail(name))throw Error('allowance used up');
+   if(name==='outline')return outline();
+   if(name.startsWith('narration'))return {groups:/^Write the narration of groups ([^.]*) only/m.exec(prompt)[1].split(', ').map(group)};
+   if(name==='edit')return {groups:[],story:{cues:[{group:'G02',quote:'the paper needs',sound:'paper rustle'}]}};
+   return {scenes:asked(prompt).map(scene)};
+  }finally{state.active--}
+ }};
+}
+const write=(work,ask,extra={})=>writeByChapters({req,evidence,catalog,describe:l=>l.map(a=>({id:a.id})),project,measure,ask,work,policy:'',artRules:'',sceneRules:'',...extra});
+const sandbox=async fn=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'chapters-'));try{await fn(dir)}finally{fs.rmSync(dir,{recursive:true,force:true})}};
+
+test('scenes are split into balanced, consecutive parts',()=>{
+ const o=outline(),parts=splitScenes(o);assert.deepEqual(parts.map(p=>p.length),[2,2,2,2]);assert.deepEqual(parts.flat(),o.scenes);
+ o.groups[0].words=160;o.groups[1].words=160;const uneven=splitScenes(o);assert.equal(uneven.length,4);assert.deepEqual(uneven.flat(),o.scenes);assert(uneven.every(p=>p.length));
+ assert.deepEqual(splitScenes({...o,scenes:o.scenes.slice(0,2)}).map(p=>p.length),[1,1]);
+});
+test('an outline must settle the key sentences, places, cast and length',()=>{
+ const check=change=>{const o=outline();change(o);return validateOutline(o,{req,evidence,catalog})};
+ check(()=>{});
+ assert.throws(()=>check(o=>{o.groups[3].words=20}),/words of G04/);
+ assert.throws(()=>check(o=>{for(const g of o.groups)g.words=60}),/5 minutes need about 725/);
+ assert.throws(()=>check(o=>{o.scenes[1].cast.pop()}),/Show nora in the scene of G02/);
+ assert.throws(()=>check(o=>{for(const s of o.scenes)s.backgrounds=['bg_room_1']}),/different backgrounds/);
+ assert.throws(()=>check(o=>{o.groups[2].sourceIds=['N9']}),/usable source ID in G03/);
+ assert.throws(()=>check(o=>{o.scenes.reverse()}),/every group once, in order/);
+});
+test('chapters and scenes are written at the same time and joined into one valid draft',()=>sandbox(async work=>{
+ const w=writer({slow:true}),d=await write(work,w.ask);
+ validateDraft(d,catalog);
+ assert.deepEqual(w.calls.filter(n=>!/^(narration|scenes)/.test(n)),['outline','edit']);assert.equal(w.calls.length,10);assert.equal(w.state.peak,4);
+ assert.deepEqual(d.script.groups.map(g=>g.id),ids);assert.deepEqual(d.scenes.map(s=>s.id),outline().scenes.map(s=>s.id));
+ assert.deepEqual(d.assets,[],'a picture no scene uses is not drawn');assert.equal(d.script.story.cues.length,1);
+ const again=writer();assert.deepEqual(await write(work,again.ask),d);assert.deepEqual(again.calls,[]);
+}));
+test('a stopped job keeps its finished chapters and asks only for the missing one',()=>sandbox(async work=>{
+ const w=writer({fail:n=>n==='narration-3'});await assert.rejects(write(work,w.ask),/allowance used up/);
+ const next=writer();await write(work,next.ask);
+ assert.deepEqual(next.calls.filter(n=>n==='outline'||n.startsWith('narration')),['narration-3']);
+}));
+test('only the scene with a problem is written again, before any voice exists',()=>sandbox(async work=>{
+ const w=writer(),ask=async(name,prompt)=>{
+  const answer=await w.ask(name,prompt);
+  if(name==='scenes-3')answer.scenes[1].groups[0].beats[2].motion.actions=[];
+  if(name==='scenes-3-fix-1'){assert.match(prompt,/G06-B03/);return {scenes:[scene(outline().scenes[5])]}}
+  return answer;
+ };
+ const d=await write(work,ask);validateDraft(d,catalog);assert.deepEqual(w.calls.filter(n=>n.includes('fix')),['scenes-3-fix-1']);
+ assert.equal(d.scenes[5].groups[0].beats[2].motion.actions.length,2);
+}));
+test('a repair that breaks a scene is dropped; an open timing question waits for the voice',async()=>{
+ const o=outline(),plan=[o.scenes[1]],bad=scene(plan[0]);bad.groups[0].beats[2].motion.actions=[];
+ const draft={sources:evidence.sources,assets:[],script:{story:null,groups:[group('G02')]},scenes:[bad]};
+ const polish=(ask,structure)=>polishScenes({draft,ask,name:'part',rules:'',assets:[],index,project,measure,opening:false,structure});
+ const broken=structuredClone(bad);broken.groups[0].beats[0].background='missing';
+ assert.deepEqual(await polish(async()=>({scenes:[broken]}),l=>l[0].groups[0].beats[0].background==='missing'?[{scene:'SC02',message:'Missing background'}]:[]),[bad]);
+ assert.deepEqual(await polish(async()=>{throw Error('allowance used up')}),[bad]);
+ await assert.rejects(polish(async()=>({scenes:[bad]}),()=>[{scene:'SC02',message:'Missing background'}]),/still invalid: SC02/);
+});
+test('a repair that settles the faults is kept even if the part still needs more movement',async()=>{
+ const o=outline(),plan=[o.scenes[1],o.scenes[2]],quiet=s=>{const x=scene(s);for(const b of x.groups[0].beats)b.motion.actions=b.motion.actions.filter(a=>a.kind!=='reframe');return x};
+ const bad=quiet(plan[0]),other=quiet(plan[1]);bad.groups[0].beats[2].motion.actions=[];
+ const fixed=quiet(plan[0]),prompts=[],draft={sources:evidence.sources,assets:[],script:{story:null,groups:[group('G02'),group('G03')]},scenes:[bad,other]};
+ const done=await polishScenes({draft,name:'part',rules:'',assets:[],index,project,measure,opening:false,ask:async(_,p)=>{prompts.push(p);if(prompts.length>1)throw Error('allowance used up');return {scenes:[fixed]}}});
+ assert.match(prompts[0],/G02-B03/);assert.match(prompts[0],/Predicted picture activity/,'both findings reach the writer together');
+ assert.deepEqual(done,[fixed,other]);
+});
+test('a correction holds only the changed groups',()=>{
+ const own=[{id:'SC01',groups:[{id:'G01',beats:[1]},{id:'G02',beats:[2]}]}];
+ assert.deepEqual(mergeGroups(own,[{id:'SC01',groups:[{id:'G02',beats:[3]}]}]),[{id:'SC01',groups:[{id:'G01',beats:[1]},{id:'G02',beats:[3]}]}]);
+ assert.throws(()=>mergeGroups(own,[{id:'SC01',groups:[{id:'G09',beats:[3]}]}]),/changed the groups/);
+ assert.throws(()=>mergeGroups(own,[{id:'SC02',groups:[{id:'G02',beats:[3]}]}]),/not listed/);
+});
+test('the editor may smooth the text but not add a number or lose a key sentence',()=>{
+ const groups=ids.map(group),citable=new Set(['N1']),edit=(id,en)=>applyEdit(groups,{groups:[{id,en,vi:'Câu đã sửa'}],story:{cues:[]}},{outline:outline(),req,citable});
+ const smooth=narration('G03').replace('Then the first clerk','So the first clerk');assert.equal(edit('G03',smooth).groups[2].en,smooth);
+ assert.throws(()=>edit('G03',smooth+' It took 47 days.'),/new number/);
+ assert.throws(()=>edit('G07',narration('G03')),/quote the narration in G07/);
+ assert.throws(()=>edit('G01',narration('G02')),/signature/);
+ assert.throws(()=>edit('G03',smooth+' '+smooth),/changes the length/);
+});

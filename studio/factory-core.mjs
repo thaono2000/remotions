@@ -9,6 +9,24 @@ export function request(b){
  insist(!dailyBrief||dailyBrief.title.trim()===b.keyword.trim(),'Daily brief keyword mismatch');
  return {engineVersion:3,...(dailyBrief?{dailyBrief}:{}),...(b.preferredPublisher?{preferredPublisher:preferredDomain(b.preferredPublisher)}:{}),keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
 }
+// Shared by the whole draft and by the parts of one that is written in chapters.
+export function knownAssets(requested,catalog){
+ insist(Array.isArray(requested)&&requested.length<=35,'Invalid missing asset list');
+ const known=new Map(catalog.map(a=>[a.id,a]));
+ for(const a of requested){safeId(a.id);insist(!known.has(a.id),'Duplicate asset '+a.id);insist(['character-cutout','background','prop'].includes(a.category),'Unsupported generated asset type');text(a.prompt,3000);
+ insist(known.has(a.referenceId),'Missing actual reference '+a.referenceId);
+ if(a.category==='character-cutout'){safeId(a.identity);safeId(a.pose);insist(a.identity!=='news-host','Reuse approved Host; never regenerate it');insist(['M-meme-cutout','R-illustrated','M-large-head'].includes(a.styleFamily),'Wrong style');const ref=known.get(a.referenceId);insist(ref.category==='character-cutout'||ref.category==='scene-composite'||ref.category==='scene-derived','Wrong reference category');if(ref.identity===a.identity)insist(ref.styleFamily===a.styleFamily,'Identity family drift')}
+ known.set(a.id,a);
+ }
+ return known;
+}
+export function validateGroupText(g,citable){text(g.en,3500);text(g.vi,4500);text(g.direction,5000);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
+export function validateSceneBeats(s,known){
+ for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,5000);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay');insist(b.motion&&Array.isArray(b.motion.actions),'Missing V3 semantic motion actions');for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(known.has(a.asset),'Missing motion pose');if(a.kind==='walk')insist(Array.isArray(a.assets)&&a.assets.every(id=>known.has(id))&&known.has(a.endAsset),'Missing walk artwork')}}}
+}
+export function reserveHost(s,known){
+ for(const g of s.groups)for(const b of g.beats)for(const a of b.actors??[])insist((a.role==='host')===(known.get(a.asset).identity==='news-host'),'Reserve host role for the approved presenter in '+g.id);
+}
 export function validateDraft(d,catalog){
  insist(d&&typeof d==='object','Draft object required');
  text(d.title,240);text(d.period,120);text(d.summary,6000);text(d.description,6000);text(d.thumbnailConcept,5000);
@@ -25,25 +43,17 @@ export function validateDraft(d,catalog){
  const groups=validateScript(d.script);insist(groups.length<=80,'Too many narration groups');
  insist(/^What[—–-]\s*WHAT\?!/i.test(groups[0].en)&&/let['’]s cure that brain rot\b/i.test(groups[0].en),'Missing signature');
  if(d.script.story)insist(/^What—WHAT\?!/.test(groups[0].en)&&/Alright, let['’]s cure that brain rot\./.test(groups[0].en),'Keep the exact What—WHAT?! and Alright signature');
- for(const g of groups){text(g.en,3500);text(g.vi,4500);text(g.direction,5000);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
+ for(const g of groups)validateGroupText(g,citable);
  insist(Array.isArray(d.lessons)&&d.lessons.length<=20,'Channel lessons required (empty if unavailable)');
  for(const l of d.lessons){insist(ids.has(l.sourceId),'Channel lesson lacks source');text(l.lesson,20000);text(l.limit,20000)}
- insist(Array.isArray(d.assets)&&d.assets.length<=35,'Invalid missing asset list');
- const known=new Map(catalog.map(a=>[a.id,a]));
- for(const a of d.assets){safeId(a.id);insist(!known.has(a.id),'Duplicate asset '+a.id);insist(['character-cutout','background','prop'].includes(a.category),'Unsupported generated asset type');text(a.prompt,3000);
- insist(known.has(a.referenceId),'Missing actual reference '+a.referenceId);
- if(a.category==='character-cutout'){safeId(a.identity);safeId(a.pose);insist(a.identity!=='news-host','Reuse approved Host; never regenerate it');insist(['M-meme-cutout','R-illustrated','M-large-head'].includes(a.styleFamily),'Wrong style');const ref=known.get(a.referenceId);insist(ref.category==='character-cutout'||ref.category==='scene-composite'||ref.category==='scene-derived','Wrong reference category');if(ref.identity===a.identity)insist(ref.styleFamily===a.styleFamily,'Identity family drift')}
- known.set(a.id,a);
- }
+ const known=knownAssets(d.assets,catalog);
  insist(Array.isArray(d.scenes)&&d.scenes.length>0&&d.scenes.length<=80,'Missing scenes');
  const sequence=d.scenes.flatMap(s=>s.groups.map(g=>g.id));insist(JSON.stringify(sequence)===JSON.stringify(groups.map(g=>g.id)),'Scene group order must match narration');
- for(const s of d.scenes)for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,5000);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay');insist(b.motion&&Array.isArray(b.motion.actions),'Missing V3 semantic motion actions');for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(known.has(a.asset),'Missing motion pose');if(a.kind==='walk')insist(Array.isArray(a.assets)&&a.assets.every(id=>known.has(id))&&known.has(a.endAsset),'Missing walk artwork')}}}
+ for(const s of d.scenes)validateSceneBeats(s,known);
  const first=d.scenes[0].groups[0].beats[0];insist((first.actors??[]).some(a=>catalog.some(x=>x.id===a.asset&&x.identity==='news-host')),'Signature must use actual approved Host');
  if(d.script.story){
   insist(first.motion.template==='signature'&&first.actors.some(a=>a.role==='host'&&known.get(a.asset).identity==='news-host'),'Start with canonical host in signature');
-  for(const s of d.scenes)for(const g of s.groups)for(const b of g.beats)for(const a of b.actors??[]){
-   insist((a.role==='host')===(known.get(a.asset).identity==='news-host'),'Reserve host role for the approved presenter in '+g.id);
-  }
+  for(const s of d.scenes)reserveHost(s,known);
  }
  return d;
 }
@@ -76,11 +86,21 @@ export function stagingProblems(scenes,requested=[]){
  });
  return problems;
 }
-export function validatePlan(d,req){
+export function checkPanels(scenes){
+ for(const s of scenes)for(const g of s.groups)g.beats.forEach((b,i)=>{
+  const panels=(b.motion?.actions??[]).filter(a=>['card','data-bars','timeline-steps','flow-map'].includes(a.kind)).length,name='beat '+(i+1)+' of '+g.id;
+  insist(panels<=1,'Only one card or data panel fits in a beat; split '+name);
+  insist(!panels||b.motion.template!=='analogy','An analogy beat shows objects, not a panel; change the template or move the panel out of '+name);
+ });
+}
+export function requireVietnamese(lines){
  // Short lines may hold only common accents, so the special letters are looked
  // for in the whole text and any accented vowel is enough for one line.
- const lines=[d.summary,...d.script.groups.map(g=>g.vi)].map(x=>String(x??'').normalize('NFC')),vietnamese=/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i,accented=/[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ\u1ea0-\u1ef9]/i;
- insist(vietnamese.test(lines.join(' '))&&lines.every(x=>accented.test(x)),'summary and every vi field must be written in Vietnamese');
+ const all=lines.map(x=>String(x??'').normalize('NFC')),vietnamese=/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i,accented=/[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ\u1ea0-\u1ef9]/i;
+ insist(vietnamese.test(all.join(' '))&&all.every(x=>accented.test(x)),'summary and every vi field must be written in Vietnamese');
+}
+export function validatePlan(d,req){
+ requireVietnamese([d.summary,...d.script.groups.map(g=>g.vi)]);
  const requested=(d.assets??[]).length,limit=maximumNewAssets(req.minutes);
  insist(requested<=limit,'The draft requests '+requested+' new images; the limit is '+limit+'. Remove at least '+(requested-limit)+' from assets and update every scene that used them: reuse catalog artwork and existing Host poses, reuse one new background in several beats, and drop minor props, extra characters and extra poses');
  const used=d.scenes.flatMap(s=>s.groups.flatMap(g=>g.beats.map(b=>b.background))),count=new Map();
@@ -88,11 +108,7 @@ export function validatePlan(d,req){
  const need=minimumSettings(req.minutes),[top,most]=[...count].sort((a,b)=>b[1]-a[1])[0];
  insist(count.size>=need,'Use at least '+need+' different backgrounds; the scenes use '+count.size+'. Request new background assets and place them where the narration changes subject');
  insist(most<=Math.ceil(used.length/2),'Background '+top+' fills '+most+' of '+used.length+' beats; keep each background to half or less');
- for(const s of d.scenes)for(const g of s.groups)g.beats.forEach((b,i)=>{
-  const panels=(b.motion?.actions??[]).filter(a=>['card','data-bars','timeline-steps','flow-map'].includes(a.kind)).length,name='beat '+(i+1)+' of '+g.id;
-  insist(panels<=1,'Only one card or data panel fits in a beat; split '+name);
-  insist(!panels||b.motion.template!=='analogy','An analogy beat shows objects, not a panel; change the template or move the panel out of '+name);
- });
+ checkPanels(d.scenes);
  const staging=stagingProblems(d.scenes,d.assets);insist(!staging.length,staging.join(' | '));
  const beats=d.scenes.flatMap(s=>s.groups.flatMap(g=>g.beats));
  if(beats.every(b=>b.motion)){
@@ -184,7 +200,7 @@ export function speechAnchors(beats,words,duration){
 export function buildBoard(d,align,audio){
  const missing=[];
  const board={scenes:d.scenes.map(s=>({...s,groups:s.groups.map(g=>{
-  let beats;try{beats=speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000)}catch(e){missing.push(s.id+' '+g.id+': '+e.message);return g}
+  let beats;try{beats=speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000)}catch(e){missing.push({scene:s.id,text:s.id+' '+g.id+': '+e.message});return g}
   // The shared legacy planner checks a top-left rectangle. V3 resolves the
   // actual floor/hand positions after loading the measured pose anchors.
   return {...g,beats:beats.map(b=>({...b,props:(b.props??[]).map(p=>{
@@ -193,6 +209,7 @@ export function buildBoard(d,align,audio){
    return p;
   })}))};
  })}))};
- insist(!missing.length,missing.join(' | '));return board;
+ if(missing.length)throw Object.assign(Error(missing.map(x=>x.text).join(' | ')),{scenes:[...new Set(missing.map(x=>x.scene))]});
+ return board;
 }
 export function approveReview(expected,received,confirmed){insist(confirmed===true&&typeof expected==='string'&&/^[a-f0-9]{64}$/.test(expected)&&received===expected,'Review changed or explicit approval missing');return true}

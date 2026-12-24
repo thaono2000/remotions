@@ -28,6 +28,15 @@ test('new poses wait for the first pose, finished pictures are reused',()=>sandb
  const again=await prepareArtwork(tmp,f,d,assets,config,{draw});
  assert.equal(calls.length,2);assert.deepEqual(again.records,first.records);
 }));
+test('changing who draws keeps the finished pictures in both directions',()=>sandbox(async(tmp,f,assets)=>{
+ const workflow='studio/comfy/cutout.workflow.json';
+ let calls=0;const draw=async(c,a,r,file,dest)=>{calls++;png(dest);return {provider:'gpt',license:'fixture'}},d={assets:[person('worried','idle'),person('idle','style')]};
+ const both={...config,localImageWorkflowAudited:true,imageLicenseEvidence:'fixture',cutoutWorkflow:workflow,backgroundWorkflow:workflow};
+ const first=await prepareArtwork(tmp,f,d,assets,both,{draw});
+ // ComfyUI is not running here: a picture that had to be drawn again would fail.
+ const local=await prepareArtwork(tmp,f,d,assets,{...both,imageProvider:'comfyui',comfyUrl:'http://127.0.0.1:9',comfyPath:null},{draw});
+ assert.equal(calls,2);assert.equal(local.serviceChecked,false);assert.deepEqual(local.records,first.records);
+}));
 test('a failed picture is retried once, then stops the job without leftovers',()=>sandbox(async(tmp,f,assets)=>{
  let tries=0;const flaky=async(c,a,r,file,dest)=>{if(!tries++)throw Error('busy');png(dest);return {provider:'gpt'}};
  await prepareArtwork(tmp,f,{assets:[person('idle','style')]},assets,config,{draw:flaky});assert.equal(tries,2);

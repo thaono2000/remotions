@@ -106,18 +106,21 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  function pipeline(){
   const d=data,current=stageIndex(d),done=d.stage==='COMPLETED'&&d.final;
   const at=d.scenes.find(s=>s.media==='rendering');
-  const processing=d.stage==='REVIEW_RENDER'||d.stage==='PRODUCING'||d.stage==='RENDER_REPAIR';
-  const assembled=d.scenes.filter(x=>['built','cache'].includes(x.media)).length;
+  const running=d.active&&!d.error&&!done&&current!==7;
+  const percent=running&&d.progress?d.progress.percent:null;
   const seen=d.scenes.filter(x=>mark(x)==='seen').length;
   const total=d.scenes.length;
   const elapsed=d.started&&(d.active||d.finished)?Math.max(0,((d.active?Date.now():Date.parse(d.finished))-Date.parse(d.started))/1000):null;
-  const state=d.error?'Bị chặn':done?'Đã xuất':current===7?'Chờ duyệt':d.active?'Đang chạy':'Đã dừng';
+  const state=d.error?'Bị chặn':done?'Đã xuất':current===7?'Chờ duyệt':d.active?'Đang chạy'+(percent!=null?' · '+percent+'%':''):'Đã dừng';
   q('.rb-heading').innerHTML=`<div class="rb-line"><h3>Tiến độ sản xuất</h3><span class="rb-state ${d.error?'fail':d.active?'run':done?'done':'hold'}">${state}</span>
   <small>${elapsed!=null?'Thời gian chạy '+clock(elapsed)+' · ':''}${h(d.updated?.slice(0,10))}</small></div>
   <div class="rb-caption">${h(d.error||[steps[current]?.[0]||d.stage,at?'Lệnh dựng gần nhất · '+at.id:current===7?'Kiểm tra các cảnh trước khi xuất bản chính thức':d.message].join(' · '))}</div>`;
-  if(total&&(processing||current===7||done)){
-   const count=done?total:processing?assembled:seen;
-   const label=done?'Đã xuất':processing?'Đã dựng hoặc dùng lại':'Đã xem';
+  if(running){
+   const step='Bước '+(current+1)+'/'+steps.length;
+   q('.rb-heading').insertAdjacentHTML('beforeend',`<div class="rb-progress">${percent!=null?`<progress aria-label="Tiến độ của bước đang chạy" max="100" value="${percent}"></progress><b>${percent}%</b>`:''}<small>${h((current<0?'':step+' · ')+(d.progress?.label||'Đang xử lý · bước này không đếm được %'))}</small></div>`);
+  }else if(total&&(current===7||done)){
+   const count=done?total:seen;
+   const label=done?'Đã xuất':'Đã xem';
    q('.rb-heading').insertAdjacentHTML('beforeend',`<div class="rb-progress"><progress aria-label="${label}" max="${total}" value="${count}"></progress><small>${label} ${count}/${total} cảnh</small></div>`);
   }
   q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>{
@@ -127,7 +130,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    const meta=[null,d.sources.length?d.sources.length+' nguồn':null,d.scenes.length?d.scenes.length+' cảnh':null,null,null,d.qa?.shotCount?d.qa.shotCount+' góc máy':null,
     d.preview?'Có bản xem trước':null,d.approved?'Đã duyệt':null,d.final?'Có bản xuất':null][i];
    return `<button class="rb-node ${flag} ${step===i?'selected':''}" data-step="${i}" aria-pressed="${step===i}">
-    <span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${meta||desc}</em><strong>${current<0&&!done?'Chưa xác định':flags[flag]}${since?' · '+h(since):''}</strong></button>`;
+    <span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${meta||desc}</em><strong>${current<0&&!done?'Chưa xác định':flags[flag]}${flag==='run'&&percent!=null?' · '+percent+'%':''}${since?' · '+h(since):''}</strong></button>`;
   }).join('');
  }
  function tiles(){
@@ -212,7 +215,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     step=sceneId?null:Math.max(0,stageIndex(d));last='';
    }
    if(follow&&!sceneId)step=Math.max(0,stageIndex(d));
-   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.scenes.map(s=>[s.id,s.media])]);
+   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.scenes.map(s=>[s.id,s.media])]);
    data=d;
    if(last!==signature){last=signature;draw()}
    else if(d.active)q('.rb-heading small').textContent='Thời gian chạy '+clock(Math.max(0,(Date.now()-Date.parse(d.started))/1000))+' · '+d.updated.slice(0,10);

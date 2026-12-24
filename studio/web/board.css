@@ -81,6 +81,7 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb-progress progress::-webkit-progress-bar{background:#243c4d}
 .rb-progress progress::-webkit-progress-value{background:var(--mint)}
 .rb-progress progress::-moz-progress-bar{background:var(--mint)}
+.rb-progress b{color:var(--mint);font-size:20px}
 .rb-progress small{font-weight:600;color:var(--mint);font-size:12px}
 .rb .rb-node.fail{border-color:var(--rose);background:#382328}
 @media(min-width:921px) and (max-height:810px){.rb .rb-node{padding:9px 13px;gap:3px}.rb-flow,.rb-scenes{padding:14px}.rb-tiles{grid-template-columns:repeat(6,1fr)}.rb-caption{margin:4px 0 11px}.rb-progress{margin-bottom:10px}.rb-top{padding:9px 16px}}

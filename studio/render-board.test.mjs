@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {request} from './factory-core.mjs';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {addProgress,paintedBy,stepProgress} from './board-progress.mjs';
+import {fingerprint,sceneKey} from './v3-cache.mjs';
 import {boardSnapshot,recordStages,topicKeyword,trendingBrief} from './render-board.mjs';
 const stages=[];
 const part=recordStages(stages,'RESEARCH: Start\nREVI',1);
@@ -52,4 +56,53 @@ for(const name of reported){
 }
 item.evidence.length=1;
 assert.equal(trendingBrief({topicId:item.id,keyword:item.title},research),null);
+// Progress counts finished files, whoever started the run.
+const box=fs.mkdtempSync(path.join(os.tmpdir(),'board-')),put=(p,v='{}',at)=>{
+ const f=path.join(box,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof v==='string'?v:JSON.stringify(v));
+ if(at)fs.utimesSync(f,at,at);
+};
+try{
+ const at=(stage,more={})=>({...d,...more,status:{stage,updatedAt:new Date(5e12).toISOString()}});
+ const step=(x,p)=>stepProgress(box,x,p,['engine']);
+ assert.equal(step(at('WRITING')),null);
+ assert.equal(step(at('RESEARCH')).percent,0);
+ put('factory/research-v3/news.json');put('factory/research-v3/social.json');
+ assert.deepEqual(step(at('RESEARCH')),{percent:50,label:'Đã tìm 2/3 nhóm nguồn'});
+ const making=at('ASSETS_AND_VOICE',{draft:{...d.draft,assets:[{id:'bg_a'},{id:'bg_a-b'}]}});
+ put('factory/image-cache/bg_a-b-'+'0'.repeat(20)+'.json');
+ const inputs={script:{a:1},voice:{b:1},pron:[]};
+ put('script.json',inputs.script);put('voice.config.json',inputs.voice);put('pronunciation.json',inputs.pron);
+ put('audio/manifest.json',{inputFingerprint:'previous script',groups:{G1:{},G2:{},G3:{}}});
+ assert.equal(step(making).label,'Hình 1/2 · Giọng đọc 0/3');
+ put('audio/manifest.json',{inputFingerprint:fingerprint({...inputs,purpose:'factory-draft'}),groups:{G1:{}}});
+ assert.deepEqual(step(making),{percent:40,label:'Hình 1/2 · Giọng đọc 1/3'});
+ // One recording was made again after a complete alignment; old results do not count for it.
+ put('factory/alignment.json','{}',200);put('factory/alignment-cache/'+'a'.repeat(64)+'.json','[]',100);
+ for(const [n,t] of [[1,100],[2,100],[3,300]])put('audio/G'+n+'.wav','',t);
+ assert.equal(step(at('ALIGNMENT')).label,'Đã khớp 2/3 đoạn lời');
+ put('factory/alignment-cache/'+'b'.repeat(64)+'.json','[]',400);
+ assert.equal(step(at('ALIGNMENT')).percent,99);
+ const drawn={assets:[],scenes:scenes.map((s,i)=>({id:s.id,from:0,duration:[60,30,10][i],beats:[]}))};
+ drawn.scenes.forEach((s,i)=>s.beats=[{background:'b'+i,actors:[],props:[],overlays:[],motion:{actions:[]}}]);
+ drawn.assets=drawn.scenes.map((s,i)=>({path:'b'+i}));
+ const finish=(i,scale,t)=>{const key=sceneKey(drawn.scenes[i],drawn,scale,['engine']),dir='renders/scene-cache-'+(scale===1?'1080p/':'540p/');put(dir+key+'.mp4','x');put(dir+key+'.json',{key},t)};
+ finish(0,.5,100);
+ const render=step(at('REVIEW_RENDER'),drawn);
+ assert.equal(render.percent,60);
+ assert.deepEqual(render.scenes,{S1:'cache',S2:'rendering',S3:'waiting'});
+ finish(1,.5,6e9);finish(2,.5,6e9);
+ assert.equal(step(at('REVIEW_RENDER'),drawn).percent,99);
+ assert.equal(step(at('REVIEW_RENDER'),drawn).scenes.S2,'built');
+ assert.equal(step(at('PRODUCING'),drawn).percent,0);
+ put('timeline.json','{}',100);put('factory/render-qa-before-repair.json','{}',200);
+ assert.equal(step(at('RENDER_REPAIR'),drawn),null);
+ put('timeline.json','{}',300);
+ assert.equal(step(at('RENDER_REPAIR'),drawn).percent,99);
+ const idle={active:false,scenes:[]};
+ assert.equal(addProgress(idle,box,at('RESEARCH'),null,box),idle);
+ assert.equal(idle.progress,undefined);
+ assert.equal(addProgress({active:true,scenes:[]},box,at('REVIEW_RENDER'),{scenes:[{}]},box).progress,null);
+}finally{fs.rmSync(box,{recursive:true,force:true})}
+// The scene cache key must use the same files as the Factory.
+assert.ok(factory.includes("function visualEngine(){\n return ["+paintedBy.map(p=>"'"+p+"'").join(',')+"].map(p=>digest(file(p)));"));
 console.log('PASS render board stage boundaries, scene mapping, worker isolation, review identity and Trending leads');

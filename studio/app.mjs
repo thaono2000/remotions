@@ -10,6 +10,8 @@ import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from 
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
 import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
+import {addProgress} from './board-progress.mjs';
+import {readTimings} from './v3-timing.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {publishers} from './news.mjs';
 import {listStock,stockDir} from './v3-research-store.mjs';
@@ -171,14 +173,20 @@ const server=http.createServer(async(req,res)=>{
         insist(d.request.engineVersion===3,'Chỉ hỗ trợ tập Factory V3');
         let plan=null;
         const dir=episodeDir(id),timeline=path.join(dir,'timeline.json');
-        const record=d.review?.inputs.find(x=>x.path==='studio/projects/'+id+'/timeline.json');
-        if(record||!d.review&&['REVIEW_RENDER','RENDER_REPAIR'].includes(d.status.stage)&&fs.existsSync(timeline)){
+        const worker=factoryWorker();
+        // While a draft is drawn again, its earlier review names the old timeline.
+        const drawing=worker.running&&worker.id===id&&['REVIEW_RENDER','RENDER_REPAIR'].includes(d.status.stage);
+        const record=!drawing&&d.review?.inputs.find(x=>x.path==='studio/projects/'+id+'/timeline.json');
+        if(record||(drawing||!d.review)&&['REVIEW_RENDER','RENDER_REPAIR'].includes(d.status.stage)&&fs.existsSync(timeline)){
           const bytes=fs.readFileSync(contained(dir,timeline));
           if(record)insist(crypto.createHash('sha256').update(bytes).digest('hex')===record.sha256,'Timeline đã thay đổi. Hãy kiểm tra lại bản duyệt.');
           plan=JSON.parse(bytes);
           insist(plan.episode===id&&plan.fps===30,'Timeline khác tập hoặc sai tốc độ khung hình');
         }
-        const view=boardSnapshot(d,factoryWorker(),job,plan);
+        const view=boardSnapshot(d,worker,job,plan);
+        // A run from the command line has no dashboard job; its stage times are on disk.
+        if(!view.stages.length)view.stages=(readTimings(path.join(dir,'factory')).at(-1)?.stages??[]).map(s=>({stage:s.name,at:s.at}));
+        addProgress(view,dir,d,plan,ROOT);
         if(d.status.stage==='RESEARCH'&&!d.draft){
           const evidence=path.join(dir,'factory','evidence.json');
           view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);

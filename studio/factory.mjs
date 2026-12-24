@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {insist,safeId,assetIndex,planTimeline} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
-import {request,validateDraft,validatePlan,minimumSettings,maximumNewAssets,settingOf,stagingProblems,buildBoard,scriptWords,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
+import {request,validateDraft,validatePlan,minimumSettings,maximumNewAssets,settingOf,stagingProblems,buildBoard,scriptWords,respellAnchors,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
 import {run,read,digest,localConfig,agent,generateImage,generateGptImage,gptImagePrompt,imageProvider} from './factory-providers.mjs';
 import {doctor,validateImageWorkflows,startImageService} from './factory-doctor.mjs';
 import {handPoint} from '../packages/example/src/studio-v3/motion.mjs';
@@ -341,11 +341,12 @@ async function prepare(id,req){
  saveDirection({stage:'speech',ending,blocking:ending.blocking});
  insist(!ending.blocking,ending.id+': '+ending.message);
  // Checked as heard above; from here the script's own spelling is used.
- words=Object.fromEntries(d.script.groups.map(g=>[g.id,scriptWords(g.en,words[g.id])]));
+ const heard=words;words=Object.fromEntries(d.script.groups.map(g=>[g.id,scriptWords(g.en,heard[g.id])]));
  const projectInput=read(path.join(p,'project.json'));
  let board,plan,motionReport,scenes=d.scenes,directorQA;
  const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:motionInstructions(),draft:d,words,audio,index:pictureList(index)});
  if(fs.existsSync(repairedFile)){const saved=read(repairedFile);if(saved.key===repairKey)scenes=saved.scenes}
+ scenes=respellAnchors(scenes,words,heard);
  const compileScenes=selected=>{
   const revised={...d,scenes:selected};validateDraft(revised,assets);
   const staging=stagingProblems(selected,d.assets);insist(!staging.length,staging.join(' | '));
@@ -382,6 +383,8 @@ async function prepare(id,req){
    // Trouble in a scene this answer may not touch is left to the next attempt.
    try{compileScenes(replaceAffectedScenes(current,x.scenes,own))}catch(e){if(!e.scenes?.length||e.scenes.some(id=>own.includes(id)))throw e}
   }});
+  // Kept at once: a later stop, such as a used-up allowance, does not lose it.
+  write(repairedFile,{key:repairKey,scenes:replaceAffectedScenes(current,fix.scenes,affected.map(s=>s.id))});
   return fix.scenes;
  };
  ({scenes,board,timeline:plan,report:motionReport}=directScenes(scenes,{compile:compileScenes,audit,repair}));

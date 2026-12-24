@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {scriptWords,buildBoard} from './factory-core.mjs';
+import {scriptWords,buildBoard,respellAnchors} from './factory-core.mjs';
 import {directScenes} from './v3-director.mjs';
 import {phraseFrame} from './v3-motion.mjs';
 
@@ -73,4 +73,11 @@ def load_model(*a, **k):
   assert.ok(words.every((w,k)=>!k||w.start>=words[k-1].start));
  }
  fs.rmSync(dir,{recursive:true,force:true});
+});
+test('anchors quoting a misheard word move to the script word at that time',()=>{
+ const was=heard('Why Titan rules and is it law'),words=scriptWords('Why tighten rules and is it law',was);
+ const beat=(phrase,actions=[])=>({phrase,motion:{actions}}),scenes=[{id:'SC01',groups:[{id:'G01',beats:[beat(''),beat('Why Titan rules',[{kind:'pose',phrase:'Titan rules'},{kind:'flow-map',phrase:'',items:[{phrase:'is it law'}]}]),beat('never spoken')]}]}];
+ const beats=respellAnchors(scenes,{G01:words},{G01:was})[0].groups[0].beats;
+ assert.deepEqual(beats.map(b=>b.phrase),['','Why tighten rules','never spoken']);
+ assert.equal(beats[1].motion.actions[0].phrase,'tighten rules');assert.equal(beats[1].motion.actions[1].items[0].phrase,'is it law');
 });

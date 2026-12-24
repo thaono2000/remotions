@@ -158,6 +158,21 @@ export function scriptWords(en,words,limit=8){
  }
  return out;
 }
+// Scenes repaired before scriptWords() quote what Whisper heard, "Titan" for
+// "tighten". Such a phrase becomes the script words spoken at the same time.
+export function respellAnchors(scenes,words,heard){
+ const list=w=>w.flatMap(x=>tokens(x.word).map(token=>({token,at:x.start}))),find=(ts,needle)=>{const hits=[];for(let i=0;i<=ts.length-needle.length;i++)if(needle.every((t,j)=>ts[i+j].token===t))hits.push(i);return hits};
+ return scenes.map(s=>({...s,groups:s.groups.map(g=>{
+  const now=list(words[g.id]),old=list(heard[g.id]);
+  const fix=x=>{
+   const needle=typeof x.phrase==='string'?tokens(x.phrase):[];if(!needle.length||find(now,needle).length)return x;
+   const hits=find(old,needle);if(hits.length!==1)return x;
+   const from=old[hits[0]].at,to=old[hits[0]+needle.length-1].at,same=words[g.id].filter(w=>w.start>=from&&w.start<=to);
+   return same.length?{...x,phrase:same.map(w=>w.word.trim()).join(' ')}:x;
+  };
+  return {...g,beats:g.beats.map(b=>({...fix(b),motion:{...b.motion,actions:b.motion.actions.map(a=>({...fix(a),...(a.items?{items:a.items.map(fix)}:{})}))}}))};
+ })}));
+}
 export function speechAnchors(beats,words,duration){
  insist(Array.isArray(words)&&words.length&&duration>0,'Actual word timing required');
  const ts=words.flatMap(w=>{insist(Number.isFinite(w.start)&&w.start>=0&&w.start<duration+.15,'Invalid word time');return tokens(w.word).map(token=>({token,start:w.start}))});

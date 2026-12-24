@@ -12,6 +12,7 @@ import {localConfig} from './factory-providers.mjs';
 import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
 import {addProgress} from './board-progress.mjs';
 import {readTimings} from './v3-timing.mjs';
+import {modelSettings,saveModelSettings} from './model-settings.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {publishers} from './news.mjs';
 import {listStock,stockDir} from './v3-research-store.mjs';
@@ -103,7 +104,7 @@ function sendFactoryMedia(req,res,file,type){
 }
 function factoryOverview(){
  const c=localConfig(ROOT),agentProvider=c.agentProvider==='claude'?'claude':'codex',imageProvider=['gpt','comfyui'].find(x=>x===(c.imageProvider||'comfyui'))??null;
- return {episodes:factoryList(),worker:factoryWorker(),configuration:{agentProvider,imageProvider,...(agentProvider==='claude'?{claudeModel:String(c.claudeModel||'claude-opus-5-6')}:{}),includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ return {episodes:factoryList(),worker:factoryWorker(),models:modelSettings(c),configuration:{agentProvider,imageProvider,...(agentProvider==='claude'?{claudeModel:String(c.claudeModel||'claude-opus-5-6')}:{}),includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
@@ -240,6 +241,11 @@ const server=http.createServer(async(req,res)=>{
       const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
       job.keyword=input.keyword;
       return json(res,202,{id,job});
+    }
+    if(p==='/api/factory/models'){
+      // Research helpers read the file while they run, so a job keeps one setting throughout.
+      insist(!active&&!aheadChild&&!factoryWorker().running,'Đang có tác vụ chạy. Đợi xong rồi đổi model.');
+      return json(res,200,saveModelSettings(ROOT,b));
     }
     if(p==='/api/factory/resume'){
       insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);

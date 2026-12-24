@@ -290,12 +290,20 @@ function factoryUrl(id,r){return '/api/factory/media/'+encodeURIComponent(id)+'?
 function factoryMedia(id,r){const u=esc(factoryUrl(id,r)),label=esc(r.label),file=String(r.path);const view=/\.mp4$/i.test(file)?'<video controls class="preview" preload="metadata" src="'+u+'"></video>':/\.wav$/i.test(file)?'<audio controls preload="none" src="'+u+'"></audio>':/\.(png|jpe?g|webp)$/i.test(file)?'<img loading="lazy" class="preview" src="'+u+'" alt="'+label+'">':'<p class="muted">Publication / report file</p>';return '<article class="panel factory-media"><h3>'+label+'</h3>'+view+'<small>'+esc(r.candidate?'New review candidate':r.category||'Actual output')+'</small><p><a href="'+u+'" download="'+esc(file.split('/').pop())+'">Download</a></p></article>'}
 // An older dashboard process or a mistyped image provider leaves a provider
 // unknown. Say so, and keep every requirement visible, instead of guessing.
+function modelPanel(m){
+ const intro='<div class="panel" id="model-panel">'+title('Model sản xuất video','Áp dụng cho video tạo mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.');
+ if(!m)return intro+'<p class="muted">Khởi động lại dashboard để chọn model tại đây.</p></div>';
+ const pick=(name,label,list,value)=>'<label>'+label+'<select name="'+name+'">'+(list.some(x=>x.value===value)?'':'<option value="" selected disabled>Chưa rõ — hãy chọn</option>')+
+  list.map(x=>'<option value="'+esc(x.value)+'" '+(x.value===value?'selected':'')+' '+(x.blocked?'disabled':'')+'>'+esc(x.label+(x.blocked?' — '+x.blocked:''))+'</option>').join('')+'</select></label>';
+ return intro+'<form id="model-form" class="form"><div class="row">'+pick('writer','Tìm nguồn, viết kịch bản, phân cảnh, soát nội dung',m.writers,m.writer)+pick('artist','Vẽ hình mới',m.artists,m.artist)+'</div>'+
+  '<div class="fixed">Giọng đọc <strong>Ryan · trên máy</strong></div><button type="submit" class="primary" '+buttonsDisabled()+'>Lưu model</button> <small id="model-status" role="status">'+(isRunning()?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'')+'</small></form></div>';
+}
 function backendPanel(c){
  const unknown='Chưa rõ — kiểm tra cấu hình hoặc khởi động lại dashboard',codex=c.agentProvider!=='claude'||c.imageProvider==='gpt',comfy=c.imageProvider!=='gpt';
  const writer={claude:'Claude · '+c.claudeModel,codex:'Codex (đăng nhập ChatGPT)'}[c.agentProvider]??unknown,artist={gpt:'GPT · công cụ ảnh của Codex',comfyui:'ComfyUI trên máy'}[c.imageProvider]??unknown;
  const row=(l,v)=>'<div class="fixed">'+esc(l)+' <strong>'+esc(v)+'</strong></div>',ready=[...(codex?[['Xác nhận hạn mức Codex / ChatGPT',c.includedCodexQuota]]:[]),...(comfy?[['Workflow ComfyUI vẽ theo ảnh mẫu',c.localArtworkConfigured]]:[]),['Khớp lời đọc trên máy (Whisper)',c.localAlignmentConfigured],['Bằng chứng quyền sử dụng',c.rightsRecorded],...(c.imageProvider==='gpt'?[['Cơ sở quyền dùng ảnh GPT',c.gptArtworkRightsRecorded]]:[])];
  return '<div class="panel"><h2>Backend readiness</h2><p class="muted">Thiết lập một lần. Các trạng thái dưới đây chỉ là cấu hình, không khẳng định backend đã chạy thành công.</p>'+row('Nghiên cứu, viết kịch bản, đạo diễn, QA',writer)+row('Vẽ hình mới',artist)+ready.map(([l,v])=>row(l,v?'Đã cấu hình':'Cần thiết lập')).join('')+
-  (c.imageProvider==='gpt'?'<p class="muted">Vẽ bằng GPT dùng hạn mức ChatGPT/Codex và gửi ảnh mẫu tới OpenAI.</p>':'')+'<p class="muted">Ảnh mới mỗi bản nháp: tối đa 8 cho video đến 1 phút, thêm 3 cho mỗi phút tiếp theo (tính cả phút lẻ), không quá 20.</p><p class="muted">Đổi AI trong studio/factory.local.json (agentProvider, imageProvider). Không dùng API key hay paid API fallback. Studio không kiểm tra được hạn mức còn lại hay cài đặt thanh toán của tài khoản. X, TikTok và Truth Social có thể chỉ truy cập được qua kết quả công khai lập chỉ mục.</p><button id="factory-refresh">Refresh status</button></div>';
+  (c.imageProvider==='gpt'?'<p class="muted">Vẽ bằng GPT dùng hạn mức ChatGPT/Codex và gửi ảnh mẫu tới OpenAI.</p>':'')+'<p class="muted">Ảnh mới mỗi bản nháp: tối đa 8 cho video đến 1 phút, thêm 3 cho mỗi phút tiếp theo (tính cả phút lẻ), không quá 20.</p><p class="muted">Không dùng API key hay paid API fallback. Studio không kiểm tra được hạn mức còn lại hay cài đặt thanh toán của tài khoản. X, TikTok và Truth Social có thể chỉ truy cập được qua kết quả công khai lập chỉ mục.</p><button id="factory-refresh">Refresh status</button></div>';
 }
 function startTopic(topic){
  productionBoard(null,topic).catch(e=>notice(e.message));
@@ -334,7 +342,7 @@ async function productionBoard(preferred,topic=null,created=null){
 function factoryPage(){
  const stateF=factoryState||{episodes:[],configuration:{}},d=factoryEpisode,r=d?.review,c=stateF.configuration;
  $('content').innerHTML='<div class="panel factory-hero"><div class="eyebrow">FACTORY V3 · KEYWORD → REVIEW → VIDEO</div><p id="factory-live" class="muted"></p><button id="open-board" class="primary">Phòng sản xuất</button><h2>Tạo video tự động</h2><p class="muted">Nhập một từ khóa. Studio tìm nguồn, viết nội dung, tái sử dụng Host, tạo artwork còn thiếu, gọi Ryan và dựng bản nháp. Bạn duyệt một lần trước khi xuất 1080p.</p><form id="factory-form" class="form"><label>Từ khóa / nội dung cần làm<input name="keyword" required maxlength="300" placeholder="Ví dụ: Trump latest political controversy"></label><div class="row"><label>Thời lượng mục tiêu<select name="minutes"><option value="0.75">Pilot 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label></div><div class="actions">'+['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div>'+fixedRows()+'<button class="primary" type="submit" '+buttonsDisabled()+'>Research &amp; Generate</button></form></div>'+
- backendPanel(c)+
+ modelPanel(stateF.models)+backendPanel(c)+
  '<div class="panel"><h2>Production jobs</h2>'+stateF.episodes.map(e=>'<div class="episode"><div><strong>'+esc(e.request.keyword)+'</strong><br><small>'+esc(e.id)+' · '+esc(e.status.stage)+'</small></div><button data-factory-id="'+esc(e.id)+'">Mở</button></div>').join('')+(stateF.episodes.length?'':'<p class="muted">Chưa có job.</p>')+'</div><div id="factory-detail"></div>';
  form('factory-form',async e=>{
   const f=e.currentTarget,button=f.querySelector('button[type=submit]');
@@ -347,6 +355,11 @@ function factoryPage(){
  });
  bind('open-board',()=>productionBoard());
  bind('factory-refresh',()=>navigate('Factory'));
+ if($('model-form'))form('model-form',async e=>{
+  await post('/api/factory/models',Object.fromEntries(new FormData(e.currentTarget)));
+  await navigate('Factory');
+  $('model-status').textContent='Đã lưu.';
+ });
  document.querySelectorAll('[data-factory-id]').forEach(b=>b.onclick=()=>{factorySelected=b.dataset.factoryId;navigate('Factory')});
  if(!d)return;
  const area=$('factory-detail'),s=d.status;

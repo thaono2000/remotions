@@ -9,7 +9,7 @@ New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once
 
 ## Choosing the AI providers
 
-Set both in the git-ignored `studio/factory.local.json`. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
+Choose the writer model and the artist on the Factory page under "Model sản xuất video". Saving changes only `agentProvider`, `claudeModel` and `imageProvider` in the git-ignored `studio/factory.local.json`, and is refused while a job runs; you can also edit that file by hand. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
 
 | Setting | Value | Does the work | Needs |
 | --- | --- | --- | --- |

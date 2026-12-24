@@ -39,7 +39,7 @@ test('one panel per beat is checked before any voice or artwork is made',()=>{
 test('a draft with hardly any movement is sent back before artwork and voice',()=>{
  const en='word '.repeat(110).trim(),req={minutes:.75};
  const draft=moves=>({summary:'Tóm tắt nội dung',script:{groups:[{en,vi:'Dự luật đang chờ ký'}]},scenes:[{groups:[{id:'G01',beats:Array.from({length:12},(_,i)=>({background:'abcd'[i%4],motion:{template:'narration',actions:i<moves?[{kind:'reframe',seconds:1.2}]:[{kind:'pose'}]}}))}]}]});
- assert.throws(()=>validatePlan(draft(0),req),/only about 7%.*Add about 7 more/);
+ assert.throws(()=>validatePlan(draft(0),req),/only about 9%.*Add about 5 more/);
  assert.ok(validatePlan(draft(7),req));
 });
 test('short phrases shorten the animation, never the reading time',()=>{

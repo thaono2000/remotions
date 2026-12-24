@@ -4,6 +4,8 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import wave
@@ -40,6 +42,39 @@ def wav_samples(path):
             raise ValueError("Empty or truncated WAV")
         return samples
 
+def tempo_factor(tempo, text, seconds):
+    """Slow parts are sped up more, always between the two limits."""
+    wanted = tempo["wordsPerMinute"] / (len(text.split()) / seconds * 60)
+    return round(min(tempo["max"], max(tempo["min"], wanted)), 2)
+
+def change_tempo(source, dest, factor):
+    # atempo keeps the pitch, so it is still the same voice.
+    with tempfile.NamedTemporaryFile(dir=dest.parent, suffix=".wav", delete=False) as f:
+        temp = Path(f.name)
+    try:
+        subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-v", "error", "-xerror", "-y", "-i", str(source), "-af", f"atempo={factor:.2f}",
+                        "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", "-map_metadata", "-1", "-fflags", "+bitexact", str(temp)], check=True)
+        count = wav_samples(temp)
+        temp.replace(dest)
+        return count
+    finally:
+        temp.unlink(missing_ok=True)
+
+def finish(root, group, tempo, natural, source, dest, old):
+    factor = tempo_factor(tempo, group["en"], natural["samples"] / 24000)
+    fingerprint = digest({"natural": natural["sha256"], "tempo": factor})
+    if old.get("fingerprint") == fingerprint and intact(dest, old):
+        return old
+    count = change_tempo(source, dest, factor)
+    return {**natural, "path": dest.relative_to(root).as_posix(), "sha256": sha_file(dest), "fingerprint": fingerprint,
+            "samples": count, "durationSeconds": count / 24000, "tempo": factor, "natural": natural}
+
+def intact(path, record):
+    try:
+        return path.is_file() and sha_file(path) == record.get("sha256") and wav_samples(path) == record.get("samples")
+    except (ValueError, OSError, wave.Error):
+        return False
+
 def main():
     if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--factory-draft"):
         raise SystemExit("Usage: voice.py EPISODE_DIR INPUT_FINGERPRINT [--factory-draft]")
@@ -62,6 +97,11 @@ def main():
         "ryan", "english", "local-mlx", 24000, "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"
     ):
         raise SystemExit("Only the selected local Ryan voice is supported")
+    tempo = config.get("tempo")
+    if tempo and not (0.8 <= tempo["min"] <= tempo["max"] <= 1.5 and 100 <= tempo["wordsPerMinute"] <= 220):
+        raise SystemExit("Voice tempo must stay between 0.8 and 1.5")
+    # The recording itself does not depend on the tempo and is kept.
+    recording = {k: v for k, v in config.items() if k != "tempo"}
     revision = config["revision"]
     if len(revision) != 40 or any(x not in "0123456789abcdef" for x in revision):
         raise SystemExit("Pin an exact model revision")
@@ -102,17 +142,26 @@ def main():
             instruction += "\nPronunciation guidance (do not read aloud): " + "; ".join(
                 entry["term"] + ": " + entry["guide"] for entry in relevant
             )
-        fp = digest({"text": group["en"], "instruction": instruction, "config": config, "runtime": manifest["runtime"]})
+        fp = digest({"text": group["en"], "instruction": instruction, "config": recording, "runtime": manifest["runtime"]})
         dest = output / (gid + ".wav")
         old = prior.get("groups", {}).get(gid, {})
-        if old.get("fingerprint") == fp and dest.is_file():
-            try:
-                if sha_file(dest) == old.get("sha256") and wav_samples(dest) == old.get("samples"):
-                    manifest["groups"][gid] = old
-                    print(gid + ": verified cache hit", flush=True)
-                    continue
-            except (ValueError, OSError, wave.Error):
-                pass
+        final = dest
+        if tempo:
+            # `audio/natural` holds what Ryan recorded; `audio` what is heard.
+            dest = output / "natural" / (gid + ".wav")
+            dest.parent.mkdir(exist_ok=True)
+        natural = old.get("natural", {}) if tempo else old
+        if tempo and not natural and old.get("fingerprint") == fp and intact(final, old):
+            shutil.copyfile(final, dest)
+            natural = old
+        if natural.get("fingerprint") == fp and intact(dest, natural):
+            entry = {**natural, "path": dest.relative_to(root).as_posix()}
+            if tempo:
+                entry = finish(root, group, tempo, entry, dest, final, old)
+            manifest["groups"][gid] = entry
+            write_json(manifest_path, manifest)
+            print(gid + ": verified cache hit", flush=True)
+            continue
         if model is None:
             model = load_model(model_path)
             supported = [str(s).lower() for s in model.get_supported_speakers()]
@@ -128,8 +177,8 @@ def main():
         peak = float(np.max(np.abs(samples)))
         if not 0.001 < peak < 1.0:
             raise SystemExit("Silent or clipping-risk audio: " + gid)
-        # Preserve the model's natural timing. No pitch shift, time stretch, EQ,
-        # compression, sentence trimming, or loudness masking in this stage.
+        # Preserve the model's natural timing here. The tempo is applied to a
+        # copy afterwards. No pitch shift, EQ, compression, sentence trimming, or loudness masking in this stage.
         pcm = np.rint(samples * 32767).astype("<i2")
         with tempfile.NamedTemporaryFile(dir=output, suffix=".wav", delete=False) as f:
             temp = Path(f.name)
@@ -143,13 +192,14 @@ def main():
             temp.replace(dest)
         finally:
             temp.unlink(missing_ok=True)
-        manifest["groups"][gid] = {
+        entry = {
             "path": dest.relative_to(root).as_posix(), "sha256": sha_file(dest),
             "fingerprint": fp, "sampleRate": 24000, "samples": count,
             "durationSeconds": count / 24000,
             "peakDbfs": round(20 * float(np.log10(peak)), 2),
             "status": "GENERATED_NOT_LISTENED",
         }
+        manifest["groups"][gid] = finish(root, group, tempo, entry, dest, final, {}) if tempo else entry
         # Persist each result for safe resume. An incomplete manifest cannot
         # satisfy measuredAudio(), which requires all current groups.
         write_json(manifest_path, manifest)

@@ -119,10 +119,10 @@ export function validatePlan(d,req){
  return d;
 }
 // Rough share of third-of-a-second steps that visibly change, before the voice
-// exists: 2.2 spoken words a second, a cut fills one step, a move every step.
+// exists: 2.6 spoken words a second, a cut fills one step, a move every step.
 export function draftPace(d,beats){
  const actions=beats.flatMap(b=>b.motion.actions??[]),count=kinds=>actions.filter(a=>kinds.includes(a.kind));
- const steps=3*d.script.groups.flatMap(g=>g.en.trim().split(/\s+/)).length/2.2;
+ const steps=3*d.script.groups.flatMap(g=>g.en.trim().split(/\s+/)).length/2.6;
  const moving=beats.flatMap(b=>(b.motion.actions??[]).filter(a=>['prop-transfer','walk'].includes(a.kind)||a.kind==='reframe'&&!(a.scale===1&&(b.camera?.scale??1)===1))).reduce((n,a)=>n+Math.min(3,Number(a.seconds)||.35),0);
  const changing=beats.length-1+3*moving+.5*count(['headline','card','data-bars','timeline-steps','flow-map']).length;
  return {share:changing/steps,missing:Math.ceil((.22*steps-changing)/3.6)};
@@ -138,7 +138,7 @@ export function draftStills(d){
   if(starts.includes(-1))continue;
   g.beats.forEach((b,i)=>{
    const from=starts[i],to=starts[i+1]??all.length,name='beat '+(i+1)+' of '+g.id;
-   const at=(b.motion.actions??[]).filter(a=>a.kind!=='reframe').flatMap(a=>[a,...(a.items??[]).filter(i=>i.phrase).map(i=>({...a,...i,kind:a.kind}))]).map(a=>{const k=find(all,a.phrase,from,to);return k<0?k:k+(a.wordOffset??0)+(a.kind==='pose'?0:Math.max(1,Math.round((Number(a.seconds)||.35)*2.2)))}).filter(k=>k>from&&k<to).sort((x,y)=>x-y);
+   const at=(b.motion.actions??[]).filter(a=>a.kind!=='reframe').flatMap(a=>[a,...(a.items??[]).filter(i=>i.phrase).map(i=>({...a,...i,kind:a.kind}))]).map(a=>{const k=find(all,a.phrase,from,to);return k<0?k:k+(a.wordOffset??0)+(a.kind==='pose'?0:Math.max(1,Math.round((Number(a.seconds)||.35)*2.6)))}).filter(k=>k>from&&k<to).sort((x,y)=>x-y);
    if(to-from>=6&&!at.length)return problems.push(name+' ('+(to-from)+' words) has no pose change, reveal or panel after its opening words; anchor one to a later phrase or split it');
    const stops=[from,...at,to],gap=Math.max(...stops.slice(1).map((v,k)=>v-stops[k]));
    if(gap>11)problems.push(name+' stays still for '+gap+' words; split it or add a pose change or reveal inside, at most 11 words apart');

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import {planTimeline} from './core.mjs';
 import {buildBoard,settingOf} from './factory-core.mjs';
 import {compileMotion,fitLayout} from './v3-motion.mjs';
@@ -29,6 +30,9 @@ export function actorIds(board){
 // Ryan's pace, measured on 24 recorded groups of three episodes (2026-12-24).
 // A group can be about a fifth faster or slower, so scenes must hold in all three.
 const paces=[['',1],['If Ryan reads faster: ',.85],['If Ryan reads slower: ',1.2]];
+// The same rule as tempo_factor() in voice.py.
+const {tempo}=JSON.parse(fs.readFileSync(new URL('./ryan.config.json',import.meta.url)));
+const faster=(words,seconds)=>tempo?Math.min(tempo.max,Math.max(tempo.min,tempo.wordsPerMinute/(words/seconds*60))):1;
 export function estimatedSpeech(groups,factor=1){
  const words={},audio={};
  for(const g of groups){
@@ -39,6 +43,7 @@ export function estimatedSpeech(groups,factor=1){
    at+=(spoken+(/[.!?]["”’)]*$/.test(word)?.45:/[,;:—–]$/.test(word)?.4:0))*factor;
    return {word:' '+word,start,end:start+spoken*factor,probability:1};
   });
+  const speed=faster(words[g.id].length,at);at/=speed;for(const w of words[g.id]){w.start/=speed;w.end/=speed}
   audio[g.id]={path:'estimate/'+g.id+'.wav',sampleRate:24000,samples:Math.max(800,Math.ceil(at*30)*800),sha256:'0'.repeat(64)};
  }
  return {words,audio};

@@ -6,6 +6,7 @@
   "language": "english",
   "backend": "local-mlx",
   "sampleRate": 24000,
+  "tempo": {"min": 1.1, "max": 1.25, "wordsPerMinute": 165},
   "style": "Natural General American English. Witty conversational history storyteller. Dynamic word stress, natural connected speech, short breath pauses and subtle character dialogue. Playful sarcasm, restrained serious passages. No shouting, impersonation or artificial pitch effects.",
   "approval": "Ryan identity selected; generated performance must be listened to and explicitly approved per episode.",
   "licenseReview": "Verify exact base model, MLX conversion and voice usage rights before publication."

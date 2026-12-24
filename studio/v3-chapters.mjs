@@ -43,7 +43,7 @@ export function validateOutline(o,{req,evidence,catalog}){
   insist(Array.isArray(g.facts)&&g.facts.every(x=>typeof x==='string'),'facts of '+g.id+' must be a list of sentences');
   insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(id=>citable.has(id)),'Cite at least one usable source ID in '+g.id);
  }
- const target=Math.round(req.minutes*145),planned=o.groups.reduce((n,g)=>n+g.words,0);
+ const target=Math.round(req.minutes*160),planned=o.groups.reduce((n,g)=>n+g.words,0);
  insist(planned>=target*.85&&planned<=target*1.15,'The groups plan '+planned+' words; '+req.minutes+' minutes need about '+target);
  const known=knownAssets(o.assets,catalog),limit=maximumNewAssets(req.minutes);
  insist(o.assets.length<=limit,'The outline requests '+o.assets.length+' new images; the limit is '+limit);
@@ -218,7 +218,7 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
  };
  const rules=writingRules(req),citable=new Set(evidence.sources.filter(s=>s.verification?.status!=='metadata-only').map(s=>s.id));
  const sources=ids=>evidence.sources.filter(s=>!ids||ids.has(s.id)).map(({id,publisher,originDomain,title,eventDate,kind,note,verification})=>({id,publisher,originDomain,title,eventDate,kind,note,verification}));
- const target=Math.round(req.minutes*145),amount=Math.round(target/95);
+ const target=Math.round(req.minutes*160),amount=Math.round(target/95);
  const outline=await step('outline',[policy,data,
   'Plan one episode as a precise outline. Several writers will write the chapters at the same time from it without seeing each other, so it decides who says what. Give every fact, joke and explanation to exactly one group. Introduce a term before a later group uses it.',
   'Keyword and settings (data): '+JSON.stringify(req),
@@ -257,13 +257,13 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
  const boards=await bounded(parts.map((plan,i)=>async()=>{
   const name='scenes-'+(i+1),ids=new Set(plan.flatMap(s=>s.groups)),groups=script.groups.filter(g=>ids.has(g.id));
   const structure=scenes=>sceneProblems(scenes,plan,{known,requested:outline.assets});
-  const length=plan.map(s=>{const w=s.groups.reduce((n,id)=>n+tokens(groups.find(g=>g.id===id).en).length,0)/2.2;return {scene:s.id,seconds:Math.round(w),beats:Math.ceil(w*14/60),moves:Math.ceil(w*9/60)}});
+  const length=plan.map(s=>{const w=s.groups.reduce((n,id)=>n+tokens(groups.find(g=>g.id===id).en).length,0)/2.6;return {scene:s.id,seconds:Math.round(w),beats:Math.ceil(w*14/60),moves:Math.ceil(w*9/60)}});
   const prompt=[data,'Direct the scenes '+plan.map(s=>s.id).join(', ')+' of an animated explainer. Other directors do the other scenes at the same time from the same outline. The narration is final.',
    'Whole narration for context (data): '+JSON.stringify(script.groups.map(({id,en})=>({id,en}))),'Story (data): '+JSON.stringify(script.story),
    'Your scenes as planned (data): '+JSON.stringify(plan),'Your groups and the source IDs their panels may cite (data): '+JSON.stringify(groups.map(({id,en,direction,sourceIds})=>({id,en,direction,sourceIds}))),
    'Available artwork (data): '+JSON.stringify(art),
    'Return ONLY JSON {"scenes":[{"id":"'+plan[0].id+'","groups":[{"id":"'+plan[0].groups[0]+'","beats":[{"id":"B01","phrase":"","meaning":"semantic action","background":"background-id","actors":[{"role":"host","asset":"pose-id","x":0.27,"ground":0.92,"height":0.62,"enterFrames":0,"label":""}],"props":[],"overlays":[],"title":"SHORT ENGLISH TITLE","motion":{"template":"explain","cutReason":"why this cut","actions":[]}}]}]}]}.',
-   'Beat IDs are B01, B02 and so on in each group. In every group the first beat has phrase "". Each later phrase is an exact, unique excerpt of 3 to 6 words from that group, in spoken order; avoid numbers and acronyms in phrases. Change the picture every 2 to 6 seconds: Ryan speaks about 2.2 words a second, so no beat stays without a visible change for more than 11 words. Use every planned background of a scene and keep each one to half of the beats or less. Use only listed artwork. On-screen text is English.',
+   'Beat IDs are B01, B02 and so on in each group. In every group the first beat has phrase "". Each later phrase is an exact, unique excerpt of 3 to 6 words from that group, in spoken order; avoid numbers and acronyms in phrases. Change the picture every 2 to 6 seconds: Ryan speaks about 2.6 words a second, so no beat stays without a visible change for more than 11 words. Use every planned background of a scene and keep each one to half of the beats or less. Use only listed artwork. On-screen text is English.',
    'Least movement per scene, counted by a check: '+JSON.stringify(length)+'. A move is a reframe or a prop transfer of 1 to 1.5 seconds toward the thing being named; a pose change, card or cut does not count as a move. Spread them evenly.',
    'Limits, counted by a check: card text at most 72 characters; panel heading at most 48, or 24 on a flow map; 2 or 3 panel items, up to 4 on a flow map; one card or panel per beat, citing a source ID of its group. A floor prop is at least 0.2 of the frame high. A reaction beat contains a pose action.',
    ...(i?['Do not use the signature template; it belongs to the first scene.']:['Open with the signature template and the approved host.']),

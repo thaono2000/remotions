@@ -30,10 +30,12 @@ test('good scenes pass, and a problem names its scene before any voice exists',(
  const lost=good();lost[1].phrase='words nobody says';assert.match(run(lost)[0].message,/Anchor not found/);
 });
 test('a scene that only holds at the normal pace is reported',()=>{
- // About five seconds without a change at the normal pace, over six when slower.
+ // Under six seconds without a change at the normal pace, over six when slower.
  const tight=good();tight[1].motion.actions=[pose('host_talk','second office')];
- const message=run(tight).map(x=>x.message).join(' ');
- assert.match(message,/reads slower|Predicted picture activity/);
+ const long=draft([]).script;long.groups[0].en=text.replace('number down','whole number down today');
+ const message=run(tight,{script:long}).map(x=>x.message).join(' ');
+ assert.match(message,/reads slower/);
+ const quick=estimatedSpeech(long.groups).audio.G01.samples;assert(quick/24000<text.split(' ').length/2.2,'the estimate includes the faster tempo');
 });
 test('pictures that are not drawn yet stand in without a hand position',()=>{
  const wanted=[{id:'maya_idle',category:'character-cutout',identity:'maya',pose:'idle',styleFamily:'M-meme-cutout',referenceId:'host_idle',prompt:'Maya'},{id:'maya_sad',category:'character-cutout',identity:'maya',pose:'sad',styleFamily:'M-meme-cutout',referenceId:'maya_idle',prompt:'Maya'},{id:'bg_new',category:'background',referenceId:'bg_a',prompt:'Office'},{id:'prop_ship',category:'prop',referenceId:'bg_a',prompt:'A steam ship'}];

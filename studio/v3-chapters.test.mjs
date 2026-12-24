@@ -64,7 +64,7 @@ test('an outline must settle the key sentences, places, cast and length',()=>{
  const check=change=>{const o=outline();change(o);return validateOutline(o,{req,evidence,catalog})};
  check(()=>{});
  assert.throws(()=>check(o=>{o.groups[3].words=20}),/words of G04/);
- assert.throws(()=>check(o=>{for(const g of o.groups)g.words=60}),/5 minutes need about 725/);
+ assert.throws(()=>check(o=>{for(const g of o.groups)g.words=60}),/5 minutes need about 800/);
  assert.throws(()=>check(o=>{o.scenes[1].cast.pop()}),/Show nora in the scene of G02/);
  assert.throws(()=>check(o=>{for(const s of o.scenes)s.backgrounds=['bg_room_1']}),/different backgrounds/);
  assert.throws(()=>check(o=>{o.groups[2].sourceIds=['N9']}),/usable source ID in G03/);

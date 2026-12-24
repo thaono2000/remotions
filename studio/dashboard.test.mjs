@@ -18,9 +18,9 @@ try{
  const js=await (await fetch(base+'/app.js')).text();assert.match(js,/Trending Research/);assert.match(js,/Channel Research/);assert.match(js,/content-idea/);assert.match(js,/Research &amp; Generate/);assert.match(js,/Approve &amp; Produce/);assert.match(js,/Apply targeted revision/);assert.match(js,/Factory V3/);
  const state=await (await fetch(base+'/api/state')).json();assert.ok(state.gallery.length>0);assert.ok(state.token);
  const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.worker.running,'boolean');assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
- assert.ok(factory.models.writers.some(x=>x.value===factory.models.writer));
+ assert.deepEqual(Object.keys(factory.models),['research','script','artwork','director']);assert.equal(typeof factory.modelsLocked,'boolean');
  // Refused before anything is written: this test uses the real configuration.
- const models=await fetch(base+'/api/factory/models',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({writer:'claude:unknown',artist:'gpt'})});
+ const models=await fetch(base+'/api/factory/models',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({step:'script',value:'claude:unknown'})});
  assert.equal(models.status,400);assert.match(await models.text(),/danh sách|Đang có tác vụ/);
  const research=await (await fetch(base+'/api/research')).json();assert.ok(research.channels.length>=5);assert.ok(Array.isArray(research.topics));assert.ok(Array.isArray(research.patterns));
  const daily=await (await fetch(base+'/api/research/daily')).json();

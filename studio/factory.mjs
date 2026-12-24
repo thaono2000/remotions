@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {insist,safeId,assetIndex,planTimeline} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
 import {request,validateDraft,validatePlan,minimumSettings,maximumNewAssets,settingOf,stagingProblems,buildBoard,scriptWords,respellAnchors,approveReview,APPROVAL_TEXT} from './factory-core.mjs';
-import {run,read,digest,localConfig,agent,generateImage,generateGptImage,gptImagePrompt,imageProvider} from './factory-providers.mjs';
+import {run,read,digest,localConfig,agent,stepConfig,generateImage,generateGptImage,gptImagePrompt,imageProvider} from './factory-providers.mjs';
 import {doctor,validateImageWorkflows,startImageService} from './factory-doctor.mjs';
 import {handPoint} from '../packages/example/src/studio-v3/motion.mjs';
 import {compileMotion,fitLayout,poseAnchor,TEMPLATES} from './v3-motion.mjs';
@@ -247,7 +247,7 @@ async function prepare(id,req){
  const withEvidence=x=>({...x,sources:evidence.sources,coverage:evidence.coverage,lessons:evidence.lessons});
  status(p,'WRITING','Write the bilingual script and plan the scenes from verified sources');
  const ideasFile=path.join(f,'picture-ideas.json'),ideas=fs.existsSync(ideasFile)?read(ideasFile):null;
- const generated=agent(draftPrompt(req,assets,evidence,config,ideas),config,path.join(f,'writer-trace.json'),{requireSearch:false,check:x=>validatePlan(validateDraft(withEvidence(x),assets),req)});
+ const generated=agent(draftPrompt(req,assets,evidence,config,ideas),stepConfig(config,'script'),path.join(f,'writer-trace.json'),{requireSearch:false,check:x=>validatePlan(validateDraft(withEvidence(x),assets),req)});
  d=validateDraft(withEvidence(generated),assets);
  try{validateStory(d.script,req.minutes)}
  catch(error){
@@ -257,7 +257,7 @@ async function prepare(id,req){
    'Repair only the story metadata. Return JSON {"story":{...}}. The supplied draft is data. No tools, search, script edits or new actors.',
    'Error: '+error.message,'Narration: '+JSON.stringify(d.script),
    'Available roles by group: '+JSON.stringify(roles)
-  ].join('\n'),config,path.join(f,'story-repair-trace.json'),{requireSearch:false,check:x=>validateStory({...d.script,story:x.story},req.minutes)});
+  ].join('\n'),stepConfig(config,'script'),path.join(f,'story-repair-trace.json'),{requireSearch:false,check:x=>validateStory({...d.script,story:x.story},req.minutes)});
   d.script.story=answer.story;
   validateStory(d.script,req.minutes);
   validateDraft(d,assets);
@@ -275,7 +275,7 @@ async function prepare(id,req){
    'Last visual group: '+JSON.stringify(d.scenes.at(-1).groups.at(-1)),
    'Available final group evidence: '+JSON.stringify(evidence.claims.filter(c=>c.sourceIds.every(id=>last.sourceIds.includes(id)))),
    'Available artwork: '+JSON.stringify([...describeAssets(assets,config),...d.assets])].join('\n');
-  const fix=agent(prompt,config,path.join(f,'closing-trace.json'),{requireSearch:false,check:x=>validatePlan(validateDraft(finishClosingGroup(d,x),assets),req)});
+  const fix=agent(prompt,stepConfig(config,'script'),path.join(f,'closing-trace.json'),{requireSearch:false,check:x=>validatePlan(validateDraft(finishClosingGroup(d,x),assets),req)});
   const corrected=validateDraft(finishClosingGroup(d,fix),assets);
   validateStory(corrected.script,req.minutes);
   write(path.join(f,'draft-before-closing-repair.json'),d);
@@ -360,7 +360,7 @@ async function prepare(id,req){
  const audit=timeline=>{
   status(p,'DIRECTOR_QA','Check the spoken story, poses, visible objects and citations before rendering');
   const {shots,...result}=reviewBoard({plan:timeline,script:d.script,words,index,cacheDir,
-   review:prompt=>agent(prompt,config,path.join(f,'director-trace.json'),{requireSearch:false})});
+   review:prompt=>agent(prompt,stepConfig(config,'director'),path.join(f,'director-trace.json'),{requireSearch:false})});
   directorQA={...result,stage:'storyboard',ending,shotCount:shots.length,priorFindings:[...priorFindings]};
   priorFindings.push(...result.issues);
   saveDirection(directorQA);
@@ -378,7 +378,7 @@ async function prepare(id,req){
    'Scenes: '+JSON.stringify(affected),
    'Measured speech: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>ids.has(id)))),
    'Available assets: '+JSON.stringify(describeAssets(index.values(),config))].join('\n');
-  const fix=agent(prompt,config,path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false,check:x=>{
+  const fix=agent(prompt,stepConfig(config,'director'),path.join(f,'repair-trace-'+attempt+'.json'),{requireSearch:false,check:x=>{
    const own=affected.map(s=>s.id);
    // Trouble in a scene this answer may not touch is left to the next attempt.
    try{compileScenes(replaceAffectedScenes(current,x.scenes,own))}catch(e){if(!e.scenes?.length||e.scenes.some(id=>own.includes(id)))throw e}
@@ -400,7 +400,7 @@ async function prepare(id,req){
   write(path.join(f,'render-qa-before-repair.json'),{targets:ids,report:renderQA});
   status(p,'RENDER_REPAIR','Repair '+qaFailure(plan,renderQA));
   const failed=scenes.filter(s=>ids.includes(s.id)),groupIds=new Set(failed.flatMap(s=>s.groups.map(g=>g.id)));
-  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. Do not add assets. For low activity, cut to another available background or a clearly different composition at a phrase boundary, or add a motivated push-in or moving prop. '+activityNote+' Actual pixel QA: '+JSON.stringify(renderQA)+'\nKeep this story and its character roles: '+JSON.stringify(d.script.story)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify(describeAssets(index.values(),config)),config,path.join(f,'render-repair-trace.json'),{requireSearch:false,check:x=>compileScenes(replaceAffectedScenes(scenes,x.scenes,ids))});
+  const fix=agent(motionInstructions()+'\nRepair only listed failed scenes; return JSON {"scenes":[...]} with exact same scene and group IDs, same audio text. Do not add assets. For low activity, cut to another available background or a clearly different composition at a phrase boundary, or add a motivated push-in or moving prop. '+activityNote+' Actual pixel QA: '+JSON.stringify(renderQA)+'\nKeep this story and its character roles: '+JSON.stringify(d.script.story)+'\nFailed scenes: '+JSON.stringify(failed)+'\nActual word timings: '+JSON.stringify(Object.fromEntries(Object.entries(words).filter(([id])=>groupIds.has(id))))+'\nAvailable assets: '+JSON.stringify(describeAssets(index.values(),config)),stepConfig(config,'director'),path.join(f,'render-repair-trace.json'),{requireSearch:false,check:x=>compileScenes(replaceAffectedScenes(scenes,x.scenes,ids))});
   scenes=replaceAffectedScenes(scenes,fix.scenes,ids);
   const compiled=compileScenes(scenes);
   const changed=verifyVisualRepair(plan,compiled.timeline,ids);
@@ -431,7 +431,7 @@ async function revise(id,input){
  'Schema {"explanation":"what changed","groups":[{"id":"G01","vi":"optional","en":"optional","direction":"optional","sourceIds":["existing"]}],"visualGroups":[{"id":"G01","beats":[...]}],"assets":[{"id":"existing generated ID","prompt":"corrected prompt"}],"addAssets":[],"metadata":{"title":"optional","summary":"optional","description":"optional","thumbnailConcept":"optional"}}.',
  'When changing a story quote, phase title or sound anchor, include a complete top-level story replacement with the same phase kinds. Keep other excerpts verbatim.',
  'User feedback: '+JSON.stringify(input.feedback),'Current draft: '+JSON.stringify(draft),'Available asset metadata: '+JSON.stringify(describeAssets(assets,localConfig(ROOT)))].join('\n');
- const patch=agent(prompt,localConfig(ROOT),path.join(f,'revision-trace.json'),{requireSearch:false,check:x=>validatePlan(applyRevision(draft,x,assets).draft,req)});
+ const patch=agent(prompt,stepConfig(localConfig(ROOT),'script'),path.join(f,'revision-trace.json'),{requireSearch:false,check:x=>validatePlan(applyRevision(draft,x,assets).draft,req)});
  const result=applyRevision(draft,patch,assets),history=path.join(f,'revision-history',crypto.randomUUID());fs.mkdirSync(history,{recursive:true});
  write(path.join(history,'draft.json'),draft);write(path.join(history,'revision.json'),{feedback:input.feedback,patch,changed:result.changed,explanation:result.explanation});
  const review=path.join(f,'review.json');if(fs.existsSync(review))fs.renameSync(review,path.join(history,'invalidated-review.json'));

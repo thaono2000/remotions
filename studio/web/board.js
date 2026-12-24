@@ -21,6 +21,20 @@ const steps=[
  ['Duyệt bản nháp','Kiểm tra toàn bộ tập',['REVIEW_READY']],
  ['Xuất 1080p','Ghép hình và âm thanh',['PRODUCING','COMPLETED']]
 ];
+// Which AI choice belongs to a step, or the fixed tool that does the work.
+const stepModel=[null,'research','script','artwork',null,'director'];
+const stepTool=['Không dùng AI',,,,'Whisper · trên máy',,'Remotion · trên máy','Bạn xem và duyệt','Remotion · trên máy'];
+function modelRow(i,models,locked,saved){
+ const step=stepModel[i],m=models?.[step];
+ if(!m)return '<div class="rb-model"><small>'+(step?'Khởi động lại dashboard để chọn model':stepTool[i])+'</small></div>';
+ const off=locked?'disabled title="Đang có tác vụ chạy. Đợi xong rồi đổi model."':'',now=m.options.find(x=>x.value===m.value);
+ const option=x=>`<option value="${h(x.value)}" ${x.value===m.value?'selected':''} ${x.blocked?'disabled':''}>${h(x.label+(x.blocked?' — '+x.blocked:''))}</option>`;
+ const unknown='<option value="?" selected disabled>Chưa rõ, hãy chọn</option>';
+ const groups=[...new Set(m.options.map(x=>x.group))].map(g=>`<optgroup label="${h(g)}">${m.options.filter(x=>x.group===g).map(option).join('')}</optgroup>`).join('');
+ const efforts=now?.efforts??[],effort=efforts.length?`<label>Mức <select data-effort="${step}" aria-label="Mức suy luận cho bước ${steps[i][0]}" ${off}>${m.effort&&!efforts.includes(m.effort)?unknown:''}<option value="" ${m.effort?'':'selected'}>Mặc định${now.usual?' ('+h(now.usual)+')':''}</option>${efforts.map(x=>`<option value="${x}" ${x===m.effort?'selected':''}>${x}</option>`).join('')}</select></label>`:'';
+ return `<div class="rb-model"><select data-model="${step}" aria-label="Model cho bước ${steps[i][0]}" ${off}>${now?'':unknown}${groups}</select>${effort}${saved===step?'<small role="status">✓ Đã lưu</small>':''}</div>`;
+}
+const modelHint=locked=>'<p class="rb-hint">'+(locked?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>';
 const statusText={waiting:'Chưa có video',rendering:'Đang xử lý',cache:'Dùng lại',built:'Đã dựng',preview:'Chờ xem',final:'Đã xuất',seen:'Đã xem',fix:'Cần sửa'};
 const flags={done:'Đã xong',idle:'Chưa tới',run:'Đang chạy',hold:'Chờ duyệt',fail:'Bị chặn',stop:'Đã dừng'};
 function stageIndex(d){
@@ -32,7 +46,7 @@ function stageIndex(d){
  return steps.findIndex(s=>s[2].includes(d.stage));
 }
 
-export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null}){
+export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,models=null,modelsLocked=false,saveModel=null}){
  const dialog=document.createElement('dialog');
  dialog.className='rb';
  dialog.setAttribute('aria-label','Phòng sản xuất V3');
@@ -51,13 +65,14 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  <div class="rb-inspect"></div><div class="rb-actions"></div></section></div>`;
  const q=sel=>dialog.querySelector(sel),error=q('.rb-error'),pick=q('.rb-top select'),filter=q('.rb-scenes select');
  const warn=m=>{error.hidden=!m;error.textContent=m};
- let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true;
+ let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null;
  function prepare(){
   dialog.classList.add('preparing');
   pick.replaceChildren(new Option(topic.title||'Tập mới từ Trending','new'));
   pick.disabled=true;
   q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Chọn cấu hình để tạo bản nháp. Bạn sẽ duyệt trước khi xuất 1080p.</div>';
-  q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<button class="rb-node idle" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>`).join('');
+  q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked);
+  if(q('.rb-launch'))return;
   const refs=(topic.articles||[]).filter(a=>/^https:\/\//i.test(a.url));
   const text=topic.title.slice(0,300);
   q('.rb-inspect').innerHTML=`<b class="rb-number">TRENDING · TẬP MỚI</b><h2>${h(text||'Chọn chủ đề')}</h2>
@@ -129,9 +144,9 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    const since=stamp?new Date(stamp.at).toLocaleTimeString('vi-VN'):null;
    const meta=[null,d.sources.length?d.sources.length+' nguồn':null,d.scenes.length?d.scenes.length+' cảnh':null,null,null,d.qa?.shotCount?d.qa.shotCount+' góc máy':null,
     d.preview?'Có bản xem trước':null,d.approved?'Đã duyệt':null,d.final?'Có bản xuất':null][i];
-   return `<button class="rb-node ${flag} ${step===i?'selected':''}" data-step="${i}" aria-pressed="${step===i}">
-    <span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${meta||desc}</em><strong>${current<0&&!done?'Chưa xác định':flags[flag]}${flag==='run'&&percent!=null?' · '+percent+'%':''}${since?' · '+h(since):''}</strong></button>`;
-  }).join('');
+   return `<div class="rb-node ${flag} ${step===i?'selected':''}"><button class="rb-open" data-step="${i}" aria-pressed="${step===i}">
+    <span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${meta||desc}</em><strong>${current<0&&!done?'Chưa xác định':flags[flag]}${flag==='run'&&percent!=null?' · '+percent+'%':''}${since?' · '+h(since):''}</strong></button>${modelRow(i,d.models,d.modelsLocked,savedStep)}</div>`;
+  }).join('')+modelHint(d.modelsLocked);
  }
  function tiles(){
   const scenes=data.scenes;
@@ -215,7 +230,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     step=sceneId?null:Math.max(0,stageIndex(d));last='';
    }
    if(follow&&!sceneId)step=Math.max(0,stageIndex(d));
-   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.scenes.map(s=>[s.id,s.media])]);
+   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.models,d.modelsLocked,d.scenes.map(s=>[s.id,s.media])]);
    data=d;
    if(last!==signature){last=signature;draw()}
    else if(d.active)q('.rb-heading small').textContent='Thời gian chạy '+clock(Math.max(0,(Date.now()-Date.parse(d.started))/1000))+' · '+d.updated.slice(0,10);
@@ -243,6 +258,19 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    if(demo){tab=0;inspector();q('.rb-inspect').innerHTML='<h2>'+(value?'Yêu cầu sửa':'Xem toàn tập')+'</h2><pre>'+h(value||'Bản mẫu chỉ minh họa. Trong Studio, bước này mở phiếu duyệt toàn tập, chưa xuất video.')+'</pre>';return}
    dialog.close();jump(data,value);
   }
+ };
+ dialog.onchange=async e=>{
+  const kind=e.target.dataset?.model?'model':'effort',step=e.target.dataset?.[kind];if(!step)return;
+  e.target.disabled=true;
+  const shown=data;
+  try{
+   const next=await saveModel({step,[kind==='model'?'value':'effort']:e.target.value});
+   savedStep=step;warn('');
+   if(shown)shown.models=next;else models=next;
+  }catch(err){savedStep=null;warn(err.message)}
+  if(!dialog.open)return;
+  if(data)pipeline();else if(dialog.classList.contains('preparing'))prepare();
+  q(`[data-${kind}="${step}"]`)?.focus();
  };
  dialog.oninput=e=>{if(e.target.matches('.rb-note'))save(data.scenes.find(s=>s.id===sceneId),notes[sceneId]?.flag)};
  pick.onchange=()=>{follow=true;data=null;sceneId='';step=null;tab=0;filter.value='';for(const el of dialog.querySelectorAll('.rb-heading,.rb-graph,.rb-tiles,.rb-total,.rb-inspect,.rb-actions'))el.replaceChildren();update()};

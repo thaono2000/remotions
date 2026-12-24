@@ -9,7 +9,7 @@ New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once
 
 ## Choosing the AI providers
 
-Choose the writer model and the artist on the Factory page under "Model sản xuất video". Saving changes only `agentProvider`, `claudeModel` and `imageProvider` in the git-ignored `studio/factory.local.json`, and is refused while a job runs; you can also edit that file by hand. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
+Choose the model and the reasoning level of each step inside its box on the production board ("Phòng sản xuất"): research, script, artwork, and directing with QA. A choice is saved at once to the git-ignored `studio/factory.local.json` (`stepModels`, `stepEfforts`, `imageProvider` and `gptImageModel` only) and is refused while a job runs; you can also edit that file by hand. A step without a choice uses `agentProvider` and `claudeModel`. The director choice also covers scene repairs; the script choice covers targeted revisions. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
 
 | Setting | Value | Does the work | Needs |
 | --- | --- | --- | --- |
@@ -22,9 +22,13 @@ Choose the writer model and the artist on the Factory page under "Model sản xu
 
 ```json
 "agentProvider": "claude",
+"stepModels": {"research": "claude:claude-sonnet-5-6", "director": "codex:gpt-6-sol"},
+"stepEfforts": {"script": "high", "artwork": "low"},
 "imageProvider": "gpt",
 "includedCodexQuota": true
 ```
+
+The GPT list and the levels of each model come from Codex's own `models_cache.json`, so it shows what this account may pick. `codex` without a model, or a step without a level, keeps the settings of `~/.codex/config.toml`. Claude levels are `low` to `max`; some GPT models add `ultra`. Changing to a model that lacks the chosen level returns that step to the default level. `xhigh` and above get twice the normal time limit. For artwork, the choice is the GPT model that calls the image tool (`gptImageModel`); OpenAI picks the image model itself. Changing it keeps pictures already drawn.
 
 GPT images also need `gptImageLicenseEvidence`: your own note of the rights basis for using that artwork.
 

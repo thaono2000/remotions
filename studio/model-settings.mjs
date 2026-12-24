@@ -1,38 +1,69 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {insist} from './core.mjs';
-import {localConfig} from './factory-providers.mjs';
+import {localConfig,stepConfig} from './factory-providers.mjs';
 import {atomic} from './v3-cache.mjs';
 
 // The only settings the dashboard may change. Everything else in
 // factory.local.json (paths, rights, quota confirmation) stays hand-edited.
 // Models that need paid usage credits are left out on purpose.
 const claudeModels=[['claude-opus-5-6','Claude Opus 5.6'],['claude-sonnet-5-6','Claude Sonnet 5.6'],['claude-haiku-5-5','Claude Haiku 5.5']];
-const fallback=claudeModels[0][0];
-export function modelSettings(c){
- const quota=c.includedCodexQuota===true,model=String(c.claudeModel||fallback);
- const claude=claudeModels.some(([id])=>id===model)?claudeModels:[...claudeModels,[model,model+' (đặt trong file cấu hình)']];
- const why=(ok,text)=>ok?null:text;
+const levels=['low','medium','high','xhigh','max'],known=[...levels,'ultra'];
+const fallback=claudeModels[0][0],why=(ok,text)=>ok?null:text;
+const codexHome=()=>process.env.CODEX_HOME||path.join(os.homedir(),'.codex');
+// Codex keeps the models this account may pick, and the levels of each, on disk.
+// Without that list only Codex's own default stays selectable.
+export function codexCatalog(home=codexHome()){
+ let models=[],top='';
+ try{models=JSON.parse(fs.readFileSync(path.join(home,'models_cache.json'),'utf8')).models
+  .filter(m=>m.visibility==='list'&&/^gpt-[a-z0-9.-]+$/.test(m.slug))
+  .map(m=>({id:m.slug,label:String(m.display_name||m.slug),efforts:known.filter(x=>(m.supported_reasoning_levels??[]).some(l=>l.effort===x)),usual:m.default_reasoning_level??null}))}catch{models=[]}
+ try{top=fs.readFileSync(path.join(home,'config.toml'),'utf8').split(/^\s*\[/m)[0]}catch{}
+ const own=key=>new RegExp('^\\s*'+key+'\\s*=\\s*["\']([^"\']+)["\']','m').exec(top)?.[1]??null;
+ return {models,model:own('model'),effort:own('model_reasoning_effort')};
+}
+function gptOptions(prefix,catalog,current,blocked){
+ const own=catalog.models.find(m=>m.id===catalog.model),listed=current&&!catalog.models.some(m=>m.id===current)?[{id:current,label:current,efforts:levels,usual:null}]:[];
+ const option=(value,label,m)=>({value,label,blocked,group:'GPT qua Codex',efforts:m?.efforts??levels,usual:catalog.effort??m?.usual??null});
+ return [option(prefix,'Theo cài đặt Codex'+(catalog.model?' ('+(own?.label??catalog.model)+')':''),own),
+  ...[...catalog.models,...listed].map(m=>option(prefix+':'+m.id,m.label,m))];
+}
+const effortOf=(c,step)=>c.stepEfforts?.[step]??'';
+function writer(c,step,catalog){
+ let now;try{now=stepConfig({...c,stepEfforts:null},step)}catch{now=null}
+ const model=now&&String(now.claudeModel||fallback),value=!now?'':now.agentProvider==='claude'?'claude:'+model:'codex'+(now.codexModel?':'+now.codexModel:'');
+ // A model set by hand stays selectable, so saving another step never drops it.
+ const custom=value.startsWith('claude:')&&!claudeModels.some(([id])=>id===model)?[[model,model]]:[];
+ return {value,effort:effortOf(c,step),options:[...[...claudeModels,...custom].map(([id,label])=>({value:'claude:'+id,label,blocked:null,group:'Claude',efforts:levels,usual:null})),
+  ...gptOptions('codex',catalog,now?.agentProvider==='claude'?null:now?.codexModel,why(c.includedCodexQuota===true,'chưa xác nhận hạn mức'))]};
+}
+export function modelSettings(c,catalog=codexCatalog()){
  return {
-  writer:c.agentProvider==='claude'?'claude:'+model:'codex',
-  artist:c.imageProvider||'comfyui',
-  writers:[...claude.map(([id,label])=>({value:'claude:'+id,label,blocked:null})),
-   {value:'codex',label:'Codex (đăng nhập ChatGPT)',blocked:why(quota,'chưa xác nhận hạn mức Codex')}],
-  artists:[{value:'gpt',label:'GPT qua Codex',blocked:why(quota&&!!c.gptImageLicenseEvidence,'chưa xác nhận hạn mức hoặc quyền dùng ảnh GPT')},
-   {value:'comfyui',label:'ComfyUI trên máy',blocked:why(c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,'chưa cài workflow')}],
+  research:writer(c,'research',catalog),script:writer(c,'script',catalog),
+  artwork:{value:c.imageProvider==='gpt'?'gpt'+(c.gptImageModel?':'+c.gptImageModel:''):c.imageProvider||'comfyui',effort:effortOf(c,'artwork'),options:[
+   ...gptOptions('gpt',catalog,c.gptImageModel,why(c.includedCodexQuota===true&&!!c.gptImageLicenseEvidence,'chưa xác nhận hạn mức hoặc quyền dùng ảnh')),
+   {value:'comfyui',label:'ComfyUI',blocked:why(c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,'chưa cài workflow'),group:'Trên máy',efforts:[],usual:null}]},
+  director:writer(c,'director',catalog),
  };
 }
-export function saveModelSettings(root,input){
- const c=localConfig(root),now=modelSettings(c);
- const pick=(list,value,name)=>{
-  const x=list.find(o=>o.value===value);
-  insist(x,name+' không có trong danh sách');insist(!x.blocked,x?.label+': '+x?.blocked);
-  return value;
- };
- const writer=pick(now.writers,input?.writer,'AI viết'),artist=pick(now.artists,input?.artist,'AI vẽ hình');
- const [agentProvider,claudeModel]=writer.split(':');
- const next={...c,agentProvider,...(claudeModel?{claudeModel}:{}),imageProvider:artist};
+// Send a model, a level, or both. A level the new model lacks returns to its default.
+export function saveModelSettings(root,input,catalog=codexCatalog()){
+ const c=localConfig(root),all=modelSettings(c,catalog),step=input?.step;
+ insist(typeof step==='string'&&Object.hasOwn(all,step),'Khâu này không có trong danh sách');
+ const picksModel=input.value!==undefined,picksEffort=input.effort!==undefined;
+ insist(picksModel||picksEffort,'Chọn model hoặc mức suy luận trong danh sách');
+ const choice=all[step].options.find(o=>o.value===(picksModel?input.value:all[step].value));
+ insist(choice,'Model này không có trong danh sách');insist(!choice.blocked,choice.label+': '+choice.blocked);
+ insist(!picksEffort||input.effort===''||choice.efforts.includes(input.effort),'Mức suy luận này không có trong danh sách của '+choice.label);
+ const wanted=picksEffort?input.effort:all[step].effort,effort=choice.efforts.includes(wanted)?wanted:undefined;
+ const next={...c};
+ if(effort||c.stepEfforts)next.stepEfforts={...c.stepEfforts,[step]:effort};
+ if(picksModel){
+  if(step==='artwork'){const [provider,model]=choice.value.split(':');next.imageProvider=provider;next.gptImageModel=model}
+  else next.stepModels={...c.stepModels,[step]:choice.value};
+ }
  const file=path.join(root,'studio/factory.local.json'),mode=fs.existsSync(file)?fs.statSync(file).mode&0o777:0o600;
  atomic(file,next);fs.chmodSync(file,mode);
- return modelSettings(next);
+ return modelSettings(next,catalog);
 }

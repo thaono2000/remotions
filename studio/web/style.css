@@ -113,3 +113,6 @@ input::placeholder,textarea::placeholder{color:#92aabd}
  .row,.grid{grid-template-columns:minmax(0,1fr)}
  .form,.form>*{min-width:0}
 }
+/* The browser draws its own arrow against the edge and ignores padding.
+   Two strokes make this one; the page's security policy blocks inline images. */
+html:root select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:34px;background-image:linear-gradient(45deg,transparent 41%,#abc0cf 41% 59%,transparent 59%),linear-gradient(-45deg,transparent 41%,#abc0cf 41% 59%,transparent 59%);background-repeat:no-repeat;background-position:right 17px center,right 12px center;background-size:6px 6px}

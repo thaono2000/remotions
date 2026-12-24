@@ -76,7 +76,7 @@ const workers=new Set(),stopAll=()=>{for(const stop of workers)stop()};
 const signals=[['SIGHUP',129],['SIGINT',130],['SIGTERM',143]].map(([name,code])=>[name,()=>process.exit(code)]);
 function track(stop){if(!workers.size){process.on('exit',stopAll);for(const [name,end] of signals)process.on(name,end)}workers.add(stop)}
 function release(stop){if(workers.delete(stop)&&!workers.size){process.off('exit',stopAll);for(const [name,end] of signals)process.off(name,end)}}
-export function runWorker(cmd,args,{cwd,timeout=1800000,signal}={}){
+export function runWorker(cmd,args,{cwd,timeout=3600000,signal}={}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted)return reject(Error('Worker stopped'));
   const child=spawn(cmd,args,{cwd,env:process.env,detached:true,stdio:['ignore','pipe','pipe']});let err='',timedOut=false;

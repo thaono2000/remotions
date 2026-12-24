@@ -102,9 +102,11 @@ function sendFactoryMedia(req,res,file,type){
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||end>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
  res.writeHead(206,{'Content-Type':type,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store'});fs.createReadStream(file,{start,end}).pipe(res);
 }
+// Research helpers read the settings while they run, so nothing may change then.
+const modelsLocked=()=>!!active||!!aheadChild||factoryWorker().running;
 function factoryOverview(){
- const c=localConfig(ROOT),agentProvider=c.agentProvider==='claude'?'claude':'codex',imageProvider=['gpt','comfyui'].find(x=>x===(c.imageProvider||'comfyui'))??null;
- return {episodes:factoryList(),worker:factoryWorker(),models:modelSettings(c),configuration:{agentProvider,imageProvider,...(agentProvider==='claude'?{claudeModel:String(c.claudeModel||'claude-opus-5-6')}:{}),includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ const c=localConfig(ROOT);
+ return {episodes:factoryList(),worker:factoryWorker(),models:modelSettings(c),modelsLocked:modelsLocked(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
@@ -168,7 +170,7 @@ const server=http.createServer(async(req,res)=>{
           const running=job.status==='running';
           const status={stage:running?'CREATED':'BLOCKED',updatedAt:job.finished||job.started,
             message:running?'Đang khởi tạo tập…':'Không thể khởi tạo tập. Xem Nhật ký để biết nguyên nhân.'};
-          return json(res,200,boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null));
+          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked()});
         }
         const d=factoryDetail(id);
         insist(d.request.engineVersion===3,'Chỉ hỗ trợ tập Factory V3');
@@ -192,6 +194,7 @@ const server=http.createServer(async(req,res)=>{
           const evidence=path.join(dir,'factory','evidence.json');
           view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);
         }
+        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();
         return json(res,200,view);
       }
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
@@ -243,8 +246,7 @@ const server=http.createServer(async(req,res)=>{
       return json(res,202,{id,job});
     }
     if(p==='/api/factory/models'){
-      // Research helpers read the file while they run, so a job keeps one setting throughout.
-      insist(!active&&!aheadChild&&!factoryWorker().running,'Đang có tác vụ chạy. Đợi xong rồi đổi model.');
+      insist(!modelsLocked(),'Đang có tác vụ chạy. Đợi xong rồi đổi model.');
       return json(res,200,saveModelSettings(ROOT,b));
     }
     if(p==='/api/factory/resume'){

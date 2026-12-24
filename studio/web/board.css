@@ -22,6 +22,16 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb-caption{margin:6px 0 20px;overflow-wrap:anywhere;max-height:65px;overflow:auto;width:fit-content}
 .rb-graph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(18px,2.2vw,48px);row-gap:21px}
 .rb .rb-node{background:linear-gradient(120deg,#192e3e,#112331);padding:clamp(10px,.95vw,18px);text-align:left;position:relative;border-radius:11px;display:grid;gap:5px}
+.rb .rb-node{border:1px solid #345063;align-content:start}.rb .rb-node:hover{border-color:#83abbe}
+.rb .rb-open,.rb .rb-open:hover:not(:disabled){background:none;border:0;border-radius:0;padding:0;text-align:left;display:grid;gap:5px}
+.rb .rb-open:before{content:"";position:absolute;inset:0;border-radius:11px}
+.rb .rb-open:focus-visible{outline:none}.rb .rb-open:focus-visible:before{outline:2px solid white;outline-offset:2px}
+.rb-model{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:32px;margin-top:3px;pointer-events:none}
+.rb .rb-model select{pointer-events:auto;flex:1 1 100%;min-width:0;max-width:280px;font-size:13px;padding:6px 10px;color:var(--text);background-color:#0f202c;text-overflow:ellipsis}
+.rb .rb-model select:disabled{opacity:.6;cursor:not-allowed}
+.rb .rb-model label{display:flex;flex:1 1 100%;max-width:280px;align-items:center;gap:9px;margin:0;font-size:12px;color:#abc0cf;pointer-events:auto}.rb .rb-model label select{flex:1 1 0}
+.rb .rb-model small{margin:0;opacity:1;font-size:12px}.rb .rb-model small[role=status]{position:absolute;right:0;bottom:calc(100% + 11px);line-height:1;color:var(--mint);white-space:nowrap}
+.rb .rb-hint{grid-column:1/-1;font-size:13px;color:var(--muted);background:#0b151e;width:fit-content}
 .rb-node span{display:flex;gap:8px;align-items:center;line-height:1.2}
 .rb-node svg{width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;fill:none;flex:none}
 .rb-node b{color:#ecf5fa;font-size:clamp(13px,1vw,17px)}
@@ -36,7 +46,7 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb .rb-node.run{border-color:var(--sky);background:#102f44}
 .rb .rb-node.selected{box-shadow:0 0 0 2px #a0e1ff}
 .rb-node:nth-child(4){grid-area:2/3}.rb-node:nth-child(5){grid-area:2/2}.rb-node:nth-child(6){grid-area:2/1}
-.rb-node:not(:last-child):after{position:absolute;content:"";width:clamp(16px,1.9vw,42px);height:10px;left:calc(100% + 3px);top:calc(50% - 5px);background:#678399;clip-path:polygon(0 42%,70% 42%,70% 0,100% 50%,70% 100%,70% 58%,0 58%)}
+.rb-node:not(:nth-child(9)):after{position:absolute;content:"";width:clamp(16px,1.9vw,42px);height:10px;left:calc(100% + 3px);top:calc(50% - 5px);background:#678399;clip-path:polygon(0 42%,70% 42%,70% 0,100% 50%,70% 100%,70% 58%,0 58%)}
 .rb-node:is(:nth-child(4),:nth-child(5)):after{left:auto;right:calc(100% + 3px);transform:rotate(180deg)}
 .rb-node:is(:nth-child(3),:nth-child(6)):after{width:17px;top:calc(100% + 6px);left:calc(50% - 8px);transform:rotate(90deg)}
 .rb-state{padding:5px 9px;background:#1d3040;border-radius:14px}
@@ -69,7 +79,7 @@ body:has(dialog.rb[open]){overflow:hidden}
 @media(max-width:1250px){.rb-tiles{grid-template-columns:repeat(4,1fr)}.rb-flow,.rb-scenes{padding:16px}.rb-tabs button{padding:7px}.rb-node span{gap:5px}.rb-node small{display:none}}
 @media(max-width:920px){
  .rb[open]{display:block;overflow:auto}.rb-work,.rb.wide .rb-work{display:block}.rb-left,.rb-right,.rb-inspect{overflow:visible}.rb-right{border-left:0}
- .rb.wide .rb-left,.rb .rb-graph button:after{display:none}
+ .rb.wide .rb-left,.rb-node:not(:nth-child(9)):after{display:none}
  .rb-top{gap:9px}.rb-top select{order:3;width:100%}.rb-badge{order:4;margin:0}.rb-top button{margin-left:auto}
  .rb-graph{grid-template-columns:repeat(3,1fr);gap:7px}.rb .rb-node{grid-area:auto;gap:5px;padding:9px}
  .rb-node em,.rb-node svg{display:none}.rb-node b{font-size:12px}.rb-node strong{font-size:11px}
@@ -101,7 +111,7 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb.preparing .rb-left{display:flex;flex-direction:column}
 .rb.preparing .rb-scenes{display:none}
 .rb.preparing .rb-flow{flex:1}
-.rb.preparing .rb-node:disabled{cursor:default;opacity:1}
-.rb.preparing .rb-node:disabled:hover{border-color:var(--control)}
+.rb.preparing .rb-open:disabled{cursor:default;opacity:1}
+.rb.preparing .rb-node:hover{border-color:var(--control)}
 .rb.preparing .rb-top select{opacity:1}
 @media(max-width:920px){.rb.preparing .rb-work{display:flex;flex-direction:column-reverse}.rb.preparing .rb-left{display:block;overflow:visible}.rb.preparing .rb-tabs button{display:none}}

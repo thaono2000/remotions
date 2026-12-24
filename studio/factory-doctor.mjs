@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {localConfig,agentReady,imageProvider,gptImageReady,run,read,replaceTokens} from './factory-providers.mjs';
+import {localConfig,agentReady,agentSteps,stepConfig,gptImageConfig,imageProvider,gptImageReady,run,read,replaceTokens} from './factory-providers.mjs';
 import {insist} from './core.mjs';
 
 export function validateImageWorkflows(root,c,workflows=[c.cutoutWorkflow,c.backgroundWorkflow]){
@@ -48,7 +48,12 @@ export async function doctor(root,c=localConfig(root),{image=true}={}){
  const results=[];
  async function check(name,fn){try{await fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}
  const studio=path.join(root,'studio');
- await check(c.agentProvider==='claude'?'Claude claude.ai login':'Codex ChatGPT login and included allowance confirmation',()=>agentReady(c));
+ // A step with a mistyped model is reported here, before any allowance is used.
+ const writers=[];await check('AI model of each step',()=>{for(const step of agentSteps)writers.push(stepConfig(c,step));if(imageProvider(c)==='gpt')gptImageConfig(c)});
+ for(const provider of ['claude','codex']){
+  const used=writers.filter(x=>(x.agentProvider==='claude')===(provider==='claude'));
+  if(used.length)await check(provider==='claude'?'Claude claude.ai login':'Codex ChatGPT login and included allowance confirmation',()=>{for(const x of new Map(used.map(x=>[x.claudeModel,x])).values())agentReady(x)});
+ }
  await check('FFmpeg and FFprobe',()=>{run('ffmpeg',['-version'],{timeout:10000});run('ffprobe',['-version'],{timeout:10000})});
  await check('Bun / Remotion',()=>run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','versions'],{cwd:path.join(root,'packages/example'),timeout:30000}));
  await check('Ryan MLX dependencies and exact checkpoint',()=>run(c.pythonPath||process.env.STUDIO_PYTHON||'python3',['-c',[

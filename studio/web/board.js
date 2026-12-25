@@ -49,13 +49,67 @@ function stageIndex(d){
  return steps.findIndex(s=>s[2].includes(d.stage));
 }
 
-export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,models=null,modelsLocked=false,saveModel=null}){
+// A title is often reworded for YouTube. Accept that only when nearly all its
+// words agree and the video appeared after this episode was exported.
+const plainTitle=x=>String(x??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const small=new Set('a an the and or of to in on at for is are was vs why how who what when did does do can could s'.split(' '));
+const titleWords=x=>new Set(plainTitle(x).split(' ').filter(w=>w&&!small.has(w)));
+export function postedVideo(episode,videos=[]){
+ if(!episode.title)return null;
+ const exact=videos.find(v=>plainTitle(v.title)===plainTitle(episode.title));
+ if(exact)return exact;
+ const own=titleWords(episode.title),exported=Date.parse(episode.status?.updatedAt);
+ const near=videos.filter(v=>Date.parse(v.publishedAt)>=exported).map(v=>{
+  const title=titleWords(v.title),same=[...title].filter(w=>own.has(w)).length;
+  return {v,same,share:same/Math.min(title.size,own.size)};
+ }).filter(x=>x.same>=4&&x.share>=.8).sort((a,b)=>b.share-a.share||b.same-a.same);
+ return near[0]?.v??null;
+}
+
+// The Studio's own confirm box. The safe answer holds the focus; Escape or a
+// click outside means no. run() works while the box is open, so a refusal is
+// read where the question was asked.
+export function askDialog({title,name='',image='',tag=null,rows=[],warning='',yes,no='Giữ lại',busy='Đang xử lý…',run}){
+ const dialog=document.createElement('dialog');
+ dialog.className='ask';
+ dialog.setAttribute('aria-labelledby','ask-title');
+ dialog.innerHTML=`<div class="ask-box"><div class="ask-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5"/></svg></span><h2 id="ask-title">${h(title)}</h2></div>
+  ${name?`<div class="ask-item">${image?`<div class="thumb"><img alt="" src="${h(image)}"></div>`:''}<div><h3>${h(name)}</h3>${tag?`<span class="tag ${h(tag.key)}">${h(tag.label)}</span>`:''}</div></div>`:''}
+  <dl>${rows.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>
+  ${warning?`<p class="ask-warning">${h(warning)}</p>`:''}<p class="ask-error" role="alert" hidden></p>
+  <div class="ask-actions"><button type="button" class="ask-no" autofocus>${h(no)}</button><button type="button" class="ask-yes">${h(yes)}</button></div></div>`;
+ document.body.append(dialog);
+ const q=x=>dialog.querySelector(x),accept=q('.ask-yes'),keep=q('.ask-no'),error=q('.ask-error');
+ let working=false,outside=false;
+ const close=()=>{if(!working)dialog.close()};
+ const wait=on=>{working=on;accept.disabled=keep.disabled=on;accept.textContent=on?busy:yes};
+ keep.onclick=close;
+ dialog.oncancel=e=>{if(working)e.preventDefault()};
+ dialog.onpointerdown=e=>{outside=e.target===dialog};
+ dialog.onclick=e=>{if(outside&&e.target===dialog)close()};
+ dialog.onclose=()=>dialog.remove();
+ accept.onclick=async()=>{
+  error.hidden=true;wait(true);
+  try{await run();wait(false);dialog.close()}
+  catch(e){wait(false);error.textContent=e.message;error.hidden=false;keep.focus()}
+ };
+ dialog.showModal();
+}
+
+// Which existing episodes an idea repeats. Advice only; the user decides.
+const madeState={draft:'Bản nháp',done:'Đã làm xong',gone:'Đã làm, không còn trên máy',online:'Đã đăng trên kênh'};
+export function overlapNote(list){
+ if(!list?.length)return '';
+ return `<div class="overlap" role="note"><b>${list.some(x=>x.level==='same')?'Trùng với video đã làm':'Đã kể một phần trong video cũ'}</b>${list.map(x=>`<p>${h(x.title)} <small>${madeState[x.state]??''}</small></p>`).join('')}<small>Nên đổi góc kể hoặc chọn chủ đề khác. Bạn vẫn dựng được nếu muốn.</small></div>`;
+}
+
+export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null}){
  const dialog=document.createElement('dialog');
  dialog.className='rb';
  dialog.setAttribute('aria-label','Phòng sản xuất V3');
  document.body.append(dialog);
  dialog.innerHTML=`<div class="rb-top"><b><i>▶</i> Phòng sản xuất</b>
- <select aria-label="Chọn tập">${episodes.map(e=>`<option value="${h(e.id)}">${h(e.request.keyword)}</option>`).join('')}</select>
+ <select aria-label="Chọn tập">${episodes.map(e=>`<option value="${h(e.id)}">${h(e.title||e.request.keyword)}</option>`).join('')}</select>
  <span class="rb-badge">${demo?'Bản mẫu · dữ liệu giả lập':'Factory V3'}</span>
  <button data-do="close" aria-label="Đóng bảng">Đóng ×</button></div>
  <div class="rb-error" role="alert" hidden></div>
@@ -71,17 +125,19 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null;
  function prepare(){
   dialog.classList.add('preparing');
-  pick.replaceChildren(new Option(topic.title||'Tập mới từ Trending','new'));
+  const vi=topic.vi??{};
+  pick.replaceChildren(new Option(vi.title||topic.title||'Tập mới từ Đề tài','new'));
   pick.disabled=true;
   q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Chọn cấu hình để tạo bản nháp. Bạn sẽ duyệt trước khi xuất 1080p.</div>';
   q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked);
   if(q('.rb-launch'))return;
   const refs=(topic.articles||[]).filter(a=>/^https:\/\//i.test(a.url));
   const text=topic.title.slice(0,300);
-  q('.rb-inspect').innerHTML=`<b class="rb-number">TRENDING · TẬP MỚI</b><h2>${h(text||'Chọn chủ đề')}</h2>
+  q('.rb-inspect').innerHTML=`<b class="rb-number">ĐỀ TÀI · TẬP MỚI</b><h2>${h(vi.title||text||'Chọn chủ đề')}</h2>${vi.title?`<small class="original">${h(text)}</small>`:''}
    <form class="rb-launch">
    ${text?'':'<label>Chủ đề<input type="text" name="keyword" required maxlength="300" placeholder="Nhập từ khóa"></label>'}
-   ${topic.angle||topic.hook||topic.character?`<div class="rb-summary"><p>${h(topic.angle)}</p><p>${h(topic.hook)}</p>${topic.character?`<p>${h(topic.character)}</p>`:""}</div>`:''}
+   ${topic.angle||topic.hook||topic.character?`<div class="rb-summary">${[['Tin nói gì',vi.story],['Video có thể kể',topic.angle],['Câu mở đầu',topic.hook,vi.question],['Hình ảnh',topic.character]].filter(([,x])=>x).map(([label,x,meaning])=>`<h4>${label}</h4><p>${h(x)}${meaning?`<span class="vi">${h(meaning)}</span>`:''}</p>`).join('')}</div>`:''}
+   <div class="rb-overlap">${overlapNote(topic.overlap)}</div>
    ${refs.length?`<details><summary>${refs.length} nguồn tham khảo</summary>${refs.map(a=>`<p><a target="_blank" rel="noopener noreferrer" href="${h(a.url)}">${h(a.publisher||a.title||a.url)}</a></p>`).join('')}</details>`:''}
    ${topic.topicId?'<small>'+(topic.leadCount?'Factory nhận tối đa 500 ký tự cho mỗi phần góc kể và hook, cùng '+topic.leadCount+' đường dẫn thuộc danh mục báo chí để kiểm chứng.':'Factory sẽ nghiên cứu lại từ tiêu đề. Các ghi chú và nguồn ngoài danh mục chỉ dùng để bạn tham khảo tại đây.')+'</small>':''}
    ${topic.domain?`<label class="check"><input type="checkbox" name="preferredPublisher" checked value="${h(topic.domain)}"> Ưu tiên kiểm tra ${h(topic.domain)}</label>`:''}
@@ -91,6 +147,12 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    <button class="rb-gold" type="submit">Bắt đầu dựng bản nháp →</button>
    <small>Factory sẽ kiểm tra nguồn, viết kịch bản và dựng bản 540p. Bước này dùng cấu hình AI của bạn.</small></form>`;
   const form=q('.rb-launch'),button=form.querySelector('button');
+  const compare=async title=>{
+   const list=title&&overlap?await overlap(title).catch(()=>[]):[]; // An older dashboard has no comparison.
+   if(form.isConnected&&(text||form.elements.keyword.value.trim()===title))form.querySelector('.rb-overlap').innerHTML=overlapNote(list);
+  };
+  if(!text)form.elements.keyword.onchange=()=>compare(form.elements.keyword.value.trim());
+  else if(!topic.overlap)compare(text);
   form.onsubmit=async e=>{
    e.preventDefault();
    if(button.disabled)return;
@@ -166,7 +228,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const n=data.scenes.filter(s=>mark(s)==='fix').length;
   const canEdit=!data.active&&!data.approved&&data.draftHash;
   q('.rb-actions').innerHTML=(n&&canEdit?`<button data-do="revise">Soạn yêu cầu sửa (${n})</button>`:'')+
-   `<button data-do="review" class="rb-gold">${data.final?'Mở bản xuất 1080p':data.review?'Xem toàn tập & duyệt':'Mở Factory'} →</button>`;
+   `<button data-do="review" class="rb-gold">${data.final?'Mở bản xuất 1080p':data.review?'Xem toàn tập & duyệt':'Mở chi tiết'} →</button>`;
  }
  function lines(s){
   return s.groups.map(g=>`<div class="rb-script"><b>${h(g.id)} · Ryan</b><p>${h(g.vi)}</p><p lang="en">${h(g.en)}</p></div>`).join('');
@@ -197,7 +259,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    const info=[d.request?.keyword||d.title,d.summary,d.summary,'Giọng Ryan · '+d.scenes.reduce((n,x)=>n+x.groups.length,0)+' đoạn lời kể theo kịch bản.',
     'Mốc thời gian lấy từ timeline sau khi đo lời đọc.',d.qa?.note||'Kết quả kiểm tra từng cảnh sẽ hiển thị khi có dữ liệu.',
     d.renderQA?.decoded?'Đã kiểm tra giải mã video.':'Xem nhật ký để theo dõi lần dựng gần nhất.',
-    'Xem toàn bộ bản nháp và xác nhận trong Factory trước khi xuất.',d.final?'Đã có video 1080p.':'Chỉ bắt đầu sau khi bạn duyệt toàn tập.'];
+    'Xem toàn bộ bản nháp và xác nhận ở trang Sản xuất trước khi xuất.',d.final?'Đã có video 1080p.':'Chỉ bắt đầu sau khi bạn duyệt toàn tập.'];
    box.innerHTML=`<b class="rb-number">BƯỚC ${no(step)}</b><h2>${steps[step][0]}</h2><p>${steps[step][1]}</p><p>${h(info[step])}</p>`+
     (step===1?d.sources.map(a=>/^https:\/\//i.test(a.url)?`<p><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">${h(a.publisher)} · ${h(a.title)}</a></p>`:'').join(''):'')+
     (step===5?(d.qa?.issues??[]).map(x=>'<p class="rb-alert">'+h(x.scene)+' · '+h(x.message)+'</p>').join(''):'')+

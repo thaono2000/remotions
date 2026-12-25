@@ -20,8 +20,11 @@ export function knownAssets(requested,catalog){
  }
  return known;
 }
-export function validateGroupText(g,citable){text(g.en,3500);text(g.vi,4500);text(g.direction,5000);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
+// Claude may mask a personal name. Ryan would read the mask aloud, so ask for the role.
+const unmasked=x=>insist(!JSON.stringify(x).includes('***'),'Call a person by office or role instead of writing a placeholder such as ***');
+export function validateGroupText(g,citable){text(g.en,3500);text(g.vi,4500);unmasked([g.en,g.vi]);text(g.direction,5000);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
 export function validateSceneBeats(s,known){
+ unmasked(s);
  for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,5000);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay');insist(b.motion&&Array.isArray(b.motion.actions),'Missing V3 semantic motion actions');for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(known.has(a.asset),'Missing motion pose');if(a.kind==='walk')insist(Array.isArray(a.assets)&&a.assets.every(id=>known.has(id))&&known.has(a.endAsset),'Missing walk artwork')}}}
 }
 export function reserveHost(s,known){
@@ -29,7 +32,7 @@ export function reserveHost(s,known){
 }
 export function validateDraft(d,catalog){
  insist(d&&typeof d==='object','Draft object required');
- text(d.title,240);text(d.period,120);text(d.summary,6000);text(d.description,6000);text(d.thumbnailConcept,5000);
+ text(d.title,240);text(d.period,120);text(d.summary,6000);text(d.description,6000);text(d.thumbnailConcept,5000);unmasked([d.title,d.description]);
  insist(Array.isArray(d.sources)&&d.sources.length>=2&&d.sources.length<=40,'Need at least two dated sources');
  const ids=new Set(),hosts=new Set(),citable=new Set();
  for(const s of d.sources){safeId(s.id);insist(!ids.has(s.id),'Duplicate source ID');ids.add(s.id);if(s.verification?.status!=='metadata-only')citable.add(s.id);

@@ -87,6 +87,10 @@ for(const change of [en=>en.replace('What—WHAT?!','Wait, what?!'),en=>en.repla
 const swap=structuredClone(draft);
 swap.scenes[0].groups[1].beats[0].actors[0].role='host';
 assert.throws(()=>validateDraft(swap,catalog),/host role/);
+// A masked name would be read aloud or shown on screen.
+for(const mask of [d=>{d.title='*** Buys a Rocket'},d=>{d.script.groups[1].en+=' Then *** signed it.'},d=>{d.scenes[0].groups[0].beats[0].meaning+=' ***'}]){
+ const d=structuredClone(draft);mask(d);assert.throws(()=>validateDraft(d,catalog),/office or role/);
+}
 const patch={explanation:'Change motif',groups:[{id:'G2',en:'We wait. Free coffee.'}],visualGroups:[draft.scenes[0].groups[2]]};
 assert.throws(()=>applyRevision(draft,patch,catalog),/excerpt/);
 const revised=applyRevision(draft,{...patch,story:{...story,payoff:{group:'G2',quote:'Free coffee'}}},catalog);

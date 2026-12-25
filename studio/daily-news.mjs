@@ -11,7 +11,7 @@ const fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll(
 const actions=new Set('restrict export launch recover strengthen resign raise cut sentence pass'.split(' '));
 const ignored=new Set('the and for from over how what why who when will with amid after before new says say said has have that this its their they into about two first live latest news update updates world watch video today more out are was his her she than could would under reuters associated press afp cua cac mot nhung voi sau khi tren tai cho trong den tu duoc noi van dang theo nay thuc day tuyen phan ung'.split(' '));
 
-function terms(title){
+export function terms(title){
  const text=fold(headlineText(title).replace(/(?<!\p{L})Mỹ(?!\p{L})/gu,'USA')).replace(/\bu\.s\.?\b/g,'usa').replace(/\b(?:federal reserve|cuc du tru lien bang)\b/g,'fed')
   .replace(/\b(?:lai suat|interest rates?)\b/g,'rates').replace(/\b(?:cuts?|cutting|slashe[sd]|giam)\b/g,'cut')
   .replace(/\btang cuong\b/g,'strengthen')
@@ -28,6 +28,8 @@ function terms(title){
   .replace(/\b(?:north korea|trieu tien)\b/g,'northkorea').replace(/\b(?:hat nhan|nuclear)\b/g,'nuclear')
   .replace(/\b(?:strengthen|bolster)\b/g,'strengthen').replace(/\b(?:luc luong|forces|arsenal)\b/g,'forces')
   .replace(/\bsom\b/g,'early')
+  .replace(/\b(?:extend(?:s|ed|ing)?|extensions?|renew(?:s|ed|al)?|gia han)\b/g,'extend')
+  .replace(/\b(?:truces?|dinh chien)\b/g,'truce').replace(/\bthuong mai\b/g,'trade')
   .replace(/\b(?:resigns?|tu chuc)\b/g,'resign').replace(/\b(?:nghi si|congresswoman)\b/g,'legislature')
   .replace(/\b(?:thu hoi|catch|recover)\b/g,'recover').replace(/\b(?:ten lua|rocket)\b/g,'rocket')
   .replace(/\b(?:phong|launch(?:es|ed)?)\s+(?=(?:ten lua )?starship)/g,'launch ')
@@ -99,7 +101,9 @@ function assess(a,history,now){
 }
 
 const formats=[
- [/\b(fed|rates?|inflation|mortgage|central bank|ngan hang|gia ca)\b/,'Tiền tệ','Ai quyết định chi phí vay và lúc nào hóa đơn mới đổi?', 'Who actually changes the number on your next bill?', 'Chủ tiệm bánh đòi dùng mã giảm giá cho khoản vay. Host lật hợp đồng.',
+ [/\b(trade|tariffs?|thuong mai)\b.*\b(truce|pause|dinh chien)\b|\b(truce|pause|dinh chien)\b.*\b(trade|tariffs?|thuong mai)\b/,'Thương mại','Đọc tờ thỏa thuận như một hợp đồng: hai bên tạm dừng việc gì, tới ngày nào, và còn bỏ ngỏ điều gì?', 'What exactly did both sides agree to stop doing, and until when?', 'Hai đối thủ cùng giữ một nút tạm dừng. Host đọc phần chữ nhỏ.',
+  'Từ GATT tới WTO · WTO','https://www.wto.org/english/thewto_e/history_e/history_e.htm'],
+ [/\b(fed|rates?|inflation|mortgage|central bank|ngan hang trung uong|lai suat|lam phat|gia ca)\b/,'Tiền tệ','Ai quyết định chi phí vay và lúc nào hóa đơn mới đổi?', 'Who actually changes the number on your next bill?', 'Chủ tiệm bánh đòi dùng mã giảm giá cho khoản vay. Host lật hợp đồng.',
   'Lạm phát Mỹ 1965–1982 · Fed History','https://www.federalreservehistory.org/essays/great-inflation'],
  [/\b(trade|tariff|imports?|exports?|customs|thuong mai|xuat khau)\b/,'Thương mại','Theo một kiện hàng qua biên giới. Ai trả phí trước và ai chịu chi phí sau cùng?', 'Who gets the bill when a box crosses the border?', 'Kiện hàng chuyền hóa đơn giữa nhà nhập khẩu và người mua.',
   'Từ GATT tới WTO · WTO','https://www.wto.org/english/thewto_e/history_e/history_e.htm'],
@@ -111,7 +115,15 @@ const formats=[
   'Thỏa thuận Paris · UNFCCC','https://unfccc.int/process-and-meetings/the-paris-agreement']
 ];
 const fallback=['Thời sự','Đặt tiêu đề cạnh tài liệu gốc và tìm người chịu tác động đầu tiên.', 'Who makes the call, and who feels it first?', 'Host tách lời tuyên bố và bằng chứng thành hai tờ giấy.'];
-const sensitive=/\b(kill\w*|dead\w*|deaths?|died|dies|blast\w*|explosion\w*|war|toxic spill|assault|crash\w*|victims?|shooting|missiles?|earthquake|flood\w*|attacks?|rap(?:e|ed|ing)|strike[s]?|suicide|hostages?|casualties|bomb\w*|qua doi|thiet mang|tu vong|chien tranh|tan cong|nan nhan|thien tai|dong dat|tai nan|lu lut|sat hai|hiep dam|con tin|no sung|danh bom|bi thuong|chay rung|murder|genocide|human trafficking|buon nguoi|abuse|torture|nuclear|hat nhan)\b/;
+const sensitive=/\b(kill\w*|dead\w*|deaths?|died|dies|blast\w*|explosion\w*|war|toxic spill|assault|crash\w*|victims?|shooting|missiles?|earthquake|flood\w*|attacks?|rap(?:e|ed|ing)|strike[s]?|suicide|hostages?|casualties|bomb\w*|qua doi|thiet mang|tu vong|chien tranh|tan cong|nan nhan|thien tai|dong dat|tai nan|lu lut|sat hai|hiep dam|con tin|no sung|danh bom|bi thuong|chay rung|murder|genocide|human trafficking|buon nguoi|abuse|xam hai|sexual\w*|gioi tinh|tinh duc|torture|nuclear|hat nhan)\b/;
+
+// A newsletter can lead with one story and list ten others in its title.
+const digest=/\b(morning|evening|daily|weekly) (risk report|report|briefing|bid)\b|\bnewsletter\b|\bstories you may have missed\b/i;
+// What a headline is about, without the side story after "amid" or "despite".
+function mainPoint(title){
+ const text=fold(headlineText(title)).replace(/\b(?:trad(?:e|es|ed|ing)) (?=(?:blame|accusations?|fire|barbs|blows|insults|threats|strikes|attacks)\b)/g,''),[head]=text.split(/\b(?:amid|despite|ahead of|bat chap|giua luc)\b/);
+ return head.trim().split(/\s+/).length>=4?head:text;
+}
 
 export function rankEvents(items,archive=[],history=historyFromPackets([]),now=Date.now()){
  const groups=[],seen=new Set();
@@ -165,42 +177,57 @@ export function rankEvents(items,archive=[],history=historyFromPackets([]),now=D
    if(copy||hosts.has(a.domain)||origins.has(a.origin))continue;
    distinct.push({a,keys:termsA});origins.add(a.origin);hosts.add(a.domain);
   }
-  distinct.sort((x,y)=>y.a.publishedAt.localeCompare(x.a.publishedAt));
+  distinct.sort((x,y)=>Number(digest.test(x.a.title))-Number(digest.test(y.a.title))||y.a.publishedAt.localeCompare(x.a.publishedAt));
   const primary=distinct[0].a,title=primary.title;
   const writing=fold(leads.map(a=>headlineText(a.title)).join(' '));
   const serious=sensitive.test(writing);
-  const format=formats.find(([pattern])=>pattern.test(writing));
+  // The idea must fit the title that becomes the video. One article mentioning a
+  // chip is not enough; without a match there, most headlines have to agree.
+  const points=distinct.map(x=>mainPoint(x.a.title));
+  const about=pattern=>pattern.test(points[0])||points.filter(t=>pattern.test(t)).length*2>points.length;
+  const format=formats.find(([pattern])=>pattern.test(points[0]))??formats.find(([pattern])=>about(pattern));
   let [category,angle,question,character,label,url]=format?format.slice(1):fallback;
-  if(/\b(chips?|semiconductors?)\b/.test(writing)){
+  if(about(/\b(chips?|semiconductors?)\b/)){
    category='Công nghệ';
-   angle='Theo hành trình của một con chip từ nhà thiết kế tới nhà máy rồi qua hải quan. Ai có quyền chặn lô hàng?';
-   question='How many borders does one tiny chip have to cross?';
-   character='Một con chip kéo theo cả vali giấy tờ. Host kiểm tra từng con dấu.';
+   if(about(/\b(exports?|xuat khau|access|curbs?|restrict\w*|controls?|crackdown|bans?|bill|customs)\b/)){
+    angle='Theo hành trình của một con chip từ nhà thiết kế tới nhà máy rồi qua hải quan. Ai có quyền chặn lô hàng?';
+    question='How many borders does one tiny chip have to cross?';
+    character='Một con chip kéo theo cả vali giấy tờ. Host kiểm tra từng con dấu.';
+   }else if(about(/\b(origins?|made in|xuat xu|labels?)\b/)){
+    angle='Tách nơi thiết kế, nơi sản xuất và nơi đóng gói để giải thích xuất xứ của chip.';
+    question='Which factory gets to put its country on a chip?';
+    character='Host thử dán ba nhãn xuất xứ lên một con chip nhỏ hơn cả nhãn.';
+   }else{
+    angle='Đi từ một thiết bị quen thuộc vào con chip bên trong: nó làm gì, và ai đang phụ thuộc vào nó?';
+    question='Why does everyone suddenly care about something smaller than a fingernail?';
+    character='Host cầm kính lúp tìm con chip rồi lỡ tay hắt hơi.';
+   }
   }
-  if(/\b(chips?|semiconductors?)\b/.test(writing)&&!/\b(exports?|xuat khau)\b/.test(writing)){
-   angle='Tách nơi thiết kế, nơi sản xuất và nơi đóng gói để giải thích xuất xứ của chip.';
-   question='Which factory gets to put its country on a chip?';
-   character='Host thử dán ba nhãn xuất xứ lên một con chip nhỏ hơn cả nhãn.';
-  }
-  if(/\b(movies?|cinema|film|screenings?|phim)\b/.test(writing)){
+  if(about(/\b(movies?|cinema|film|screenings?|phim)\b/)){
    category='Văn hóa';
    angle='Lần theo đường đi từ bản phim hoàn chỉnh tới lịch chiếu tại từng thị trường.';
    question='Who gets the final say on whether a movie reaches your theater?';
    character='Chủ rạp có bắp rang, có vé, nhưng thiếu một chữ ký để mở màn.';
   }
-  if(/\b(sanctions?|trung phat)\b/.test(writing)){
+  if(about(/\b(sanctions?|trung phat)\b/)){
    category='Chính sách';
    angle='So sánh mục tiêu của một biện pháp trừng phạt với cách đo tác động thực tế.';
    question='How do you tell whether a sanction worked?';
    character='Host đặt chồng giấy tờ lên cân rồi nhận ra mình vừa đo sai thứ.';
   }
-  if(/\b(election|resigns?|resignation|tu chuc|bau cu)\b/.test(writing)){
+  if(about(/\b(election|resigns?|resignation|tu chuc|bau cu)\b/)){
    category='Chính trị';
    angle='Theo dõi quyền quyết định trước và sau khi vị trí đổi người.';
    question='When a seat changes hands, what actually changes with it?';
    character='Host đổi bảng tên trên ghế rồi lật lại quyển nội quy.';
   }
-  if(/\b(rocket|starship|satellite|nasa)\b/.test(writing)){
+  if(about(/\b(nasa|satellites?|telescopes?|space station|spacewalk|astronauts?)\b/)){
+   category='Khoa học';
+   angle='Đi từ một chi tiết trong tin tới cách người ta kiểm tra nó ngoài không gian.';
+   question='What does it take to get one clear answer from space?';
+   character='Host gọi lên vũ trụ rồi bị bảo giữ máy.';
+  }
+  if(about(/\b(rockets?|starship|ten lua)\b/)){
    category='Khoa học';
    angle='Phân biệt các mốc phóng, thu hồi và tái sử dụng bằng một mô hình giấy.';
    question='Getting into space is hard. How do you get the hardware back?';
@@ -209,13 +236,13 @@ export function rankEvents(items,archive=[],history=historyFromPackets([]),now=D
   if(serious){
    angle='Dựng dòng thời gian, tách số liệu xác nhận khỏi thông tin đang chờ kiểm chứng.';
    question='What is confirmed so far, and what is still unclear?';
-   if(/\b(nuclear|hat nhan)\b/.test(writing)){
+   if(about(/\b(nuclear|hat nhan)\b/)){
     question='How do we tell a public announcement from a measurable change?';
     angle='So sánh tuyên bố công khai với những gì quan sát viên độc lập có thể xác nhận.';
-   }else if(/\b(dies|died|qua doi)\b/.test(writing)){
+   }else if(about(/\b(dies|died|qua doi)\b/)){
     question='Which moment in this life changed what came next?';
     angle='Chọn một cột mốc có tư liệu gốc để kể về di sản của nhân vật.';
-   }else if(/\b(court|sentence|sentenced|toa an)\b/.test(writing)){
+   }else if(about(/\b(court|sentence|sentenced|toa an)\b/)){
     question='What did the court actually decide?';
     angle='Đối chiếu phán quyết với tiêu đề báo, tránh mô tả gây tổn thương cho nạn nhân.';
    }
@@ -233,11 +260,15 @@ export function rankEvents(items,archive=[],history=historyFromPackets([]),now=D
   const termsForSearch=primary.title.replace(/[^\p{L}\d ]/gu,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,12).join(' ');
   const before=new Date(now-3*day).toISOString().slice(0,10);
   const historyQuery=termsForSearch.slice(0,280)+' background timeline before:'+before;
-  const subject=title.match(/^['‘“]([^'’”]{3,42})['’”]/)?.[1]??title.match(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/)?.[0];
+  // Capital letters also start sentences and fill title-case headlines, so a
+  // name needs a second headline, or a place inside a normal sentence.
+  const capitals=title.split(/\s+/).filter(w=>/^\p{L}/u.test(w)),titleCase=capitals.filter(w=>/^\p{Lu}/u.test(w)).length>capitals.length*.6;
+  const subject=title.match(/^['‘“]([^'’”]{3,42})['’”]/)?.[1]??[...title.matchAll(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/g)]
+   .find(m=>distinct.slice(1).some(x=>x.a.title.includes(m[0]))||m.index>0&&!titleCase)?.[0];
   if(subject&&!serious&&category==='Thời sự'&&!/\b(?:With|After|Over|From|The|Hit|For|And|Will|How|Why|Who|What)\b/.test(subject)){
    question='Why is '+subject+' in the headlines, and what changed?';
   }
-  if(!serious&&/\b(inflation|lam phat)\b/.test(writing)&&!/\b(fed|interest rates?|lai suat)\b/.test(writing)){
+  if(!serious&&about(/\b(inflation|lam phat)\b/)&&!about(/\b(fed|interest rates?|lai suat)\b/)){
    question=/\b(forecast\w*|du bao)\b/.test(writing)
     ?'Does a new inflation forecast change the price of your groceries today?'
     :'How can inflation slow down while your grocery bill stays high?';
@@ -319,7 +350,8 @@ export function dailyDesk(studio,{fetchNews=()=>refreshFeed('news'),clock=Date.n
   running=Promise.all([fetchNews(),localEvidence(path.join(studio,'projects'))]).then(([feed,history])=>{
    const now=clock();
    const combined=new Map(data.archive.map(a=>[a.url,a]));
-   for(const a of feed.items)combined.set(a.url,a);
+   // The archive only compares titles; teasers stay with today's topics.
+   for(const {summary,...a} of feed.items)combined.set(a.url,a);
    const archive=[...combined.values()].filter(a=>now-Date.parse(a.publishedAt)<=90*day)
     .sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,6000);
    const events=rankEvents(feed.items,archive,history,now);

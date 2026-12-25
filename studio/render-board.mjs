@@ -19,7 +19,7 @@ export function trendingBrief(input,research){
  const {topicId,feed,feedIndex,keyword}=input;
  const item=topicId?research.topics.find(t=>t.id===topicId):
   ['news','trends'].includes(feed)&&Number.isInteger(feedIndex)&&research.feeds[feed]?.items[feedIndex];
- insist(item&&(topicId?topicKeyword(item):item.title.slice(0,300))===keyword,'Chủ đề đã thay đổi. Mở lại Trending để chọn tin.');
+ insist(item&&(topicId?topicKeyword(item):item.title.slice(0,300))===keyword,'Chủ đề đã thay đổi. Mở lại trang Đề tài để chọn tin.');
  const links=topicLeads(item);
  if(!links.length)return null;
  return {title:keyword,links,archive:[],angle:item.content?.slice(0,500)||keyword,

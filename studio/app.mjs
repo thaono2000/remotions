@@ -15,8 +15,12 @@ import {readTimings} from './v3-timing.mjs';
 import {requireMemory} from './v3-memory.mjs';
 import {modelSettings,saveModelSettings} from './model-settings.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
+import {loadVi,viDesk,withStory} from './topic-vi.mjs';
+import {episodeIndex,findOverlap,rememberEpisode} from './topic-overlap.mjs';
 import {publishers} from './news.mjs';
 import {listStock,stockDir} from './v3-research-store.mjs';
+import {myChannel} from './my-channel.mjs';
+import {storage,cleanLeftovers,deleteEpisode} from './storage.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -32,17 +36,28 @@ const index=assetIndex(registry);
 const gallery=[...index.values()].filter(a=>/\.(png|jpe?g|webp)$/i.test(a.path)).map(a=>({id:a.id,category:a.category,identity:a.identity,pose:a.pose,styleFamily:a.styleFamily,status:a.status,width:a.width,height:a.height,image:'/api/image/'+encodeURIComponent(a.id),approved:approved(a)}));
 const config=read(path.join(STUDIO,'ryan.config.json'));
 const daily=dailyDesk(STUDIO);
+// Vietnamese for the topics page, written after its lists change.
+const vi=viDesk(STUDIO),viTick=now=>{if(process.env.STUDIO_DAILY_NEWS!=='0')vi.tick(now)};
+const dailyEvents=()=>{const store=loadVi(STUDIO);return daily.state().events.map(e=>withStory(e,store))};
+const ownChannel=myChannel(STUDIO);
 const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
 function saveResearch(data){atomicJson(researchFile,data)}
+// Say which existing episodes an idea repeats. Advice only: nothing is blocked.
+const MADE=path.join(STUDIO,'made-episodes.local.json');
+const madeEpisodes=()=>{let videos=[];try{videos=ownChannel.state().videos??[]}catch{/* The channel file is optional. */}return episodeIndex(PROJECTS,videos,MADE)};
+function dailyState(made=madeEpisodes()){
+ const view=daily.state();
+ return {...view,vi:vi.state(),events:dailyEvents().map(e=>({...e,overlap:findOverlap({titles:e.articles.slice(0,Math.max(1,e.origins)).map(a=>a.title),links:e.articles.map(a=>a.url)},made)}))};
+}
 function researchState(){
- const r=loadResearch();return {...r,daily:daily.state(),ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t),leadCount:topicLeads(t).length})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+ const r=loadResearch(),made=madeEpisodes();return {...r,daily:dailyState(made),vi:loadVi(STUDIO).titles,ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t),leadCount:topicLeads(t).length,overlap:findOverlap({titles:[t.title],links:t.evidence.map(e=>e.url)},made)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
 }
 // Research ahead runs beside the Factory: it needs the network, not the memory
 // that voice and rendering use. One topic at a time.
 let ahead={running:null,lastError:null,finished:null},aheadChild=null;
 function researchAhead(input){
- insist(!aheadChild,'Đang research trước một đề tài khác');
+ insist(!aheadChild,'Đang nghiên cứu trước một đề tài khác');
  factoryRequest({...input,minutes:.75});
  let log='';ahead={running:input.keyword,lastError:null,finished:null};
  const child=aheadChild=spawn(process.execPath,[path.join(STUDIO,'v3-prefetch.mjs'),JSON.stringify(input)],{cwd:ROOT,env:process.env,stdio:['ignore','pipe','pipe']});
@@ -51,7 +66,7 @@ function researchAhead(input){
  child.on('error',e=>end(e.message));
  child.on('close',code=>end(code===0?null:log.trim().split('\n').at(-1)||'Exit code '+code));
 }
-process.once('exit',()=>aheadChild?.kill());
+process.once('exit',()=>{aheadChild?.kill();vi.stop()});
 // A signal ends Node without the exit event, which would leave research running.
 for(const [name,code] of [['SIGHUP',129],['SIGINT',130],['SIGTERM',143]])process.once(name,()=>process.exit(code));
 const dailyInput=event=>({keyword:event.title.slice(0,300),preferredPublisher:event.articles[0].domain,dailyBrief:briefFor(event)});
@@ -62,7 +77,7 @@ function aheadTick(){
  const file=path.join(stockDir(ROOT),'auto.json'),edition=view.observedAt.slice(0,10);
  let done=[];try{const x=read(file);if(x.edition===edition)done=x.tried}catch{/* First edition. */}
  if(done.length>=Math.min(count,3))return;
- const event=view.events.find(e=>!done.includes(e.id));if(!event)return;
+ const event=dailyEvents().find(e=>!done.includes(e.id));if(!event)return;
  fs.mkdirSync(stockDir(ROOT),{recursive:true});atomicJson(file,{edition,tried:[...done,event.id]});researchAhead(dailyInput(event));
 }
 let active=null;
@@ -105,9 +120,16 @@ function sendFactoryMedia(req,res,file,type){
 }
 // Research helpers read the settings while they run, so nothing may change then.
 const modelsLocked=()=>!!active||!!aheadChild||factoryWorker().running;
+// What the episode list shows besides the stage. A file may be missing or half
+// written while an episode is being made; the list then shows less.
+function episodeCard(id){
+ const dir=path.join(PROJECTS,id,'factory'),has=n=>fs.existsSync(path.join(dir,n)),load=n=>{try{return read(path.join(dir,n))}catch{return null}};
+ const review=load('review.json');
+ return {title:load('draft.json')?.title??null,seconds:review?.seconds??null,thumbnail:review?.media?.find(m=>m.path.endsWith('/factory-publish/THUMBNAIL.png'))?.path??null,approved:has('approval.json')};
+}
 function factoryOverview(){
  const c=localConfig(ROOT);
- return {episodes:factoryList(),worker:factoryWorker(),models:modelSettings(c),modelsLocked:modelsLocked(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ return {episodes:factoryList().map(e=>({...e,...episodeCard(e.id)})),worker:factoryWorker(),models:modelSettings(c),modelsLocked:modelsLocked(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
@@ -209,7 +231,11 @@ const server=http.createServer(async(req,res)=>{
       }
       if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
       if(p==='/api/research/news-sources.json')return json(res,200,publishers);
-      if(p==='/api/research/daily')return json(res,200,daily.state());
+      if(p==='/api/research/daily')return json(res,200,dailyState());
+      if(p==='/api/research/vi')return json(res,200,{...vi.state(),titles:loadVi(STUDIO).titles});
+      if(p==='/api/research/overlap')return json(res,200,findOverlap({titles:[(url.searchParams.get('title')??'').slice(0,300)]},madeEpisodes()));
+      if(p==='/api/channel')return json(res,200,ownChannel.state());
+      if(p==='/api/storage')return json(res,200,storage(ROOT));
       if(p==='/api/research')return json(res,200,researchState());
       if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
       if(p.startsWith('/api/image/')){
@@ -238,14 +264,23 @@ const server=http.createServer(async(req,res)=>{
       insist([b.dailyId,b.topicId,b.feed].filter(Boolean).length<=1,'Chỉ chọn một chủ đề');
       if(b.topicId||b.feed)b.dailyBrief=trendingBrief(b,loadResearch());
       if(b.dailyId){
-       const event=daily.state().events.find(item=>item.id===b.dailyId);
-       insist(event&&event.title.slice(0,300)===b.keyword,'Đề tài đã thay đổi. Mở lại Trending để chọn tin.');
+       const event=dailyEvents().find(item=>item.id===b.dailyId);
+       insist(event&&event.title.slice(0,300)===b.keyword,'Đề tài đã thay đổi. Mở lại trang Đề tài để chọn tin.');
        b.dailyBrief=briefFor(event);
       }
       const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');insist(!factoryWorker().running,'Factory worker already running');
       const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
       job.keyword=input.keyword;
       return json(res,202,{id,job});
+    }
+    if(p==='/api/factory/delete'||p==='/api/storage/clean'){
+      insist(!active&&!factoryWorker().running,'Đang có tác vụ chạy. Đợi xong rồi thử lại.');
+      insist(b.confirmed===true,'Cần xác nhận trước khi xóa');
+      if(p==='/api/storage/clean')return json(res,200,cleanLeftovers(ROOT));
+      safeId(b.id);
+      // Best effort: a full disk must not stop the user from freeing it.
+      try{rememberEpisode(PROJECTS,b.id,MADE)}catch{/* Only the comparison with later ideas is lost. */}
+      const done=deleteEpisode(ROOT,b.id);jobs=jobs.filter(j=>j.episode!==b.id);return json(res,200,done);
     }
     if(p==='/api/factory/models'){
       insist(!modelsLocked(),'Đang có tác vụ chạy. Đợi xong rồi đổi model.');
@@ -282,21 +317,22 @@ const server=http.createServer(async(req,res)=>{
       insist(Array.isArray(b.topics??[])&&Array.isArray(b.studies??[])&&(b.topics??[]).length<=50&&(b.studies??[]).length<=100,'Invalid import');
       const topics=(b.topics??[]).map(t=>({...normalizeTopic(t),id:crypto.randomBytes(8).toString('hex')}));
       const studies=(b.studies??[]).map(t=>({...normalizeStudy(t),id:crypto.randomBytes(8).toString('hex')}));
-      const r=loadResearch();r.topics.push(...topics);r.studies.push(...studies);saveResearch(r);return json(res,200,{topics:topics.length,studies:studies.length});
+      const r=loadResearch();r.topics.push(...topics);r.studies.push(...studies);saveResearch(r);viTick(true);return json(res,200,{topics:topics.length,studies:studies.length});
     }
     if(p==='/api/research/daily'){
-      await daily.refresh();
+      await daily.refresh();viTick(true);
       return json(res,200,daily.state());
     }
     if(p==='/api/research/ahead'){
       let input;
-      if(b.dailyId){const event=daily.state().events.find(x=>x.id===b.dailyId);insist(event,'Đề tài đã thay đổi. Mở lại Trending để chọn tin.');input=dailyInput(event)}
+      if(b.dailyId){const event=dailyEvents().find(x=>x.id===b.dailyId);insist(event,'Đề tài đã thay đổi. Mở lại trang Đề tài để chọn tin.');input=dailyInput(event)}
       else{const t=loadResearch().topics.find(x=>x.id===b.topicId);insist(t,'Unknown topic');const keyword=topicKeyword(t),dailyBrief=trendingBrief({topicId:t.id,keyword},{topics:[t]});input={keyword,...(dailyBrief?{dailyBrief}:{})}}
       researchAhead(input);return json(res,202,ahead);
     }
+    if(p==='/api/channel')return json(res,200,await ownChannel.refresh());
     if(p==='/api/research/refresh'){
       const key=b.kind==='channel'?b.id:b.kind;
-      const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);return json(res,200,value);
+      const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);viTick(true);return json(res,200,value);
     }
     if(p==='/api/new'){
       const c=normalizeConfig(b);insist(!fs.existsSync(path.join(PROJECTS,c.id)),'Episode already exists');
@@ -337,7 +373,8 @@ insist(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid STUDIO_PORT');
 server.listen(port,'127.0.0.1',()=>{
  if(process.env.STUDIO_DAILY_NEWS!=='0'){
   daily.tick();
-  setInterval(()=>{daily.tick();try{aheadTick()}catch(e){ahead={...ahead,lastError:e.message}}},60000).unref();
+  viTick();
+  setInterval(()=>{daily.tick();viTick();try{aheadTick()}catch(e){ahead={...ahead,lastError:e.message}}},60000).unref();
  }
  console.log('Remotion Simplified Studio: http://127.0.0.1:'+port+'\nSeparate dashboard; leave this terminal open. Ctrl+C to stop.');
 });

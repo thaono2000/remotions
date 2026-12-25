@@ -80,6 +80,23 @@ assert.throws(()=>request({...job,keyword:'Other news'}),/mismatch/);
 assert.throws(()=>validateBrief({...brief,links:['https://bbc.com.evil.test/news']}),/Invalid/);
 assert.throws(()=>validateBrief({...brief,archive:['javascript:alert(1)']}),/Invalid/);
 
+// The idea follows the headline that becomes the video, not one side story.
+const truce=[
+ story('wsj.com','The Morning Risk Report: U.S. and China Renew Trade Pause for Six Months'),
+ story('bbc.com','US and China agree to extend trade truce by six months'),
+ story('theguardian.com','US and China agree to extend trade truce for another six months'),
+ story('dw.com','US, China extend trade truce by six months amid AI chip tensions')
+];
+const [pause]=rank(truce);
+assert.equal(pause.category,'Thương mại');
+assert.match(pause.hook,/agree to stop/);
+assert.notEqual(rank([story('bbc.com','Ukraine and Russia trade blame over violations as Christmas truce begins')])[0].category,'Thương mại');
+assert.doesNotMatch(pause.title,/Risk Report/);
+assert.match(rank([story('bbc.com','Trump says he will sign chip export control bill')])[0].hook,/borders/);
+assert.doesNotMatch(rank([story('bbc.com','Trump backs crackdown on Chinese access to advanced chips')])[0].hook,/country on a chip/);
+assert.doesNotMatch(rank([story('bbc.com','Nasa shares image of Christmas Tree star cluster')])[0].hook,/hardware/);
+assert.doesNotMatch(rank([story('bbc.com','Bangladesh Tightens Security After Leader Vows Return')])[0].hook,/Bangladesh Tightens/);
+
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'v3-news-'));
 try{
  let time=now,calls=0,offline=false;

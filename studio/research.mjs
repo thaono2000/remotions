@@ -40,6 +40,12 @@ function headline(raw){
  const accents={acute:'\u0301',grave:'\u0300',circ:'\u0302',tilde:'\u0303',uml:'\u0308'};
  return raw.replace(/&([aeiouyAEIOUY])(acute|grave|circ|tilde|uml);/g,(_,c,key)=>c+accents[key]).normalize('NFC').replace(/\s+/g,' ').trim();
 }
+// The outlet's own one or two sentences about the article, as plain text.
+const marks={nbsp:' ',rsquo:'’',lsquo:'‘',rdquo:'”',ldquo:'“',ndash:'–',mdash:'—',hellip:'…'};
+function teaser(raw){
+ const text=headline(raw.replace(/<[^>]*>/g,' ').replace(/&(\w+);/g,(m,k)=>marks[k]??m).replace(/&(?:#x[0-9a-f]+|#\d+|amp|quot|apos);/gi,m=>decode(m)));
+ return text.length>400?text.slice(0,400).replace(/\s+\S*$/,'')+'…':text;
+}
 function tag(s,t){const m=s.match(new RegExp('<'+t+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+t+'>','i'));return m?decode(m[1]):''}
 function article(link,expected){
  try{
@@ -74,7 +80,7 @@ export function parseHeadlines(xml,press,now){
    title.match(/(?:^|[-|–—(])\s*(Reuters|AP|AFP)(?:$|[):])/i)?.[1]].join(' ');
   const wire=credit.match(/\b(?:Reuters|Associated Press|Agence France-Presse|AFP)\b/i)??credit.match(/\bAP\b/i);
   const byline=(tag(body,'dc:creator')||tag(body,'author')).replace(/<[^>]*>/g,'').slice(0,150);
-  const row={...a,title:title.slice(0,300),publishedAt:new Date(time).toISOString(),byline,originDomain:originDomain(wire?.[0])};
+  const row={...a,title:title.slice(0,300),summary:teaser(tag(body,'description')),publishedAt:new Date(time).toISOString(),byline,originDomain:originDomain(wire?.[0])};
   if(!rows.has(a.url)||row.publishedAt>rows.get(a.url).publishedAt)rows.set(a.url,row);
   if(rows.size===100)break;
  }

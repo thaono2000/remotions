@@ -35,6 +35,11 @@ const rss=(url,at=date)=>'<item><title><![CDATA[A &amp; B]]></title><link>'+url+
 const url='https://www.bbc.com/news/a',bbc=publisherFor('bbc.com');
 const fixture='<rss>'+rss(url+'?utm_source=x')+rss(url)+rss('https://evil.example/story')+rss('http://bbc.com/news/no')+rss(url+'b','2020-01-01')+rss(url+'c','bad')+'</rss>';
 assert.deepEqual(parseHeadlines(fixture,bbc,now).map(a=>[a.url,a.title]),[[url,'A & B']]);
+// The outlet's teaser arrives as plain text, whatever markup the feed uses.
+const teased=d=>parseHeadlines(fixture.replace(/<title>/,'<description>'+d+'</description><title>'),bbc,now)[0]?.summary;
+assert.equal(teased('<![CDATA[<a href="x"><img src="y"></a></br>Libya&#039;s  airport&nbsp;reopened&hellip;]]>'),"Libya's airport reopened…");
+assert.equal(teased('&lt;p&gt;Hai phi h&amp;agrave;nh gia&lt;/p&gt;'),'Hai phi hành gia');
+assert.equal(teased(''),'');assert.ok(teased('word '.repeat(200)).length<=401);
 const trend=parseTrends('<rss><item><title>Trade</title><ht:news_item><ht:news_item_url>'+url+'</ht:news_item_url><ht:news_item_title>News</ht:news_item_title></ht:news_item></item></rss>');
 assert.equal(trend[0].articles[0].publisher,bbc.name);
 assert.equal(normalizeEvidence({url,platform:'News',publisher:'Reuters',observedAt:date,title:'Test',note:'Check'}).publisher,bbc.name);

@@ -4,7 +4,7 @@ See [V3 architecture and motion acceptance](docs/AI_FACTORY_V3.md). Start with `
 
 ## AI Video Factory — default workflow (V2 candidate)
 
-Open the existing dashboard with `node studio/app.mjs`. Factory is now the first/default page. Enter a keyword, select duration and click **Research & Generate**. The runner creates a new isolated AUTO-* episode, searches current public sources through the existing signed-in Codex CLI, writes bilingual narration and an original visual plan, generates missing reference-based assets through an audited local ComfyUI workflow, runs Ryan locally, extracts word timestamps via a local Whisper checkpoint, validates the measured Remotion timeline and produces real stills and a full 540p review video. The single review includes source coverage, script, actual artwork, WAVs and the MP4. **Approve & Produce 1080p** binds the exact package fingerprint to the user decision and renders the master. No auto LOCK or upload. No manual stage approvals for Factory episodes; the legacy CLI remains available for older episodes.
+Open the existing dashboard with `node studio/app.mjs`. Factory is now the first/default page. Enter a keyword, select duration and click **Dựng bản nháp**. The runner creates a new isolated AUTO-* episode, searches current public sources through the existing signed-in Codex CLI, writes bilingual narration and an original visual plan, generates missing reference-based assets through an audited local ComfyUI workflow, runs Ryan locally, extracts word timestamps via a local Whisper checkpoint, validates the measured Remotion timeline and produces real stills and a full 540p review video. The single review includes source coverage, script, actual artwork, WAVs and the MP4. **Duyệt và xuất 1080p** binds the exact package fingerprint to the user decision and renders the master. No auto LOCK or upload. No manual stage approvals for Factory episodes; the legacy CLI remains available for older episodes.
 
 One-time backend setup is required: see [AI Factory setup](docs/AI_FACTORY.md). Do not call the pipeline end-to-end verified until the actual local integration test succeeds. Source access and local model capability are not assumed.
 
@@ -18,12 +18,13 @@ Launch the standalone local application (not Remotion Studio):
 
     node studio/app.mjs
 
-Open http://127.0.0.1:4317 in Chrome or Safari. Dashboard, Characters, Assets, Voices, Scripts, Episodes, Render and New Video Configuration are now actual screens backed by local files and CLI commands. No dependency installation is required for the dashboard itself (Node 20+). Use STUDIO_PORT for a different local port.
+Open http://127.0.0.1:4317 in Chrome or Safari. The sidebar has four pages, backed by local files. No dependency installation is required for the dashboard itself (Node 20+). Use STUDIO_PORT for a different local port.
 
-- Character cards show original registered artwork, with approval/status and copyable asset IDs. Image routes verify the real source SHA-256.
-- New Video creates a real episode via the CLI and saves topic, period, duration target, humor and fixed 16:9/Ryan/English defaults.
-- Scripts edit actual bilingual narration groups, research and storyboard JSON. User approval remains explicit and hash-bound by the CLI.
-- Voices and Render run local CLI actions, show actual process logs and play existing/generated WAVs and MP4s. The visual smoke test is independent of narration.
+- **Sản xuất** opens with what needs attention: every episode, where it stands and the next step. It also starts a Factory video, opens the production board and holds the review, revision and 1080p steps. The number in the sidebar counts episodes waiting for you. **Xóa** moves an episode to the Trash of this Mac; it is refused while a job runs or when another episode shows its pictures. The facts of a finished episode stay in `studio/made-episodes.local.json` (Git-ignored), so new ideas are still compared with it. **Dọn cảnh cũ** removes cached scenes of earlier versions that the current video no longer uses.
+- **Đề tài** holds the daily ideas, news search, saved topics and the videos that did unusually well on the reference channels. Titles and daily ideas are in Vietnamese, with the original title below.
+- **Kênh** prepares an episode for YouTube: title, description with chapters and cited sources, and the video, thumbnail and subtitle files. It uploads nothing. Below it are the public view counts of your own channel. Name the channel once in `studio/my-channel.local.json` (Git-ignored): `{"id":"UC…","name":"…"}`. The page asks YouTube's public feed when the figures are over an hour old and compares them with the last figures of an earlier day.
+- **Kho hình** shows original registered artwork, with approval/status and copyable asset IDs. Filter by kind, such as characters or backgrounds. Image routes verify the real source SHA-256.
+- Manual episodes (`EP…`) have no page any more. Create, voice, approve and render them with `node studio/cli.mjs`; run the smoke test with `node studio/smoke.mjs`.
 - The application does not pretend to generate scripts, images or voices when their input/runtime is missing. 9:16 is disabled; only 16:9 is implemented. Artwork generation and semantic anchor annotation still need creative work.
 - The server binds loopback only and uses a same-origin action token. Do not expose it on a network. Close the terminal to stop it. Keep local environment variables such as STUDIO_BUNX/STUDIO_PYTHON available in that terminal.
 
@@ -119,11 +120,9 @@ This branch is an implementation candidate, not a claim that the pilot was rende
 - `rights.json`: record exact model/conversion and artwork usage-rights evidence before final approval.
 - `node studio/cli.mjs brief-assets EP002`: expands `asset-requests.json` into reference-based briefs. This does not create artwork or auto-approve it. See the asset workflow in `docs/CHARACTER_STYLE_BIBLE.md`.
 
-## Research workspace (Trending / Channels)
+## Research workspace (Đề tài)
 
-Dashboard now has two additional sections. Trending: open YouTube/X/Truth Social indexed search; explicitly refresh US Google Trends RSS (search interest, not YouTube ranking); maintain topic candidates, evidence with observation dates, and an editorial score. Channels: five curated reference channels, optionally retrieve recent public YouTube Atom uploads and view counts when provided, record actual video observations and transferable lessons. Feeds can fail or omit metrics; errors are displayed, never fabricated. X and Truth Social do not have automatic ingestion in this release. No API keys or paid services are required.
-
-Use New Video's content/idea textarea for existing material, a Vietnamese outline or an original script draft. From Trending choose a topic and relevant channel lessons to prefill the form; creation saves content in project.json and research.md and, when selected, research-brief.json. No automatic approval or script synthesis. Existing scripts remain editable separately.
+Open YouTube/X/Truth Social indexed search; explicitly refresh US Google Trends RSS (search interest, not YouTube ranking); maintain topic candidates, evidence with observation dates, and an editorial score. “Video vượt trội ở kênh mẫu” retrieves recent public YouTube Atom uploads of five curated reference channels and lists those with at least 1.5 times the median views of their own channel. Feeds can fail or omit metrics; errors are displayed, never fabricated. X and Truth Social do not have automatic ingestion in this release. No API keys or paid services are required.
 
 Local research records persist in studio/research-local.json (Git-ignored); seed includes a sourced seasonal Christmas Truce candidate, not a verified live trend. Import a JSON object with topics and studies (see templates/research-seed.json and research.test.mjs). Source metrics, dates and notes must be supplied from actual observation. Run node studio/research.test.mjs.
 

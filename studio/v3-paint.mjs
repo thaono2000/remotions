@@ -10,9 +10,10 @@ import {saveScene} from './v3-render.mjs';
 // one JSON job file. The page is bundled once and the browser opened once. Only
 // frames that differ from the one before are drawn; the encoder receives each
 // drawing as often as it stays on screen, so the video has every frame.
-// These are the settings of `remotion render --codec=h264 --crf=18`.
+// Drawing and encoding share one processor. "veryfast" takes a third of the work
+// of "medium", the default, and CRF 16 instead of 18 keeps the measured quality.
 const encoder=out=>['-v','error','-r','30','-f','image2pipe','-s','1920x1080','-vcodec','mjpeg','-i','-',
- '-c:v','libx264','-pix_fmt','yuv420p','-video_track_timescale','90000','-crf','18','-chroma_sample_location','center','-an','-y',out];
+ '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-video_track_timescale','90000','-chroma_sample_location','center','-an','-y',out];
 
 // Browser tabs finish out of order; the encoder needs the drawings in order.
 export function inOrder(runs,write){
@@ -49,7 +50,9 @@ async function main(job){
  const inputProps=JSON.parse(fs.readFileSync(props,'utf8')),need=createRequire(path.resolve(path.dirname(entry),'../../package.json'));
  const {bundle}=need('@remotion/bundler'),renderer=need('@remotion/renderer');
  const serveUrl=await bundle({entryPoint:entry,publicDir,outDir:path.join(path.dirname(job),'bundle'),onProgress:()=>{}});
- const browser=await renderer.openBrowser('chrome');
+ // The graphics chip puts the pictures together (Metal on a Mac). Chrome uses
+ // the processor by itself where there is none.
+ const browser=await renderer.openBrowser('chrome',{chromiumOptions:{gl:'angle'}});
  try{
   for(const {id,key} of scenes){
    const scene=inputProps.timeline.scenes.find(s=>s.id===id),temp=path.join(cache,key+'.part.mp4');

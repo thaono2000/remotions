@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {findNiches} from './niches.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -35,6 +36,7 @@ const daily=dailyDesk(STUDIO);
 const vi=viDesk(STUDIO),viTick=now=>{if(process.env.STUDIO_DAILY_NEWS!=='0')vi.tick(now)};
 const dailyEvents=()=>{const store=loadVi(STUDIO);return daily.state().events.map(e=>withStory(e,store))};
 const ownChannel=myChannel(STUDIO);
+let findingNiches=false;
 const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
 function saveResearch(data){atomicJson(researchFile,data)}
@@ -46,7 +48,7 @@ function dailyState(made=madeEpisodes()){
  return {...view,vi:vi.state(),events:dailyEvents().map(e=>({...e,overlap:findOverlap({titles:e.articles.slice(0,Math.max(1,e.origins)).map(a=>a.title),links:e.articles.map(a=>a.url)},made)}))};
 }
 function researchState(){
- const r=loadResearch(),made=madeEpisodes();return {...r,daily:dailyState(made),vi:loadVi(STUDIO).titles,ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t),leadCount:topicLeads(t).length,overlap:findOverlap({titles:[t.title],links:t.evidence.map(e=>e.url)},made)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
+ const r=loadResearch(),made=madeEpisodes();return {...r,youtubeSearchReady:Boolean(process.env.YOUTUBE_API_KEY?.trim()),daily:dailyState(made),vi:loadVi(STUDIO).titles,ahead,stock:listStock(ROOT).map(e=>({keyword:e.request.keyword,collectedAt:e.collectedAt,checkedAt:e.checkedAt,sources:e.verified.sources.length})),channels,topics:r.topics.map(t=>({...t,score:score(t),leadCount:topicLeads(t).length,overlap:findOverlap({titles:[t.title],links:t.evidence.map(e=>e.url)},made)})),studies:r.studies.map(s=>({...s,viewsPerDay:viewsPerDay(s)})),lessons:synthesize(r.studies),patterns:patternLibrary(r.studies)};
 }
 // Research ahead runs beside the Factory: it needs the network, not the memory
 // that voice and rendering use. One topic at a time.
@@ -216,6 +218,7 @@ const server=http.createServer(async(req,res)=>{
         view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();
         return json(res,200,view);
       }
+      if(p==='/niches.js')return sendFile(res,path.join(WEB,'niches.js'),'text/javascript; charset=utf-8');
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
       if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
       if(p==='/api/factory')return json(res,200,factoryOverview());
@@ -290,6 +293,15 @@ const server=http.createServer(async(req,res)=>{
       insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&!d.output,'Use V3 review package');const r=currentReview(b.id);
       approveReview(r.fingerprint,b.fingerprint,b.confirmed);
       return json(res,202,{id:b.id,job:startJob(b.id+' · Approve & Produce',[path.join(STUDIO,'factory.mjs'),'produce',b.id,r.fingerprint])});
+    }
+    if(p==='/api/research/niches'){
+      insist(!findingNiches,'Studio đang tìm ngách. Vui lòng thử lại sau.');
+      findingNiches=true;
+      try{
+        const report=await findNiches(b,{key:process.env.YOUTUBE_API_KEY?.trim(),
+          feeds:b.source==='saved'?loadResearch().feeds:null,channels});
+        return json(res,200,report);
+      }finally{findingNiches=false}
     }
     if(p==='/api/research/topic'){
       const value=normalizeTopic(b),r=loadResearch();const id=b.id??crypto.randomBytes(8).toString('hex');safeId(id);

@@ -11,7 +11,7 @@ import {handPoint} from '../packages/example/src/studio-v3/motion.mjs';
 import {poseAnchor,TEMPLATES} from './v3-motion.mjs';
 import {renderScenes,previewStills} from './v3-render.mjs';
 import {inspectSpeech,inspectRenderedVideo,inspectWav,previewRepairTargets,verifyVisualRepair,qaFailure,replaceAffectedScenes,activityNote} from './v3-qa.mjs';
-import {hit,remember,validFile} from './v3-cache.mjs';
+import {hit,remember,validFile,shownDigest,visualEngine} from './v3-cache.mjs';
 import {researchV3,runWorker} from './v3-research.mjs';
 import {checkEnding,finishClosingGroup,directingNotes,reviewBoard,directScenes} from './v3-director.mjs';
 import {applyRevision} from './v3-revision.mjs';
@@ -37,6 +37,7 @@ const folder=p=>path.join(p,'factory');
 function status(p,stage,message){write(path.join(folder(p),'status.json'),{id:path.basename(p),stage,message,updatedAt:new Date().toISOString()});markStage(folder(p),stage);console.log(stage+': '+message)}
 function mediaRecord(p,label){return {path:rel(p),sha256:digest(p),label}}
 function verifyRecord(r){const p=file(r.path);insist(digest(p)===r.sha256,'Reviewed file changed: '+r.path);return p}
+function shownRecord(r){const p=file(r.path);insist(shownDigest(p)===r.sha256,'Reviewed file changed: '+r.path);return p}
 function codec(p){return JSON.parse(run('ffprobe',['-v','error','-show_streams','-of','json',p])).streams}
 function inspectImage(p,cutout){
  const buf=fs.readFileSync(p);insist(buf.length>33&&buf.subarray(0,8).toString('hex')==='89504e470d0a1a0a','Image backend must return PNG');
@@ -151,10 +152,7 @@ async function prepareAudio(p,c){
 // GPT pictures finish in any order, so the list is sorted; otherwise a resume
 // would not recognise its own repaired scenes and would direct them again.
 export const pictureList=index=>[...index.values()].map(a=>[a.id,a.sha256]).sort(([a],[b])=>a<b?-1:a>b?1:0);
-function visualEngine(){
- return ['studio/v3-render.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>digest(file(p)));
-}
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-chapters.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-chapters.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
 export function currentReview(id,{verifyFiles=true}={}){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
  if(verifyFiles)for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
@@ -173,11 +171,11 @@ export function factoryDetail(id){
  }
  result.timings=readTimings(f).map(summarize).slice(-5);
  if(fs.existsSync(path.join(f,'last-revision.json')))result.lastRevision=read(path.join(f,'last-revision.json'));
- if(fs.existsSync(path.join(f,'output.json'))){const o=read(path.join(f,'output.json'));try{for(const r of o.files)verifyRecord(r);result.output=o}catch(e){result.outputError=e.message}}
+ if(fs.existsSync(path.join(f,'output.json'))){const o=read(path.join(f,'output.json'));try{for(const r of o.files)shownRecord(r);result.output=o}catch(e){result.outputError=e.message}}
  return result;
 }
 export function factoryFile(id,n){const p=dir(id),f=folder(p),r=read(path.join(f,'review.json'));const {fingerprint,...payload}=r;insist(hash(payload)===fingerprint&&r.id===id,'Review manifest changed');const o=fs.existsSync(path.join(f,'output.json'))?read(path.join(f,'output.json')):null;
- const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return verifyRecord(rec)}
+ const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return shownRecord(rec)}
 export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage}={}){
  const gpt=imageProvider(config)==='gpt',workflowFor=a=>a.category==='background'?config.backgroundWorkflow:config.cutoutWorkflow;
  if(d.assets.length&&!gpt)validateImageWorkflows(ROOT,config,d.assets.map(workflowFor));
@@ -402,10 +400,10 @@ async function prepare(id,req){
  };
  ({scenes,board,timeline:plan,report:motionReport}=directScenes(scenes,{compile:compileScenes,audit,repair}));
  write(repairedFile,{key:repairKey,scenes});write(path.join(p,'storyboard.json'),board);write(path.join(p,'timeline.json'),plan);write(path.join(f,'motion-qa.json'),motionReport);
- status(p,'REVIEW_RENDER','Render real scene stills and complete 540p draft');
+ status(p,'REVIEW_RENDER','Render the complete 1080p video for review');
  let preview,previewFile,renderQA;
  for(let pass=0;pass<2;pass++){
-  preview=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-preview'),'preview',mediaRecord,visualEngine());
+  preview=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-preview'),mediaRecord,visualEngine(ROOT));
   previewFile=file(preview[0].path);renderQA=inspectRenderedVideo(previewFile,plan);write(path.join(f,'render-qa.json'),renderQA);
   if(!renderQA.blocking)break;
   const ids=previewRepairTargets(plan,renderQA,pass);
@@ -429,7 +427,7 @@ async function prepare(id,req){
  const wavs=Object.entries(audio).map(([id,a])=>mediaRecord(file(a.path),'Ryan '+id));
  insist(typeof config.modelLicenseEvidence==='string'&&config.modelLicenseEvidence.trim()&&typeof config.existingArtworkLicenseEvidence==='string'&&config.existingArtworkLicenseEvidence.trim(),'Record exact Ryan and existing artwork rights in local config');
  const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,evidence:read(path.join(f,'evidence.json')),script:d.script,description:d.description,thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,directorQA,motionReport,speechQA,voiceGaps,renderQA,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...['request.json','draft.json','evidence.json','library-snapshot.json','repaired-scenes.json','candidates.json','audio.json','alignment.json','director-qa.json','motion-qa.json','speech-qa.json','voice-gap-qa.json','render-qa.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview,...publish],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
- write(path.join(f,'review.json'),{...payload,fingerprint:hash(payload)});status(p,'REVIEW_READY','One consolidated user review of real 540p video, script, art, sources and rights');
+ write(path.join(f,'review.json'),{...payload,fingerprint:hash(payload)});status(p,'REVIEW_READY','One consolidated user review of the 1080p video, script, art, sources and rights');
 }
 async function revise(id,input){
  const p=dir(id),f=folder(p),req=read(path.join(f,'request.json'));insist(req.engineVersion===3&&!fs.existsSync(path.join(f,'approval.json'))&&!fs.existsSync(path.join(p,'LOCK.json')),'Only unapproved V3 drafts can be revised');
@@ -458,14 +456,17 @@ function produce(id,received,confirmed){
  approveReview(r.fingerprint,received,confirmed);
  const approvalFile=path.join(f,'approval.json');
  if(fs.existsSync(approvalFile)){insist(read(approvalFile).fingerprint===r.fingerprint,'Different package already approved')}else write(approvalFile,{fingerprint:r.fingerprint,at:new Date().toISOString(),evidence:APPROVAL_TEXT});
- status(p,'PRODUCING','Rendering approved exact review package at 1080p');
- const plan=read(path.join(p,'timeline.json')),audio=read(path.join(f,'audio.json'));currentReview(id);
- const files=renderScenes(ROOT,plan,audio,path.join(p,'renders/factory-final'),'final',mediaRecord,visualEngine());const finalQA=inspectRenderedVideo(file(files[0].path),plan);write(path.join(f,'final-qa.json'),finalQA);insist(!finalQA.blocking,'Final QA blocked by '+qaFailure(plan,finalQA));
+ status(p,'PRODUCING','Packaging the approved 1080p video');
+ // The approved file itself is published, so nothing is rendered or judged again.
+ const plan=read(path.join(p,'timeline.json')),approved=r.media.find(x=>/\/factory-preview\/episode_1080p\.mp4$/.test(x.path)),out=path.join(p,'renders/factory-final'),dest=path.join(out,'episode_1080p.mp4'),temp=dest+'.part.mp4';
+ insist(approved,'Approved 1080p video missing');fs.mkdirSync(out,{recursive:true});
+ try{fs.copyFileSync(file(approved.path),temp,fs.constants.COPYFILE_FICLONE);insist(digest(temp)===approved.sha256,'Approved video changed while it was copied');fs.renameSync(temp,dest)}finally{fs.rmSync(temp,{force:true})}
+ const files=[{path:rel(dest),sha256:approved.sha256,label:'YouTube master 1080p'}];write(path.join(f,'final-qa.json'),r.renderQA);
  currentReview(id);
- files.push(...exportFinal(r,ROOT,path.join(p,'renders/factory-final'),{director:r.directorQA,motion:r.motionReport,speech:r.speechQA,preview:r.renderQA,final:finalQA},mediaRecord));
+ files.push(...exportFinal(r,ROOT,out,{director:r.directorQA,motion:r.motionReport,speech:r.speechQA,render:r.renderQA},mediaRecord));
  const reused=promoteLibrary(ROOT,id,r,read(path.join(f,'candidates.json')),read(path.join(f,'draft.json')).assets);console.log('Reusable Factory asset library: '+reused+' approved entries');
  fs.writeFileSync(path.join(f,'publication.md'),'# '+r.title+'\n\n'+r.description+'\n\n'+chapters(plan,r.script.story)+'\nThumbnail: '+r.thumbnailConcept+'\n\nSources:\n'+r.sources.filter(s=>r.script.groups.some(g=>g.sourceIds.includes(s.id))).map(s=>s.publisher+' — '+s.title+' — '+s.url+(s.originDomain&&s.originDomain!==s.publisherDomain?' (original reporting by '+s.originDomain+')':'')).join('\n')+'\n');
- write(path.join(f,'output.json'),{fingerprint:r.fingerprint,files,technical:'PASS: actual 1080p frame count and audio decode',creative:'540p package explicitly approved; final 1080p not independently viewed',locked:false});
+ write(path.join(f,'output.json'),{fingerprint:r.fingerprint,files,technical:'PASS: actual 1080p frame count and audio decode',creative:'The published file is the approved 1080p video, byte for byte',locked:false});
  status(p,'COMPLETED','1080p video ready to download; no auto-publication or LOCK');
 }
 async function main(){

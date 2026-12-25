@@ -64,7 +64,7 @@ assert.throws(()=>compile({...flow,items:[flow.items[0],{...flow.items[2],phrase
 assert.throws(()=>compile({...flow,items:flow.items.map(({phrase,...rest})=>rest)}),/exact spoken phrase/);
 const changed=structuredClone(flow);
 changed.items[1].wordOffset=0;
-const key=t=>sceneKey(t.scenes[1],t,.5,'engine');
+const key=t=>sceneKey(t.scenes[1],t,'engine');
 assert.notEqual(key(timeline),key(compile(changed).timeline));
 const bars={...flow,kind:'data-bars',unit:'Accounts',items:[
  {label:'Loans',value:10,display:'10',countUp:true,phrase:'loans'},

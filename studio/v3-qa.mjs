@@ -146,7 +146,7 @@ export function verifyVisualRepair(before,after,ids){
   const next=after.scenes[i];
   insist(scene.id===next.id&&scene.from===next.from&&scene.duration===next.duration,'Repair changed scene timing or order');
   insist(JSON.stringify(scene.audio)===JSON.stringify(next.audio),'Repair changed narration in '+scene.id);
-  if(sceneKey(scene,before,.5,[])!==sceneKey(next,after,.5,[])){
+  if(sceneKey(scene,before,[])!==sceneKey(next,after,[])){
    insist(failed.has(scene.id),'Repair changed healthy scene '+scene.id);
    changed.push(scene.id);
   }

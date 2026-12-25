@@ -171,6 +171,57 @@ export function panelItemState(action, index, frame) {
 	};
 }
 
+// Everything on screen that changes with time. The compositor draws from this
+// object and never reads the frame itself, so frames with equal states show the
+// same picture. Anything new that moves must be added here to be visible at all.
+const PANELS = ['data-bars', 'timeline-steps', 'flow-map'];
+export function pictureState(beat, frame) {
+	const {actions} = beat.motion;
+	const visible = (s) => (s.opacity > 0 ? s : null);
+	const started = (kinds) =>
+		actions.filter((a) => kinds.includes(a.kind) && frame >= a.at);
+	return {
+		camera: cameraState(beat.camera, actions, frame),
+		headline: headlineOpacity(actions, frame),
+		overlays: beat.overlays.map((o, i) => mapOpacity(o, i, actions, frame)),
+		props: beat.props.map((p, i) =>
+			visible(propState(p, i, actions, frame, beat.actors)),
+		),
+		actors: beat.actors.map((a) => visible(actorState(a, actions, frame))),
+		panels: started(PANELS).map((action) => ({
+			action,
+			opacity: progress(frame, action),
+			items: (action.items ?? []).map((item, i) => {
+				const state = panelItemState(action, i, frame);
+				return action.kind === 'data-bars'
+					? {...state, text: barText(item, state.amount)}
+					: state;
+			}),
+		})),
+		cards: started(['card']).map((action) => ({
+			action,
+			opacity: progress(frame, action),
+		})),
+	};
+}
+
+// A silent scene as the drawings it needs: frame N stays for `repeat` frames.
+export function pictureRuns(scene) {
+	const runs = [];
+	let previous;
+	for (let frame = 0; frame < scene.duration; frame++) {
+		const picture = JSON.stringify(
+			scene.beats
+				.filter((b) => frame >= b.from && frame < b.from + b.duration)
+				.map((b) => [b.id, pictureState(b, frame - b.from)]),
+		);
+		if (picture === previous) runs[runs.length - 1].repeat++;
+		else runs.push({frame, repeat: 1});
+		previous = picture;
+	}
+	return runs;
+}
+
 // Opt in only for plain counts. A date, range or formatted rate is a literal.
 export function barText(item, amount) {
 	return item.countUp && amount < 1

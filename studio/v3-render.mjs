@@ -4,11 +4,11 @@ import {run,digest,localConfig} from './factory-providers.mjs';
 import {renderThreads} from './v3-performance.mjs';
 import {safeId,insist} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
-import {sceneKey,visualPaths,validFile,atomic} from './v3-cache.mjs';
+import {sceneKey,sceneCache,visualPaths,validFile,atomic} from './v3-cache.mjs';
 const probe=p=>JSON.parse(run('ffprobe',['-v','error','-show_streams','-of','json',p])).streams;
-function verifyVideo(p,frames,scale,audio=false){
+function verifyVideo(p,frames,audio=false){
  const streams=probe(p),v=streams.find(x=>x.codec_type==='video'),a=streams.find(x=>x.codec_type==='audio');
- insist(v?.codec_name==='h264'&&v.width===1920*scale&&v.height===1080*scale&&v.r_frame_rate==='30/1'&&Number(v.nb_frames)===frames,'Incorrect video format/frame count: '+p);
+ insist(v?.codec_name==='h264'&&v.width===1920&&v.height===1080&&v.r_frame_rate==='30/1'&&Number(v.nb_frames)===frames,'Incorrect video format/frame count: '+p);
  insist(audio?!!a&&Math.abs(Number(a.duration)-frames/30)<.15:!a,'Incorrect audio stream/duration: '+p);
 }
 export function validateMotionMedia(plan){
@@ -34,49 +34,51 @@ export function silentSubset(plan,scenes){
  for(const scene of scenes)for(const p of visualPaths(scene))paths.add(p);
  return {...plan,assets:plan.assets.filter(a=>paths.has(a.path)),scenes:scenes.map(scene=>({...scene,audio:[]}))};
 }
-export function renderScenes(root,plan,audio,out,mode,record,engine){
+// A drawn scene enters the cache only when it is complete and can be decoded.
+export function saveScene(cache,key,temp,frames){
+ verifyVideo(temp,frames);
+ run('ffmpeg',['-v','error','-xerror','-i',temp,'-f','null','-']);
+ fs.renameSync(temp,path.join(cache,key+'.mp4'));
+ atomic(path.join(cache,key+'.json'),{key,sha256:digest(path.join(cache,key+'.mp4')),frames});
+}
+// There is one video: the draft that is reviewed is the 1080p file to publish.
+export function renderScenes(root,plan,audio,out,record,engine){
  insist(plan.motionVersion===3,'V3 render requires V3 motion plan');validateMotionMedia(plan);
- fs.mkdirSync(out,{recursive:true});const scale=mode==='final'?1:.5,cache=path.join(path.dirname(out),'scene-cache-'+(scale===1?'1080p':'540p'));fs.mkdirSync(cache,{recursive:true});
+ fs.mkdirSync(out,{recursive:true});const cache=path.join(path.dirname(out),sceneCache);fs.mkdirSync(cache,{recursive:true});
  const example=path.join(root,'packages/example'),entry=path.join(example,'src/studio-v3/index.tsx'),list=[];
  const pending=[];
  for(const scene of plan.scenes){
   safeId(scene.id);
-  const key=sceneKey(scene,plan,scale,engine),name=key+'.mp4',p=path.join(cache,name),meta=path.join(cache,key+'.json');
+  const key=sceneKey(scene,plan,engine),name=key+'.mp4',p=path.join(cache,name),meta=path.join(cache,key+'.json');
   list.push("file '"+name+"'");
   let cached=false;
   try{
    const r=JSON.parse(fs.readFileSync(meta,'utf8'));
    if(r.key===key&&validFile(p,r.sha256)){
-    verifyVideo(p,scene.duration,scale,false);
+    verifyVideo(p,scene.duration);
     cached=true;
    }
   }catch{/* Rebuild invalid or missing cache entries. */}
   if(cached)console.log('Verified scene cache hit '+scene.id);
-  else pending.push({scene,key,p,meta});
+  else pending.push({scene,key});
  }
  const threads=renderThreads(localConfig(root));
  const stagePlan=silentSubset(plan,pending.map(job=>job.scene));
  withPublicMedia(root,plan,Object.values(audio),({publicDir,props})=>{
-  for(const {scene,key,p,meta} of pending){
-   console.log('Rendering scene '+scene.id+' @ '+scale+'x');
-   const temp=path.join(cache,key+'.part.mp4');
-   try{
-    run(process.env.STUDIO_BUNX||'bunx',['--no-install','remotion','render',entry,'STUDIO-'+scene.id,temp,'--props='+props,'--public-dir='+publicDir,'--scale='+scale,'--codec=h264','--pixel-format=yuv420p','--muted','--concurrency='+threads,'--crf='+(scale===1?18:25),'--overwrite'],{cwd:example,timeout:3600000});
-    verifyVideo(temp,scene.duration,scale,false);
-    run('ffmpeg',['-v','error','-xerror','-i',temp,'-f','null','-']);
-    fs.renameSync(temp,p);
-    atomic(meta,{key,sha256:digest(p),frames:scene.duration});
-   }finally{fs.rmSync(temp,{force:true})}
-  }
+  if(!pending.length)return;
+  // A child process, because Remotion is asynchronous and this step is not.
+  const job=path.join(path.dirname(props),'paint.json');
+  fs.writeFileSync(job,JSON.stringify({entry,publicDir,props,cache,threads,scenes:pending.map(({scene,key})=>({id:scene.id,key}))}));
+  run(process.execPath,[path.join(root,'studio/v3-paint.mjs'),job],{cwd:example,timeout:4*3600000,stdio:['ignore','inherit','pipe']});
  },stagePlan);
- const concat=path.join(cache,'concat-'+mode+'.txt');fs.writeFileSync(concat,list.join('\n')+'\n');
- const silent=path.join(out,'silent.mp4'),pcm=path.join(out,'narration.pcm'),dest=path.join(out,mode==='final'?'episode_1080p.mp4':'episode_540p.mp4'),temp=dest+'.part.mp4';
- try{run('ffmpeg',['-v','error','-xerror','-y','-f','concat','-safe','1','-i',concat,'-c','copy',silent]);verifyVideo(silent,plan.duration,scale,false);
+ const concat=path.join(cache,'concat-final.txt');fs.writeFileSync(concat,list.join('\n')+'\n');
+ const silent=path.join(out,'silent.mp4'),pcm=path.join(out,'narration.pcm'),dest=path.join(out,'episode_1080p.mp4'),temp=dest+'.part.mp4';
+ try{run('ffmpeg',['-v','error','-xerror','-y','-f','concat','-safe','1','-i',concat,'-c','copy',silent]);verifyVideo(silent,plan.duration);
   muxNarration(root,plan,audio,pcm);
   run('ffmpeg',['-v','error','-xerror','-y','-i',silent,'-f','s16le','-ar','24000','-ac','1','-i',pcm,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',temp]);
-  verifyVideo(temp,plan.duration,scale,true);run('ffmpeg',['-v','error','-xerror','-i',temp,'-map','0:v:0','-map','0:a:0','-f','null','-']);fs.renameSync(temp,dest);
+  verifyVideo(temp,plan.duration,true);run('ffmpeg',['-v','error','-xerror','-i',temp,'-map','0:v:0','-map','0:a:0','-f','null','-']);fs.renameSync(temp,dest);
  }finally{for(const p of [silent,pcm,temp])fs.rmSync(p,{force:true})}
- return [record(dest,mode==='final'?'YouTube master 1080p':'Full preview 540p')];
+ return [record(dest,'Complete video 1080p')];
 }
 export function previewStills(root,plan,video,out,record){
  fs.mkdirSync(out,{recursive:true});const result=[];

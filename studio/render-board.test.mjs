@@ -3,8 +3,8 @@ import {request} from './factory-core.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {addProgress,paintedBy,stepProgress} from './board-progress.mjs';
-import {fingerprint,sceneKey} from './v3-cache.mjs';
+import {addProgress,stepProgress} from './board-progress.mjs';
+import {fingerprint,sceneKey,sceneCache,paintedBy} from './v3-cache.mjs';
 import {boardSnapshot,recordStages,topicKeyword,trendingBrief} from './render-board.mjs';
 const stages=[];
 const part=recordStages(stages,'RESEARCH: Start\nREVI',1);
@@ -91,15 +91,16 @@ try{
  const drawn={assets:[],scenes:scenes.map((s,i)=>({id:s.id,from:0,duration:[60,30,10][i],beats:[]}))};
  drawn.scenes.forEach((s,i)=>s.beats=[{background:'b'+i,actors:[],props:[],overlays:[],motion:{actions:[]}}]);
  drawn.assets=drawn.scenes.map((s,i)=>({path:'b'+i}));
- const finish=(i,scale,t)=>{const key=sceneKey(drawn.scenes[i],drawn,scale,['engine']),dir='renders/scene-cache-'+(scale===1?'1080p/':'540p/');put(dir+key+'.mp4','x');put(dir+key+'.json',{key},t)};
- finish(0,.5,100);
+ const finish=(i,t)=>{const key=sceneKey(drawn.scenes[i],drawn,['engine']),dir='renders/'+sceneCache+'/';put(dir+key+'.mp4','x');put(dir+key+'.json',{key},t)};
+ finish(0,100);
  const render=step(at('REVIEW_RENDER'),drawn);
  assert.equal(render.percent,60);
  assert.deepEqual(render.scenes,{S1:'cache',S2:'rendering',S3:'waiting'});
- finish(1,.5,6e9);finish(2,.5,6e9);
+ finish(1,6e9);finish(2,6e9);
  assert.equal(step(at('REVIEW_RENDER'),drawn).percent,99);
  assert.equal(step(at('REVIEW_RENDER'),drawn).scenes.S2,'built');
- assert.equal(step(at('PRODUCING'),drawn).percent,0);
+ // Approving renders nothing, so there is nothing to count.
+ assert.equal(step(at('PRODUCING'),drawn),null);
  put('timeline.json','{}',100);put('factory/render-qa-before-repair.json','{}',200);
  assert.equal(step(at('RENDER_REPAIR'),drawn),null);
  put('timeline.json','{}',300);
@@ -110,5 +111,6 @@ try{
  assert.equal(addProgress({active:true,scenes:[]},box,at('REVIEW_RENDER'),{scenes:[{}]},box).progress,null);
 }finally{fs.rmSync(box,{recursive:true,force:true})}
 // The scene cache key must use the same files as the Factory.
-assert.ok(factory.includes("function visualEngine(){\n return ["+paintedBy.map(p=>"'"+p+"'").join(',')+"].map(p=>digest(file(p)));"));
+assert.match(factory,/import \{[^}]*visualEngine[^}]*\} from '.\/v3-cache.mjs'/);
+for(const p of paintedBy)assert.ok(factory.includes("'"+p+"'"),p+' is part of the review fingerprint');
 console.log('PASS render board stage boundaries, scene mapping, worker isolation, review identity and Trending leads');

@@ -18,7 +18,7 @@ test('A job waits when memory, swap or disk is short',()=>{
 test('Only heavy jobs need memory',()=>{
  assert.equal(memoryNeed(['/x/studio/factory.mjs','start'],{imageProvider:'comfyui'}),50);
  assert.equal(memoryNeed(['/x/studio/factory.mjs','resume'],{imageProvider:'gpt'}),45);
- assert.equal(memoryNeed(['/x/studio/factory.mjs','produce'],{}),20);
+ assert.equal(memoryNeed(['/x/studio/factory.mjs','produce'],{}),null);
  assert.equal(memoryNeed(['/x/studio/cli.mjs','voice'],{}),50);
  assert.equal(memoryNeed(['/x/studio/cli.mjs','new'],{}),null);
  assert.equal(memoryNeed(['/x/studio/cli.mjs','approve'],{}),null);

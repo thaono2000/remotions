@@ -10,18 +10,8 @@ import {
 	useCurrentFrame,
 	getInputProps,
 } from 'remotion';
-import {
-	actorState,
-	actorBox,
-	propState,
-	mapOpacity,
-	headlineOpacity,
-	cameraState,
-	progress,
-	panelSize,
-	panelItemState,
-	barText,
-} from './motion.mjs';
+import {actorBox, panelSize, pictureState} from './motion.mjs';
+import type {PanelState} from './motion.mjs';
 type Art = {
 	path: string;
 	width: number;
@@ -106,14 +96,10 @@ type Timeline = {
 	fps: number;
 	scenes: Scene[];
 };
-const ActorView: React.FC<{actor: Actor; actions: Action[]; frame: number}> = ({
-	actor,
-	actions,
-	frame,
-}) => {
-	const s = actorState(actor, actions, frame),
-		b = actorBox(s);
-	if (s.opacity <= 0) return null;
+const ActorView: React.FC<{
+	state: Actor & {opacity: number; leanDegrees: number};
+}> = ({state: s}) => {
+	const b = actorBox(s);
 	return (
 		<>
 			<div
@@ -171,11 +157,9 @@ const ActorView: React.FC<{actor: Actor; actions: Action[]; frame: number}> = ({
 		</>
 	);
 };
-const FlowPanel: React.FC<{action: Action; frame: number}> = ({
-	action: a,
-	frame,
-}) => {
-	const items = a.items ?? [],
+const FlowPanel: React.FC<{state: PanelState}> = ({state}) => {
+	const a: Action = state.action,
+		items = a.items ?? [],
 		{width, height} = panelSize(a.kind);
 	const accent = '#ffae55',
 		ink = '#142634',
@@ -193,7 +177,7 @@ const FlowPanel: React.FC<{action: Action; frame: number}> = ({
 				fontFamily: 'Arial,sans-serif',
 				backgroundColor: ink,
 				color: paper,
-				opacity: progress(frame, a),
+				opacity: state.opacity,
 				backgroundImage:
 					'linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px)',
 				backgroundSize: '40px 40px',
@@ -224,7 +208,7 @@ const FlowPanel: React.FC<{action: Action; frame: number}> = ({
 				{a.heading}
 			</div>
 			{items.map((item, i) => {
-				const {amount, active} = panelItemState(a, i, frame);
+				const {amount, active} = state.items[i];
 				if (amount <= 0) return null;
 				const y = 32 + ((height - 64) * (i + 0.5)) / items.length;
 				const line = Math.min(1, amount / 0.8),
@@ -289,15 +273,12 @@ const FlowPanel: React.FC<{action: Action; frame: number}> = ({
 		</div>
 	);
 };
-const InformationPanel: React.FC<{action: Action; frame: number}> = ({
-	action: a,
-	frame,
-}) => {
-	const items = a.items ?? [],
-		p = progress(frame, a),
+const InformationPanel: React.FC<{state: PanelState}> = ({state}) => {
+	const a: Action = state.action,
+		items = a.items ?? [],
 		compact = items.length === 3,
 		max = Math.max(1e-12, ...items.map((i) => i.value ?? 0));
-	if (a.kind === 'flow-map') return <FlowPanel action={a} frame={frame} />;
+	if (a.kind === 'flow-map') return <FlowPanel state={state} />;
 	const bars = a.kind === 'data-bars';
 	return (
 		<div
@@ -313,7 +294,7 @@ const InformationPanel: React.FC<{action: Action; frame: number}> = ({
 				borderRadius: 10,
 				color: '#222830',
 				fontFamily: 'Arial,sans-serif',
-				opacity: p,
+				opacity: state.opacity,
 			}}
 		>
 			<div
@@ -338,7 +319,7 @@ const InformationPanel: React.FC<{action: Action; frame: number}> = ({
 				</div>
 			) : null}
 			{items.map((item, i) => {
-				const {amount, active} = panelItemState(a, i, frame);
+				const {amount, active, text} = state.items[i];
 				const emphasis = {
 					backgroundColor: active ? '#ffcf8c' : 'transparent',
 					borderRadius: 6,
@@ -376,7 +357,7 @@ const InformationPanel: React.FC<{action: Action; frame: number}> = ({
 										fontVariantNumeric: 'tabular-nums',
 									}}
 								>
-									{barText(item, amount)}
+									{text}
 								</span>
 							</div>
 							<div
@@ -431,12 +412,12 @@ const InformationPanel: React.FC<{action: Action; frame: number}> = ({
 	);
 };
 const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
-	const frame = useCurrentFrame(),
-		actions = beat.motion.actions,
-		camera = cameraState(beat.camera, actions, frame);
+	// The only place that reads the frame. See pictureState.
+	const picture = pictureState(beat, useCurrentFrame()),
+		{camera} = picture;
 	const drawProp = (p: Prop, i: number) => {
-		const state = propState(p, i, actions, frame, beat.actors);
-		if (state.opacity <= 0) return null;
+		const state = picture.props[i];
+		if (!state) return null;
 		return (
 			<Img
 				key={i}
@@ -490,14 +471,14 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 							inset: 0,
 							width: '100%',
 							height: '100%',
-							opacity: mapOpacity(o, i, actions, frame),
+							opacity: picture.overlays[i],
 						}}
 					/>
 				))}
 				{beat.props.map((p, i) => !p.heldBy && !p.insert && drawProp(p, i))}
-				{beat.actors.map((a) => (
+				{beat.actors.map((a, n) => (
 					<React.Fragment key={a.role}>
-						<ActorView actor={a} actions={actions} frame={frame} />
+						{picture.actors[n] ? <ActorView state={picture.actors[n]} /> : null}
 						{beat.props.map((p, i) => p.heldBy === a.role && drawProp(p, i))}
 					</React.Fragment>
 				))}
@@ -511,7 +492,7 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 						left: 70,
 						right: 70,
 						textAlign: 'center',
-						opacity: headlineOpacity(actions, frame),
+						opacity: picture.headline,
 					}}
 				>
 					<span
@@ -535,39 +516,31 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 					</span>
 				</div>
 			) : null}
-			{actions
-				.filter(
-					(a) =>
-						['data-bars', 'timeline-steps', 'flow-map'].includes(a.kind) &&
-						frame >= a.at,
-				)
-				.map((a, i) => (
-					<InformationPanel key={i} action={a} frame={frame} />
-				))}
-			{actions
-				.filter((a) => a.kind === 'card' && frame >= a.at)
-				.map((a, i) => (
-					<div
-						key={i}
-						style={{
-							position: 'absolute',
-							left: (a.x ?? 0.55) * 1920,
-							top: (a.y ?? 0.28) * 1080,
-							width: 500,
-							padding: '24px 30px',
-							boxSizing: 'border-box',
-							background: '#fff0d4',
-							color: '#21252b',
-							border: '4px solid #15191f',
-							borderRadius: 9,
-							font: '800 38px Arial,sans-serif',
-							lineHeight: 1.18,
-							opacity: progress(frame, a),
-						}}
-					>
-						{a.text}
-					</div>
-				))}
+			{picture.panels.map((state, i) => (
+				<InformationPanel key={i} state={state} />
+			))}
+			{picture.cards.map(({action: a, opacity}, i) => (
+				<div
+					key={i}
+					style={{
+						position: 'absolute',
+						left: (a.x ?? 0.55) * 1920,
+						top: (a.y ?? 0.28) * 1080,
+						width: 500,
+						padding: '24px 30px',
+						boxSizing: 'border-box',
+						background: '#fff0d4',
+						color: '#21252b',
+						border: '4px solid #15191f',
+						borderRadius: 9,
+						font: '800 38px Arial,sans-serif',
+						lineHeight: 1.18,
+						opacity,
+					}}
+				>
+					{a.text}
+				</div>
+			))}
 		</AbsoluteFill>
 	);
 };

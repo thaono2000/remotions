@@ -70,7 +70,7 @@ assert.equal(compile({prop:insert}).timeline.scenes[0].beats[1].props[0].insert,
 assert.throws(()=>compile({prop:{...insert,width:.04}}),/Enlarge/);
 
 assert.ok(compile({prop:{...insert,x:.2,y:.43}}).report.beats[1].layoutWarnings.some(w=>w.includes('covers actor')));
-const key=s=>sceneKey(s,timeline,.5,['renderer']);
+const key=s=>sceneKey(s,timeline,['renderer']);
 const revision=structuredClone(scene);
 revision.beats[0].meaning='Revised notes';
 revision.beats[0].motion.actions[0].reason='Different explanation';

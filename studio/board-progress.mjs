@@ -1,13 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileDigest} from './public-media.mjs';
-import {fingerprint,sceneKey} from './v3-cache.mjs';
+import {fingerprint,sceneKey,sceneCache,visualEngine} from './v3-cache.mjs';
 
 // Read-only. Progress is counted from finished files on disk, so it is right
 // for runs started from the dashboard and from the command line alike. Steps
 // done by one long AI answer have nothing to count and return null.
-export const paintedBy=['studio/v3-render.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'];
-export const visualEngine=root=>paintedBy.map(p=>fileDigest(path.join(root,p)));
 const read=p=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch{return null}};
 const time=p=>{try{return fs.statSync(p).mtimeMs}catch{return 0}};
 const names=p=>{try{return fs.readdirSync(p)}catch{return []}};
@@ -36,12 +33,11 @@ function rendered(dir,d,plan,engine){
  const f=path.join(dir,'factory'),timeline=time(path.join(dir,'timeline.json'));
  // The new timeline is written once the AI has finished changing the scenes.
  if(d.status.stage==='RENDER_REPAIR'&&timeline<=time(path.join(f,'render-qa-before-repair.json')))return null;
- const scale=d.status.stage==='PRODUCING'?1:.5;
- const cache=path.join(dir,'renders','scene-cache-'+(scale===1?'1080p':'540p'));
+ const cache=path.join(dir,'renders',sceneCache);
  const started=Date.parse(d.status.updatedAt),scenes={};
  let frames=0,done=0,count=0,current=null;
  for(const s of plan.scenes){
-  const key=sceneKey(s,plan,scale,engine),meta=path.join(cache,key+'.json');
+  const key=sceneKey(s,plan,engine),meta=path.join(cache,key+'.json');
   frames+=s.duration;
   if(read(meta)?.key===key&&fs.existsSync(path.join(cache,key+'.mp4'))){
    done+=s.duration;count++;
@@ -76,7 +72,7 @@ export function stepProgress(dir,d,plan,engine){
   const done=aligned(dir,groups);
   return {percent:share(done,groups.length),label:`Đã khớp ${done}/${groups.length} đoạn lời`};
  }
- if(plan&&['REVIEW_RENDER','RENDER_REPAIR','PRODUCING'].includes(stage))return rendered(dir,d,plan,engine);
+ if(plan&&['REVIEW_RENDER','RENDER_REPAIR'].includes(stage))return rendered(dir,d,plan,engine);
  return null;
 }
 // A bar is a help, never a reason to hide the board.

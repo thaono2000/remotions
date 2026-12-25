@@ -17,13 +17,13 @@ const steps=[
  ['Hình ảnh & giọng','Minh họa và giọng Ryan',['ASSETS_AND_VOICE','VOICE_REPAIR']],
  ['Khớp lời','Đo thời điểm phát âm',['ALIGNMENT']],
  ['Đạo diễn & QA','Kiểm tra storyboard',['DIRECTOR_QA','ALIGNMENT_REPAIR']],
- ['Render 540p','Dựng và soát bản nháp',['REVIEW_RENDER','RENDER_REPAIR']],
+ ['Dựng video 1080p','Dựng và soát bản nháp',['REVIEW_RENDER','RENDER_REPAIR']],
  ['Duyệt bản nháp','Kiểm tra toàn bộ tập',['REVIEW_READY']],
- ['Xuất 1080p','Ghép hình và âm thanh',['PRODUCING','COMPLETED']]
+ ['Gói đăng','Đóng gói video đã duyệt',['PRODUCING','COMPLETED']]
 ];
 // Which AI choice belongs to a step, or the fixed tool that does the work.
 const stepModel=[null,'research','script','artwork',null,'director'];
-const stepTool=['Không dùng AI',,,,'Whisper · trên máy',,'Remotion · trên máy','Bạn xem và duyệt','Remotion · trên máy'];
+const stepTool=['Không dùng AI',,,,'Whisper · trên máy',,'Remotion · trên máy','Bạn xem và duyệt','Dùng video đã duyệt'];
 // GPT levels carry the names Codex shows in its own menu. Claude keeps its CLI names.
 const gptEffort={low:'Light',medium:'Medium',high:'High',xhigh:'Extra High',max:'Max',ultra:'Ultra'};
 export const effortName=(option,effort)=>/^(codex|gpt)(:|$)/.test(option?.value??'')?gptEffort[effort]??effort:effort;
@@ -128,7 +128,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const vi=topic.vi??{};
   pick.replaceChildren(new Option(vi.title||topic.title||'Tập mới từ Đề tài','new'));
   pick.disabled=true;
-  q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Chọn cấu hình để tạo bản nháp. Bạn sẽ duyệt trước khi xuất 1080p.</div>';
+  q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Chọn cấu hình để tạo bản nháp. Bản nháp là video 1080p để bạn xem và duyệt.</div>';
   q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked);
   if(q('.rb-launch'))return;
   const refs=(topic.articles||[]).filter(a=>/^https:\/\//i.test(a.url));
@@ -145,7 +145,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    <label>Mức hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light" ${topic.serious?'selected':''}>Nhẹ</option><option value="high">Cao</option></select></label></div>
    <small>Ryan · Tiếng Anh · 16:9 · Duyệt bằng tiếng Việt</small>
    <button class="rb-gold" type="submit">Bắt đầu dựng bản nháp →</button>
-   <small>Factory sẽ kiểm tra nguồn, viết kịch bản và dựng bản 540p. Bước này dùng cấu hình AI của bạn.</small></form>`;
+   <small>Factory sẽ kiểm tra nguồn, viết kịch bản và dựng video 1080p. Bước này dùng cấu hình AI của bạn.</small></form>`;
   const form=q('.rb-launch'),button=form.querySelector('button');
   const compare=async title=>{
    const list=title&&overlap?await overlap(title).catch(()=>[]):[]; // An older dashboard has no comparison.
@@ -228,7 +228,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const n=data.scenes.filter(s=>mark(s)==='fix').length;
   const canEdit=!data.active&&!data.approved&&data.draftHash;
   q('.rb-actions').innerHTML=(n&&canEdit?`<button data-do="revise">Soạn yêu cầu sửa (${n})</button>`:'')+
-   `<button data-do="review" class="rb-gold">${data.final?'Mở bản xuất 1080p':data.review?'Xem toàn tập & duyệt':'Mở chi tiết'} →</button>`;
+   `<button data-do="review" class="rb-gold">${data.final?'Mở gói đăng':data.review?'Xem toàn tập & duyệt':'Mở chi tiết'} →</button>`;
  }
  function lines(s){
   return s.groups.map(g=>`<div class="rb-script"><b>${h(g.id)} · Ryan</b><p>${h(g.vi)}</p><p lang="en">${h(g.en)}</p></div>`).join('');
@@ -248,7 +248,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     <h2>${h(s.title)}</h2>
     ${video&&s.start!=null?`<video controls preload="metadata" playsinline ${s.still?'poster="'+h(media(d.id,s.still))+'"':''} src="${h(media(d.id,video))}#t=${s.start},${s.end}"></video>`:
       s.still?`<img class="rb-picture" src="${h(media(d.id,s.still))}" alt="Khung hình cảnh ${no(i)}">`:'<p class="rb-empty">Chưa có hình xem trước của cảnh này.</p>'}
-    <div class="rb-line"><small>${h(s.id)} · ${demo?'Hình mẫu':video?d.final?'1080p':'540p':'Kế hoạch'}</small><b class="rb-state ${mark(s)}">${statusText[mark(s)]}</b></div>
+    <div class="rb-line"><small>${h(s.id)} · ${demo?'Hình mẫu':video?'1080p':'Kế hoạch'}</small><b class="rb-state ${mark(s)}">${statusText[mark(s)]}</b></div>
     ${s.issues.map(issue=>'<p class="rb-alert">'+h(issue)+'</p>').join('')}
     ${lines(s)}
     ${s.beats.length?'<details><summary>Chỉ dẫn hình ảnh · '+s.beats.length+'</summary><ul>'+s.beats.map(b=>'<li>'+h(b)+'</li>').join('')+'</ul></details>':''}
@@ -259,7 +259,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    const info=[d.request?.keyword||d.title,d.summary,d.summary,'Giọng Ryan · '+d.scenes.reduce((n,x)=>n+x.groups.length,0)+' đoạn lời kể theo kịch bản.',
     'Mốc thời gian lấy từ timeline sau khi đo lời đọc.',d.qa?.note||'Kết quả kiểm tra từng cảnh sẽ hiển thị khi có dữ liệu.',
     d.renderQA?.decoded?'Đã kiểm tra giải mã video.':'Xem nhật ký để theo dõi lần dựng gần nhất.',
-    'Xem toàn bộ bản nháp và xác nhận ở trang Sản xuất trước khi xuất.',d.final?'Đã có video 1080p.':'Chỉ bắt đầu sau khi bạn duyệt toàn tập.'];
+    'Xem toàn bộ bản nháp và xác nhận ở trang Sản xuất.',d.final?'Đã có video 1080p.':'Có ngay sau khi bạn duyệt: chính video đã duyệt được dùng để đăng.'];
    box.innerHTML=`<b class="rb-number">BƯỚC ${no(step)}</b><h2>${steps[step][0]}</h2><p>${steps[step][1]}</p><p>${h(info[step])}</p>`+
     (step===1?d.sources.map(a=>/^https:\/\//i.test(a.url)?`<p><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">${h(a.publisher)} · ${h(a.title)}</a></p>`:'').join(''):'')+
     (step===5?(d.qa?.issues??[]).map(x=>'<p class="rb-alert">'+h(x.scene)+' · '+h(x.message)+'</p>').join(''):'')+

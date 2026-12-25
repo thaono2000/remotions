@@ -39,3 +39,19 @@ export function barText(
 	item: {countUp?: boolean; value?: number; display?: string},
 	amount: number,
 ): string | undefined;
+export type Shown = {opacity: number};
+export type PanelState = Shown & {
+	action: any;
+	items: {amount: number; active: boolean; text?: string}[];
+};
+export type PictureState = {
+	camera: {scale: number; x: number; y: number};
+	headline: number;
+	overlays: number[];
+	props: (any | null)[];
+	actors: (any | null)[];
+	panels: PanelState[];
+	cards: (Shown & {action: any})[];
+};
+export function pictureState(beat: any, frame: number): PictureState;
+export function pictureRuns(scene: any): {frame: number; repeat: number}[];

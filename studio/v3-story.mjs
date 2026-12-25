@@ -1,22 +1,31 @@
 import {insist,safeId} from './core.mjs';
-import {tokens} from './factory-core.mjs';
+import {requireVietnamese,tokens} from './factory-core.mjs';
 import {phraseFrame} from './v3-motion.mjs';
 
 const full=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'];
 const pilot=['hook','explanation','payoff'];
+// An episode stays open: it offers theories drawn from the news, not a verdict.
+const theoryRange=minutes=>minutes===null?[1,4]:minutes<5?[1,2]:minutes<12?[2,3]:[2,4];
+// The writer, the checks and the review page name a ledger claim by its place.
+export const numbered=claims=>claims.map((c,i)=>({id:'CLAIM-'+(i+1),...c}));
 export function storyInstructions(req){
  const phases=req.minutes===.75?pilot:full;
  const starts=phases.map((kind,i)=>({kind,group:'G0'+(i+1),title:'English chapter title'}));
+ const told=starts.find(p=>p.kind==='explanation').group,[least,most]=theoryRange(req.minutes);
  const example={role:'owner',goal:'concrete choice',phases:starts,
   setup:{group:starts[1].group,quote:'early joke'},
   decision:{group:starts.find(p=>p.kind==='payoff').group,quote:'actual choice'},
   payoff:{group:starts.at(-1).group,quote:'transformed callback'},
+  theories:[{id:'T1',theory:'the theory in one English sentence',vi:'its meaning in Vietnamese',group:told,quote:'the spoken sentence that presents the theory',
+   clues:[{claim:'CLAIM-3',group:told,vi:'this clue in Vietnamese'},{claim:'CLAIM-8',group:told,vi:'this clue in Vietnamese'}],
+   doubt:{group:told,quote:'the spoken words that say what does not fit',vi:'its meaning in Vietnamese'}}],
   cues:[{group:starts[1].group,quote:'unique spoken words',sound:'paper rustle'}]};
  return [
   'Required script.story alongside script.groups. Replace examples with original topic-specific values and actual group IDs: '+JSON.stringify(example),
   'Give each of these phases its own starting group in this exact order: '+phases.join(', ')+'. Start hook at the first group. Use short English YouTube chapter titles. Additional groups inherit the current phase. Allocate time by story need. Do not pad a pilot.',
   'Introduce one fictional affected character and concrete goal within the first 30 seconds. Reserve role host exclusively for news-host and always use it for the presenter. Use a different stable role for the affected character. Stage an obstacle, a choice and its consequence. Return to that character before the outro. Show them on screen in both setup and decision groups and change their pose at the consequence. Give the host a dry reaction.',
   'setup is an early joke or visual motif. decision is what the character actually chooses in the payoff phase. payoff is a later transformed callback in payoff or outro. Use exact, case-sensitive excerpts from the indicated English groups, 3–160 characters each. Setup must precede the payoff phase. Do not invent quotes for real people.',
+  'theories lists the '+least+' to '+most+' theories of the episode in spoken order, T1 first. quote is the exact spoken sentence that presents the theory, 200 characters at most, with a word that marks it as one: theory, maybe, perhaps, might, could, what if. clues names 2 to 4 different ledger claims by their CLAIM number, at least one of kind fact or context; the group of a clue speaks it and cites one of its sources. doubt quotes the exact spoken words that say what does not fit or is unproven, in the same group or a later one. Write every vi as natural Vietnamese: the producer judges each theory by it.',
   ({light:'Use a subtle, understated callback.',balanced:'Use one visual running joke with a changed meaning at the end.',high:'Escalate a running joke once in the middle, then subvert it at the end.'})[req.humor],
   'Plan up to six optional sound cues with unique short narration anchors, or use an empty array. Reserve a brief pause before the punchline in the Ryan direction. Never read sound cues aloud.'
  ].join('\n');
@@ -25,14 +34,16 @@ export function storyInstructions(req){
 // How the script should sound. Facts, the signature and the story rules win over
 // all of this; the opening lines that were considered are kept for the review.
 export function writingRules(req){
- const short=req.minutes===.75;
+ const short=req.minutes===.75,[least,most]=theoryRange(req.minutes);
  return {
   signature: 'The channel signature is fixed. The first group always starts with What—WHAT?!, then speaks the chosen opening line, then says exactly: Alright, let\'s cure that brain rot. Never drop, shorten, reword or move either part, whatever the rules below say.',
-  opening: 'Opening: write 10 different candidates for the puzzle line between What—WHAT?! and Alright. Each has fewer than 12 words and uses a number, a question or a warning that the ledger fully supports. Score each from 1 to 10 for how much a viewer needs the answer, and speak the strongest one unchanged. Return all ten, best first, as script.story.openings:[{line,score,reason}] with the reason in Vietnamese. Never exaggerate to raise a score.',
-  jobs: 'Give each part of the story one job. The hook only opens the question. The '+(short?'explanation':'middle')+' only shows the problem through what it costs or changes for the affected character. The payoff only answers it, with something the viewer can use or retell. Move any sentence that does a second job, or cut it.',
+  theories: 'This episode stays open. It never hands down a verdict: it lays out verified facts as clues and offers '+(short?'one theory, or two if each fits in one sentence,':least+' to '+most+' theories')+' that a sharp viewer could draw from them. A theory is a bold, specific explanation inferred from at least two ledger claims: odd timing, who gains, a rule that does less or more than it says, something nobody has explained. Start from the facts and ask what they could mean together; never pick a theory first and look for support. Tell each one in this rhythm: the odd detail, the theory in one daring sentence, its clues, then what does not fit. Make the viewer want to argue with it. '+(short?'':'Each theory goes further than the one before or turns it around. ')+'Say aloud in the same sentence that it is a theory, and show it: one beat title in that group is THEORY 1, or its own number, with at most five more words. A fact and a theory never share a sentence. State a fact exactly as firmly as its source does, and a theory only as a possibility. Never invent a clue, document, witness or leak.',
+  limits: 'Limits of a theory: it explains how a decision, rule, product, market or timing works. Never say or hint that a named or identifiable person, company, office or group committed a crime, took a bribe, lied or runs a secret plot; such an accusation appears only when a cited source reports it, as that report, with who says it and the reply. Never explain events by anyone\'s religion, ethnicity, nationality, sex or another such trait. No theories about medicine or vaccines, about a rigged vote, or that a death, attack, disaster or abuse was staged or planned. When the topic itself is war, death, disaster, abuse or the safety of children, use only explanations that a cited source raises, soberly and without jokes. No slogans such as "the truth they hide" or "wake up". The title, description and thumbnail ask or wonder; they never state a theory as a fact.',
+  opening: 'Opening: write 10 different candidates for the puzzle line between What—WHAT?! and Alright. Each has fewer than 12 words and uses a number, a question or a warning that the ledger fully supports. The verified facts raise the puzzle and do not settle it; never promise proof or a verdict. Score each from 1 to 10 for how much a viewer needs to know more, and speak the strongest one unchanged. Return all ten, best first, as script.story.openings:[{line,score,reason}] with the reason in Vietnamese. Never exaggerate to raise a score.',
+  jobs: 'Give each part of the story one job. '+(short?'hook: the strangest verified fact, the question it raises and what it costs the affected character. explanation: the theory, its clues and what does not fit. payoff: what the evidence settles, what it cannot settle and what the character does without knowing.':'hook: the strangest verified fact and the question it raises. conflict: the official explanation, told fairly, and the detail it leaves open. setup: the affected character starts to collect clues, because not knowing costs them something. explanation: the first theory. escalation: a bolder theory. twist: a verified fact that upsets the favourite theory. payoff: what the evidence settles, what it cannot settle and what the character does without knowing. outro: the callback and the question the viewer takes away.')+' Move any sentence that does a second job, or cut it.',
   ear: 'Write for the ear: short sentences, one idea in each, usually under 14 words. Use everyday words, contractions and active verbs. No essay phrases such as "in conclusion", "it is important to note" or "in today\'s world". Read every sentence aloud in your head and rewrite any that trips the tongue: stacked names, several numbers together, long noun chains or repeated sounds. Write the vi field the same way, as natural spoken Vietnamese. The direction field is one short note on delivery, such as "Brisk, conversational American English with dry understatement" or "Matter-of-fact, lightly wry on the last word". Ryan keeps his usual voice even for the signature: never ask for shouting, a startled or high voice, imitation, long pauses or slow reading.',
   pictures: 'Plan the pictures sentence by sentence: what is seen, close or wide or large text, and how long. '+(short?'Change the picture, framing or pose about every 3 seconds.':'Change the picture, framing or pose about every 3 to 5 seconds.')+' Existing artwork, cuts and pose changes count; the image limit does not change.',
-  ending: short?'Ending: the last sentence completes the answer and leads straight back into the opening puzzle line, so a replay feels continuous. It must still be a complete sentence. No goodbye, no thanks for watching and no request to follow or subscribe.':'Ending: finish on the transformed callback to the opening question. No goodbye and no thanks for watching.'
+  ending: 'Ending: say what the evidence settles, then make the very last sentence one short open question to the viewer, with a question mark. It has two defensible answers and is about the topic, never "What do you think?" alone. '+(short?'It leads straight back into the opening puzzle line, so a replay feels continuous.':'It grows out of the transformed callback to the opening question.')+' No goodbye, no thanks for watching and no request to follow, subscribe or comment.'
  };
 }
 export const writingInstructions=req=>Object.values(writingRules(req)).join('\n');
@@ -64,6 +75,35 @@ export function validateStory(script,minutes=null){
  insist(position(story.setup.group)<start&&position(story.decision.group)>=start&&
   (!outro||position(story.decision.group)<position(outro.group))&&position(story.payoff.group)>=start&&
   story.setup.quote!==story.payoff.quote&&story.decision.quote!==story.payoff.quote,'Set up the callback early, decide in payoff and bring back the motif in payoff or outro');
+}
+
+// A theory is an inference the narration labels as one. It rests on ledger claims
+// that its groups speak and cite, and the script says what speaks against it.
+const marked=/\b(?:theor(?:y|ies)|maybe|perhaps|might|could|possibl[ey]|what if|suppose|suspect\w*|speculat\w*|hunch|guess\w*)\b|\?/i;
+export function validateTheories(script,{claims=null,minutes=null,ending=true}={}){
+ const {groups,story}=script,list=story?.theories,[least,most]=theoryRange(minutes),ledger=claims&&new Map(numbered(claims).map(c=>[c.id,c]));
+ const at=id=>groups.findIndex(g=>g.id===id),line=(s,max)=>typeof s==='string'&&s.trim()&&s.length<=max&&!/[\r\n]/.test(s);
+ const spoken=(x,name)=>insist(groups[at(x?.group)]&&line(x.quote,200)&&groups[at(x.group)].en.includes(x.quote),name+' must quote the English narration of '+x?.group+' word for word');
+ insist(Array.isArray(list)&&list.length>=least&&list.length<=most,'story.theories needs '+least+' to '+most+' theories');
+ let last=0;
+ list.forEach((t,i)=>{
+  const name='Theory T'+(i+1);
+  insist(t?.id==='T'+(i+1)&&line(t.theory,400)&&line(t.vi,500),name+' needs its ID, one English sentence and the Vietnamese meaning');
+  spoken(t,name);insist(at(t.group)>=last,'List the theories in spoken order');last=at(t.group);
+  insist(marked.test(t.quote),name+' must sound like a theory: say theory, maybe, perhaps, might, could or what if in its quote');
+  insist(Array.isArray(t.clues)&&t.clues.length>=2&&t.clues.length<=4&&new Set(t.clues.map(c=>c?.claim)).size===t.clues.length,name+' needs 2 to 4 different clues');
+  for(const c of t.clues){
+   const told=groups[at(c.group)],claim=ledger?.get(c.claim);
+   insist(told&&/^CLAIM-\d+$/.test(c.claim)&&line(c.vi,500),'Each clue of '+name+' needs a CLAIM number, its group and the Vietnamese meaning');
+   if(ledger)insist(claim,name+' names a claim that is not in the ledger: '+c.claim);
+   if(ledger)insist(claim.sourceIds.some(id=>told.sourceIds?.includes(id)),c.group+' speaks '+c.claim+' and must cite one of its sources: '+claim.sourceIds.join(', '));
+  }
+  if(ledger)insist(t.clues.some(c=>['fact','context'].includes(ledger.get(c.claim).kind)),name+' needs at least one clue of kind fact or context');
+  spoken(t.doubt,'The doubt of '+name);
+  insist(at(t.doubt.group)>=at(t.group)&&t.doubt.quote!==t.quote&&line(t.doubt.vi,500),'The doubt of '+name+' follows the theory and needs the Vietnamese meaning');
+ });
+ requireVietnamese(list.flatMap(t=>[t.vi,t.doubt.vi,...t.clues.map(c=>c.vi)]));
+ if(ending)insist(/\?["'”’)\]]*$/.test(groups.at(-1).en.trim()),'End the last group with one open question to the viewer');
 }
 
 export function phaseStarts(plan,story){

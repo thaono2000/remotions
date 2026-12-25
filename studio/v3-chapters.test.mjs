@@ -13,27 +13,31 @@ const catalog=[cutout('host_idle','news-host','idle'),cutout('host_talk','news-h
  ...places.map(id=>({id,category:'background',styleFamily:'P-painterly-environment',width:1672,height:941,alpha:false,path:id+'.png',sha256:sha,status:'approved'}))];
 const index=new Map(catalog.map(a=>[a.id,a])),measure=ids=>Object.fromEntries([...ids].map(id=>[id,{left:200,right:824,top:60,bottom:1500,anchorX:512,anchorY:1500,visibleHeight:1440,sha256:index.get(id).sha256}]));
 const source=(id,url,platform='News')=>({id,platform,kind:'reporting',publisher:id,url,title:'Report',eventDate:'2026-12-01',observedAt:'2026-12-02T00:00:00Z',note:'Fixture',verification:{status:'corroborated'}});
-const evidence={sources:[source('N1','https://a.example/x'),source('N2','https://b.example/x')],claims:[{text:'A fact',kind:'fact',sourceIds:['N1']}],lessons:[],coverage:['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(p=>({platform:p,status:p==='News'?'indexed':'unavailable',note:'Fixture'}))};
+const evidence={sources:[source('N1','https://a.example/x'),source('N2','https://b.example/x')],claims:[{text:'A fact',kind:'fact',sourceIds:['N1']},{text:'A date nobody explains',kind:'uncertainty',sourceIds:['N1','N2']},{text:'A fact cited elsewhere',kind:'fact',sourceIds:['N2']}],lessons:[],coverage:['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(p=>({platform:p,status:p==='News'?'indexed':'unavailable',note:'Fixture'}))};
 const phases=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'],ids=phases.map((_,i)=>'G0'+(i+1)),opening='Who signs for one small box?';
 const quotes={setup:{group:'G02',quote:'the paper needs its own suitcase'},decision:{group:'G07',quote:'Nora keeps the box at home'},payoff:{group:'G08',quote:'the suitcase was the cargo all along'}};
+const theory=(id,group,quote,doubt)=>({id,theory:'The paper matters more than the box',vi:'Giấy tờ quan trọng hơn cái hộp',group,quote,clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,group,vi:'Manh mối thứ nhất'})),doubt:{group,quote:doubt,vi:'Điều này chưa khớp'}});
+const theories=[theory('T1','G04','maybe the paper is the real cargo','nobody has shown that paper'),theory('T2','G05','what if the clerk gains from waiting','the clerk is paid the same')];
 const outline=()=>({title:'Fixture',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
- story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,score:9-i/2,reason:'Lý do'}))},
+ story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories:structuredClone(theories),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,score:9-i/2,reason:'Lý do'}))},
  groups:ids.map(id=>({id,words:90,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
  assets:[{id:'bg_unused',category:'background',referenceId:'bg_room_1',prompt:'An empty hall'}],
  scenes:ids.map((id,i)=>({id:'SC0'+(i+1),groups:[id],backgrounds:[places[i],places[i+1]],cast:[{role:'host',assets:['host_idle']},{role:'nora',assets:['nora_idle']}],props:[],staging:'A room'}))});
 // Six numbered sentences of about fifteen words; every beat gets one of them.
 const ordinals=['first','second','third','fourth','fifth','sixth'];
 const sentence=(id,k)=>`Then the ${ordinals[k]} clerk of ${id} walks slowly over and quietly opens another heavy drawer`;
-const narration=id=>[id==='G01'?`What—WHAT?! ${opening} Alright, let's cure that brain rot.`:'',...ordinals.map((_,k)=>sentence(id,k)+'.'),...Object.values(quotes).filter(q=>q.group===id).map(q=>'In the end '+q.quote+'.')].filter(Boolean).join(' ');
+const narration=id=>[id==='G01'?`What—WHAT?! ${opening} Alright, let's cure that brain rot.`:'',...ordinals.map((_,k)=>sentence(id,k)+'.'),...Object.values(quotes).filter(q=>q.group===id).map(q=>'In the end '+q.quote+'.'),...theories.filter(t=>t.group===id).flatMap(t=>['Still '+t.quote+'.','Yet '+t.doubt.quote+'.']),id==='G08'?'So who signs for the next box?':''].filter(Boolean).join(' ');
 const group=id=>({id,en:narration(id),vi:'Lời đọc tiếng Việt',direction:'Calm',sourceIds:['N1']});
 const push=phrase=>({kind:'reframe',scale:1.1,phrase,seconds:1.5,reason:'toward the named thing'}),pose=(role,asset,phrase,extra={})=>({kind:'pose',role,asset,phrase,reason:'reaction to the words',...extra});
-const shot=(k,phrase,background,actions,template='explain')=>({id:'B0'+k,phrase,meaning:'Fixture',background,title:'TITLE',props:[],overlays:[],
+const shot=(k,phrase,background,actions,template='explain',title='TITLE')=>({id:'B0'+k,phrase,meaning:'Fixture',background,title,props:[],overlays:[],
  actors:[{role:'host',asset:'host_idle',x:.27,ground:.92,height:.62},{role:'nora',asset:'nora_idle',x:.7,ground:.92,height:.6}],motion:{template,cutReason:'New place for the next clerk',actions}});
 const beats=(id,[a,b])=>{
  const opening=id==='G01',list=opening?[shot(0,'',a,[pose('host','host_surprised','What What',{wordOffset:1}),push('signs for one'),pose('host','host_talk','cure that brain')],'signature')]:[];
  ordinals.forEach((o,k)=>list.push(shot(k+1,k||opening?`Then the ${o} clerk`:'',k%2?b:a,[push(`${o} clerk of`),pose('nora','nora_worried','quietly opens another')])));
  const quote=Object.values(quotes).find(q=>q.group===id);
  if(quote)list.push(shot(7,'In the end',a,[push('the end'),pose('host','host_talk',quote.quote.split(' ').slice(-2).join(' '))]));
+ const told=theories.find(t=>t.group===id);
+ if(told)list.push(shot(7,'Still '+told.quote.split(' ').slice(0,3).join(' '),a,[push(told.quote.split(' ').slice(-2).join(' ')),pose('host','host_talk',told.doubt.quote.split(' ').slice(-2).join(' '))],'explain',told.id.replace('T','THEORY ')));
  return list;
 };
 const scene=s=>({id:s.id,groups:s.groups.map(id=>({id,beats:beats(id,s.backgrounds)}))});
@@ -69,6 +73,8 @@ test('an outline must settle the key sentences, places, cast and length',()=>{
  assert.throws(()=>check(o=>{for(const s of o.scenes)s.backgrounds=['bg_room_1']}),/different backgrounds/);
  assert.throws(()=>check(o=>{o.groups[2].sourceIds=['N9']}),/usable source ID in G03/);
  assert.throws(()=>check(o=>{o.scenes.reverse()}),/every group once, in order/);
+ assert.throws(()=>check(o=>{delete o.story.theories}),/2 to 3 theories/);
+ assert.throws(()=>check(o=>{o.story.theories[1].clues[0].claim='CLAIM-3'}),/G05 speaks CLAIM-3 and must cite one of its sources: N2/);
 });
 test('chapters and scenes are written at the same time and joined into one valid draft',()=>sandbox(async work=>{
  const w=writer({slow:true}),d=await write(work,w.ask);
@@ -92,6 +98,17 @@ test('only the scene with a problem is written again, before any voice exists',(
  };
  const d=await write(work,ask);validateDraft(d,catalog);assert.deepEqual(w.calls.filter(n=>n.includes('fix')),['scenes-3-fix-1']);
  assert.equal(d.scenes[5].groups[0].beats[2].motion.actions.length,2);
+}));
+test('a theory that is not labelled on screen goes back to the writer',()=>sandbox(async work=>{
+ const w=writer(),ask=async(name,prompt)=>{
+  const answer=await w.ask(name,prompt);
+  if(name==='scenes-2')answer.scenes[1].groups[0].beats.at(-1).title='TITLE';
+  if(name==='scenes-2-fix-1'){assert.match(prompt,/word THEORY in a beat title of G04, where the narration presents T1/);return {scenes:[scene(outline().scenes[3])]}}
+  return answer;
+ };
+ const d=await write(work,ask);validateDraft(d,catalog);assert.equal(d.scenes[3].groups[0].beats.at(-1).title,'THEORY 1');
+ assert.deepEqual(d.script.story.theories,theories);
+ const bare=structuredClone(d);bare.scenes[4].groups[0].beats.at(-1).title='';assert.throws(()=>validateDraft(bare,catalog),/SC05: Put the word THEORY/);
 }));
 test('a repair that breaks a scene is dropped; an open timing question waits for the voice',async()=>{
  const o=outline(),plan=[o.scenes[1]],bad=scene(plan[0]);bad.groups[0].beats[2].motion.actions=[];
@@ -123,4 +140,6 @@ test('the editor may smooth the text but not add a number or lose a key sentence
  assert.throws(()=>edit('G07',narration('G03')),/quote the narration in G07/);
  assert.throws(()=>edit('G01',narration('G02')),/signature/);
  assert.throws(()=>edit('G03',smooth+' '+smooth),/changes the length/);
+ assert.throws(()=>edit('G04',narration('G04').replace('maybe the paper is','the paper is')),/Theory T1 must quote/);
+ assert.throws(()=>edit('G08',narration('G08').replace('So who signs for the next box?','Nobody signs for the next box.')),/open question to the viewer/);
 });

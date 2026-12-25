@@ -4,8 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {assetIndex,safeId,validateScript,insist} from './core.mjs';
-import {fileDigest} from './public-media.mjs';
+import {safeId,validateScript,insist} from './core.mjs';
 import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
@@ -29,11 +28,7 @@ const WEB=path.join(STUDIO,'web');
 const allowedStages=['vi','en','voice','storyboard','stills','beats','preview','final'];
 const allowedActions=['voice','assets','brief-assets','plan','stills','beats','preview','final','status','verify'];
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const approved=a=>['locked','approved','approved-unused'].includes(a.status);
 const token=crypto.randomBytes(24).toString('hex');
-const registry=read(path.join(ROOT,'asset-library/asset-registry.json'));
-const index=assetIndex(registry);
-const gallery=[...index.values()].filter(a=>/\.(png|jpe?g|webp)$/i.test(a.path)).map(a=>({id:a.id,category:a.category,identity:a.identity,pose:a.pose,styleFamily:a.styleFamily,status:a.status,width:a.width,height:a.height,image:'/api/image/'+encodeURIComponent(a.id),approved:approved(a)}));
 const config=read(path.join(STUDIO,'ryan.config.json'));
 const daily=dailyDesk(STUDIO);
 // Vietnamese for the topics page, written after its lists change.
@@ -237,12 +232,7 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/api/channel')return json(res,200,ownChannel.state());
       if(p==='/api/storage')return json(res,200,storage(ROOT));
       if(p==='/api/research')return json(res,200,researchState());
-      if(p==='/api/state')return json(res,200,{token,gallery,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
-      if(p.startsWith('/api/image/')){
-        const id=decodeURIComponent(p.slice('/api/image/'.length)),a=index.get(id);
-        insist(a&&gallery.some(x=>x.id===id),'Unknown image');
-        const file=contained(ROOT,path.join(ROOT,a.path));insist(fileDigest(file)===a.sha256,'Asset hash mismatch: '+id);return sendFile(res,file,mime(file));
-      }
+      if(p==='/api/state')return json(res,200,{token,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
       if(p.startsWith('/api/episode/'))return json(res,200,episodeDetail(decodeURIComponent(p.slice('/api/episode/'.length))));
       if(p.startsWith('/api/smoke/')){
         const item=smokeFiles().find(f=>f.url===p);insist(item,'Unknown smoke output');

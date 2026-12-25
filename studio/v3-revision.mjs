@@ -1,9 +1,9 @@
 import {insist,safeId} from './core.mjs';
-import {validateStory} from './v3-story.mjs';
+import {validateStory,validateTheories} from './v3-story.mjs';
 import {validateDraft} from './factory-core.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const only=(x,keys)=>insist(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k)),'Unexpected revision field');
-export function applyRevision(d,patch,catalog){
+export function applyRevision(d,patch,catalog,claims=null){
  only(patch,['explanation','groups','visualGroups','assets','addAssets','metadata','story']);
  insist(typeof patch.explanation==='string'&&patch.explanation.trim()&&patch.explanation.length<=20000,'Missing revision explanation');
  const next=clone(d),before=JSON.stringify(d),changed={groups:[],visualGroups:[],assets:[],metadata:[]};
@@ -27,6 +27,7 @@ export function applyRevision(d,patch,catalog){
   changed.metadata.push('story');
  }
  validateStory(next.script);
+ if(d.script.story?.theories)validateTheories(next.script,{claims});
  insist(before!==JSON.stringify(next),'No actual revision changes');validateDraft(next,catalog);
  return {draft:next,changed,explanation:patch.explanation};
 }

@@ -13,7 +13,7 @@ const event=(id,title,summary,more={})=>({id,title,category:'Thời sự',seriou
 const settlement=event('court','South Korea divorce ends with $700m settlement','The case took six months. The couple held 18.4 million shares. A ruling is due in January.');
 const glasses=event('glasses','Dutch court orders Meta to halt sales of smart glasses','Judges cited privacy.');
 const good={serious:false,title:'Vụ ly hôn ở Hàn Quốc kết thúc với 700 triệu USD',story:'Tòa chốt khoản chia 700 triệu USD sau 6 tháng. Hai người nắm 18,4 triệu cổ phiếu. Phán quyết tiếp theo vào tháng 1, theo tin ngày 24/12.',
- angle:'Vì sao một vụ ly hôn lại làm lung lay cả tập đoàn?',scene:'Host cưa đôi một tòa nhà đồ chơi.',question:'How does one divorce shake an entire company?',questionVi:'Làm sao một vụ ly hôn làm rung chuyển cả công ty?'};
+ angle:'Vì sao một vụ ly hôn lại khiến cả tập đoàn lo? Giả thuyết 1: tin nói hai người nắm 18,4 triệu cổ phiếu, có thể một người sẽ phải bán bớt. Giả thuyết 2: phải chăng điều đáng chờ là phán quyết tháng 1?',scene:'Host cưa đôi một tòa nhà đồ chơi.',question:'How does one divorce shake an entire company?',questionVi:'Làm sao một vụ ly hôn làm rung chuyển cả công ty?'};
 try{
  // The same figure in another unit, a month and a date are not inventions.
  assert.equal(storyProblem(good,settlement),null);
@@ -23,6 +23,11 @@ try{
  assert.match(storyProblem({...good,question:'It shakes the company.'},settlement),/question/);
  assert.match(storyProblem({...good,angle:''},settlement),/angle/);
  assert.match(storyProblem({...good,story:'Ông *** đã ký.'},settlement),/office or role/);
+ // The angle asks, then guesses. A label is not a figure, and "tài liệu" is not a guess.
+ assert.match(storyProblem({...good,angle:'Vì sao vụ này có thể gây chú ý? Vì tài liệu của tòa cho thấy chủ tịch phải bán cổ phiếu.'},settlement),/instead of a conclusion/);
+ assert.match(storyProblem({...good,angle:'Giả thuyết 1: có thể tập đoàn phải đổi chủ.'},settlement),/question mark/);
+ assert.match(storyProblem({...good,angle:good.angle+' Có thể mất 85 ngày.'},settlement),/figure 85/);
+ assert.equal(storyProblem({...good,angle:'Vì sao vụ này kéo dài 6 tháng? Bài báo chưa nói lý do.',serious:true},settlement),null);
  // Claude may call a story serious; it may not make a serious one light.
  assert.match(storyProblem({...good,serious:undefined},settlement),/serious/);assert.match(storyProblem(good,{...settlement,serious:true}),/serious/);
  assert.equal(storyProblem({...good,serious:true},settlement),null);
@@ -58,6 +63,7 @@ assert.match(storyProblem(null,settlement),/title/);
  const shown=withStory(settlement,store);
  assert.equal(shown.title,settlement.title);assert.equal(shown.vi.title,good.title);
  const brief=validateBrief(briefFor(shown));assert.equal(brief.angle,good.angle);assert.equal(brief.hook,'What—WHAT?! '+good.question);
+ const longest=good.angle.padEnd(460,'.');assert.equal(storyProblem({...good,angle:longest},settlement),null);assert.equal(validateBrief(briefFor({...shown,angle:longest})).angle,longest);
  // A story whose articles changed is written again and stays readable meanwhile.
  save('daily-news.local.json',{events:[{...settlement,articles:[article('court','New headline','New teaser')]},glasses]});
  assert.deepEqual(pending(studio).stories.map(e=>e.id),['court','glasses']);

@@ -57,6 +57,7 @@ export function validateDraft(d,catalog){
  if(d.script.story){
   insist(first.motion.template==='signature'&&first.actors.some(a=>a.role==='host'&&known.get(a.asset).identity==='news-host'),'Start with canonical host in signature');
   for(const s of d.scenes)reserveHost(s,known);
+  const bare=unlabelledTheories(d.scenes,d.script.story.theories);insist(!bare.length,bare.map(p=>p.scene+': '+p.message).join(' | '));
  }
  return d;
 }
@@ -94,6 +95,13 @@ export function checkPanels(scenes){
   const panels=(b.motion?.actions??[]).filter(a=>['card','data-bars','timeline-steps','flow-map'].includes(a.kind)).length,name='beat '+(i+1)+' of '+g.id;
   insist(panels<=1,'Only one card or data panel fits in a beat; split '+name);
   insist(!panels||b.motion.template!=='analogy','An analogy beat shows objects, not a panel; change the template or move the panel out of '+name);
+ });
+}
+// A theory is labelled on screen as well as in the narration.
+export function unlabelledTheories(scenes,theories){
+ return (theories??[]).flatMap(t=>{
+  const scene=scenes.find(s=>s.groups.some(g=>g.id===t.group)),beats=scene?.groups.find(g=>g.id===t.group).beats??[];
+  return !scene||beats.some(b=>/\btheor(?:y|ies)\b/i.test([b.title,...(b.motion?.actions??[]).map(a=>a.text)].join(' ')))?[]:[{scene:scene.id,message:'Put the word THEORY in a beat title of '+t.group+', where the narration presents '+t.id}];
  });
 }
 export function requireVietnamese(lines){

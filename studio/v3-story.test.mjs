@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {validateStory,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
-import {chapters} from './v3-export.mjs';
+import {validateStory,validateTheories,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
+import {chapters,publicDescription} from './v3-export.mjs';
 import {reviewBoard} from './v3-director.mjs';
 import {compileMotion} from './v3-motion.mjs';
 import {planTimeline} from './core.mjs';
@@ -44,6 +44,33 @@ const pilotWriting=writingInstructions({minutes:.75}),longWriting=writingInstruc
 for(const rules of [pilotWriting,longWriting])assert.match(rules,/signature is fixed.*What—WHAT\?!.*Alright, let's cure that brain rot\./);
 assert.match(pilotWriting,/10 different candidates/);assert.match(pilotWriting,/every 3 seconds/);
 assert.match(pilotWriting,/back into the opening puzzle line/);assert.doesNotMatch(longWriting,/replay feels continuous/);
+// Every episode stays open: labelled theories on verified clues, and a last question.
+for(const rules of [pilotWriting,longWriting]){assert.match(rules,/never hands down a verdict/);assert.match(rules,/Limits of a theory/);assert.match(rules,/open question to the viewer, with a question mark/);assert.doesNotMatch(rules,/only answers it|completes the answer/)}
+assert.match(pilotWriting,/one theory, or two/);assert.match(longWriting,/2 to 3 theories/);
+const claims=[{text:'The rent is waived for a year',kind:'fact',sourceIds:['S1']},{text:'Nobody says why',kind:'uncertainty',sourceIds:['S2','S1']},{text:'A rival calls it a trap',kind:'attributed-claim',sourceIds:['S2']}];
+const open=()=>({groups:[
+ {id:'G0',en:"What—WHAT?! Why pay? Alright, let's cure that brain rot.",sourceIds:['S1']},
+ {id:'G1',en:'Free rent? One theory: the street needs lights in the windows. But nobody has said so.',sourceIds:['S1']},
+ {id:'G2',en:'We wait. Free advice. So who really pays for a free shop?',sourceIds:['S1']}],
+ story:{...story,theories:[{id:'T1',theory:'The street needs open shops',vi:'Con phố cần cửa hàng sáng đèn',group:'G1',quote:'One theory: the street needs lights in the windows.',
+  clues:[{claim:'CLAIM-1',group:'G1',vi:'Tiền thuê được miễn'},{claim:'CLAIM-2',group:'G1',vi:'Không ai nói vì sao'}],doubt:{group:'G1',quote:'But nobody has said so.',vi:'Chưa ai xác nhận điều đó'}}]}});
+const stays=(change=()=>{},options={claims,minutes:.75})=>{const s=open();change(s,s.story.theories[0]);validateTheories(s,options)};
+stays();stays(()=>{},{});validateStory(open(),.75);
+for(const [change,message] of [
+ [s=>{delete s.story.theories},/1 to 2 theories/],
+ [(s,t)=>{s.groups[1].en=s.groups[1].en.replace('One theory: the','The');t.quote='The street needs lights in the windows.'},/must sound like a theory/],
+ [(s,t)=>{t.quote='One theory: nobody wrote this.'},/word for word/],
+ [(s,t)=>{t.clues.pop()},/2 to 4 different clues/],
+ [(s,t)=>{t.clues[1]={...t.clues[0]}},/2 to 4 different clues/],
+ [(s,t)=>{t.clues[1].claim='CLAIM-9'},/not in the ledger: CLAIM-9/],
+ [(s,t)=>{t.clues[1].claim='CLAIM-3'},/must cite one of its sources: S2/],
+ [(s,t)=>{s.groups[1].sourceIds=['S2'];t.clues=['CLAIM-2','CLAIM-3'].map(claim=>({claim,group:'G1',vi:'Manh mối'}))},/kind fact or context/],
+ [(s,t)=>{t.doubt={...t.doubt,group:'G0',quote:'Why pay?'}},/follows the theory/],
+ [(s,t)=>{t.vi='The street needs shops'},/Vietnamese/],
+ [s=>{s.groups[2].en='We wait. Free advice.'},/open question to the viewer/]
+])assert.throws(()=>stays(change),message);
+stays(s=>{s.groups[2].en='We wait. Free advice.'},{claims,minutes:.75,ending:false});
+assert.throws(()=>stays(()=>{},{claims,minutes:8}),/2 to 3 theories/);
 const plan={duration:1350,scenes:[
  {from:0,audio:[{id:'G0',from:0,duration:450},{id:'G1',from:450,duration:450}],beats:[{title:'Intro'}]},
  {from:900,audio:[{id:'G2',from:0,duration:450}],beats:[{title:'End'}]}
@@ -91,6 +118,16 @@ assert.throws(()=>validateDraft(swap,catalog),/host role/);
 for(const mask of [d=>{d.title='*** Buys a Rocket'},d=>{d.script.groups[1].en+=' Then *** signed it.'},d=>{d.scenes[0].groups[0].beats[0].meaning+=' ***'}]){
  const d=structuredClone(draft);mask(d);assert.throws(()=>validateDraft(d,catalog),/office or role/);
 }
+// A theory is labelled on screen too, and a revision may not lose it.
+const guess=structuredClone(draft),said=open();
+guess.script={story:{...said.story,setup:{group:'G1',quote:'Free rent'}},groups:said.groups.map(g=>({...g,vi:'Giải thích',direction:'Dry'}))};
+assert.throws(()=>validateDraft(guess,catalog),/SC: Put the word THEORY in a beat title of G1/);
+guess.scenes[0].groups[1].beats[0].title='THEORY 1: LIGHTS';validateDraft(guess,catalog);
+const edit=(theories,sources=claims)=>applyRevision(guess,{explanation:'Shorter',metadata:{title:'Who pays?'},story:{...guess.script.story,theories}},catalog,sources);
+assert.equal(edit(guess.script.story.theories).draft.title,'Who pays?');
+assert.match(publicDescription(guess),/^Example\n\n.*labelled as theories, not established facts\.$/s);assert.equal(publicDescription(draft),'Example');
+assert.throws(()=>edit(undefined),/needs 1 to 4 theories/);
+assert.throws(()=>edit([{...guess.script.story.theories[0],clues:[{claim:'CLAIM-1',group:'G1',vi:'Miễn tiền thuê'},{claim:'CLAIM-7',group:'G1',vi:'Không có thật'}]}]),/not in the ledger/);
 const patch={explanation:'Change motif',groups:[{id:'G2',en:'We wait. Free coffee.'}],visualGroups:[draft.scenes[0].groups[2]]};
 assert.throws(()=>applyRevision(draft,patch,catalog),/excerpt/);
 const revised=applyRevision(draft,{...patch,story:{...story,payoff:{group:'G2',quote:'Free coffee'}}},catalog);
@@ -126,6 +163,12 @@ try{
  assert.equal(result.blocking,false);
  assert.deepEqual(result.story.phases.map(x=>x.from),[0,60,120]);
  assert.equal(result.story.cues[0].at,2);
+ // An open episode is judged by its open question; a theory told as a fact is reported.
+ const flagged=reviewBoard({plan:timeline,script:{...script,story:{...story,theories:open().story.theories}},words:spoken,index,cacheDir:root,review:prompt=>{
+  assert.match(prompt,/leaves its question open on purpose/);
+  return {complete:true,hook:{group:'G0',quote:'Why pay?'},answer:{group:'G2',quote:'We wait.'},note:'Đã kiểm tra.',issues:[],overstated:[{group:'G1',quote:'Free rent?',message:'Nên nói là giả thuyết.'},{group:'G1',quote:'Not in the script',message:'Bỏ qua.'}]};
+ }});
+ assert.equal(flagged.blocking,false);assert.deepEqual(flagged.story.warnings.at(-1),{at:2,message:'Câu này nghe như khẳng định: “Free rent?” Nên nói là giả thuyết.'});
  const missing=structuredClone(timeline);
  missing.scenes[0].beats[2].actors=[];
  const blocked=reviewBoard({plan:missing,script,words:spoken,index,cacheDir:root,review:()=>assert.fail()});

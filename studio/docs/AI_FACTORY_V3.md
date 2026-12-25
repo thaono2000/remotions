@@ -102,7 +102,7 @@ Open **Đề tài → Đề tài trong ngày**. The local dashboard checks for a
 
 The desk reads the 14 RSS feeds configured in the press directory. It uses headlines from the last 72 hours and targets 10–20 distinct ideas, showing fewer when necessary. It groups canonical URLs and overlapping headline terms, including common Vietnamese and English variants. It estimates independent coverage using hosting domains, available wire credits and near-identical headlines. Different headlines can describe one event, and missing syndication credits can inflate counts. Multi-source events come first. To keep the selection suitable for a comedy channel, the desk normally includes at most four sensitive stories and two uses of the same hook. It relaxes those limits to reach ten ideas on quiet days.
 
-`topic-vi.mjs` then writes the page in Vietnamese. For each daily idea Claude Sonnet 5.6 retells the outlets' headlines and teasers and proposes the angle, opening question and scene; the card shows them and the Factory receives the same idea. Without a Claude login the model of the research step does it. A story with a figure that is not in the supplied text is refused. Titles of saved topics, trends, reference videos and news are translated as well. The texts help you choose a topic; they never enter the evidence ledger. They stay in the git-ignored `topic-vi.local.json`, only new items are written, and a failure is retried after an hour. `STUDIO_DAILY_NEWS=0` turns this off too.
+`topic-vi.mjs` then writes the page in Vietnamese. For each daily idea Claude Sonnet 5.6 retells the outlets' headlines and teasers and proposes an open question with one or two theories drawn from details in them, a spoken opening question and a scene; the card shows them and the Factory receives the same idea. The theories are worded as possibilities, and a serious story gets only the question and what the news leaves unexplained. Without a Claude login the model of the research step does it. A story with a figure that is not in the supplied text is refused. Titles of saved topics, trends, reference videos and news are translated as well. The texts help you choose a topic; they never enter the evidence ledger. They stay in the git-ignored `topic-vi.local.json`, only new items are written, and a failure is retried after an hour. `STUDIO_DAILY_NEWS=0` turns this off too.
 
 The score out of 100 combines estimated coverage (30), freshness (20), editorial source signals (20), illustration potential (12), humor potential (8) and available background links (10). Source signals use directory priority, visible credits, publication time, opinion markers and the latest verdict per article from local Factory evidence. Sparse history gets a neutral prior. Open **Nguồn, bối cảnh và điểm** to inspect the counts. The score helps compare ideas and cannot forecast views or certify accuracy.
 
@@ -112,17 +112,17 @@ The local cache `studio/daily-news.local.json` keeps at most 6,000 headlines for
 
 ## Direction checks before rendering
 
-The writer plans an opening question, a visible consequence and a complete answer even for a short pilot. Factory checks closing punctuation before artwork and voice work. A newly generated incomplete ending gets one correction limited to the last bilingual group and its beats. The original draft is saved in `factory/draft-before-closing-repair.json`. Saved drafts with incomplete endings stop for revision. Approved episodes stay locked to their original inputs.
+The writer plans an opening question, a visible consequence and a complete ending even for a short pilot. Factory checks closing punctuation before artwork and voice work. A newly generated incomplete ending gets one correction limited to the last bilingual group and its beats. The original draft is saved in `factory/draft-before-closing-repair.json`. Saved drafts with incomplete endings stop for revision. Approved episodes stay locked to their original inputs.
 
 After alignment the final transcript is compared with the script tail. A likely missing suffix gets one delivery retry with a new instruction for the last group. Other matching WAVs can reuse the voice cache. A persistent truncation blocks the preview. An isolated ASR substitution is a warning. Listen to the actual ending during review.
 
 Before the preview, Factory evaluates timed shots using the existing compositor state functions. It checks floor prop height (minimum 20% of the frame), sustained occlusion (over 70% of a prop rectangle behind an actor for 15 consecutive frames) and whether panel references belong to the spoken group. Intentional inserts and held objects are exempt from the behind-actor check. Rectangles only approximate opaque artwork.
 
-A separate review by the selected `agentProvider` uses that account's allowance with search disabled. It receives the script and an interval list of aligned words, poses, props and panel content. It must locate the opening puzzle and its answer in the narration and identify clear visual contradictions by scene and beat. This is a text and timing review. It cannot inspect actual artwork or guarantee semantic accuracy. Results are cached by review instructions, script text and shot descriptions. Changed shots may need another call. A failed review call stops production.
+A separate review by the selected `agentProvider` uses that account's allowance with search disabled. It receives the script and an interval list of aligned words, poses, props and panel content. It must locate the opening puzzle and the sentence that says what the evidence settles about it, list theories that are told as facts, and identify clear visual contradictions by scene and beat. This is a text and timing review. It cannot inspect actual artwork or guarantee semantic accuracy. Results are cached by review instructions, script text and shot descriptions. Changed shots may need another call. A failed review call stops production.
 
 Staging is checked in the draft, in every storyboard repair and in revisions. Characters may not stand on an open-water background, and a ship cutout needs open water without a ship already painted in it. The kind of background is read from its ID and drawing request (`settingOf` in `studio/factory-core.mjs`); add shared pictures that show ships or open water to the two lists there. Revisions also follow the image limit and the pacing rules.
 
-Storyboard corrections share the existing limit of two attempts with compilation repairs. A directed correction is restricted to the affected scene IDs. The same checks run again after a pixel QA repair. The job panel shows findings and time offsets. Inspect `factory/director-qa.json` for the current draft report. A missing answer or unresolved error requires targeted revision before render. Review the actual preview before final approval.
+Storyboard corrections share the existing limit of two attempts with compilation repairs. A directed correction is restricted to the affected scene IDs. The same checks run again after a pixel QA repair. The job panel shows findings and time offsets. Inspect `factory/director-qa.json` for the current draft report. A missing opening puzzle or closing sentence, or an unresolved error, requires targeted revision before render. A theory told as a fact is listed as a suggestion for your review. Review the actual preview before final approval.
 
 ## Speech-timed graphics
 
@@ -227,14 +227,37 @@ The default reading style in `studio/ryan.config.json` is the one of the World W
 `writingInstructions()` in `studio/v3-story.mjs` guides every new script:
 
 1. The writer drafts and scores ten opening lines under 12 words, then speaks the strongest. All ten stay in `script.story.openings` and appear in the Factory panel.
-2. Hook, problem and answer each do one job.
+2. Each phase does one job, from the strange fact in the hook to the open question in the last sentence.
 3. Sentences are short, spoken and easy to read aloud.
 4. Pictures are planned sentence by sentence, with a change about every 3 seconds in a pilot and every 3 to 5 seconds in a longer video.
-5. A pilot ends by leading back into its opening line. There is no goodbye or request to subscribe.
+5. The last sentence is one open question to the viewer. In a pilot it leads back into the opening line. There is no goodbye or request to subscribe.
 
 Verified facts, the signature and the story rules below take priority.
 
 Text that only explains the work, such as source notes and reasons, has no practical length limit. Text that viewers read or hear keeps one.
+
+## Open episodes and their theories
+
+A new episode does not hand down a verdict. It tells verified facts as facts and offers labelled theories that follow from them: one or two in a 45-second pilot, two or three from five minutes, two to four from twelve. The last sentence leaves a question to the viewer. The writer returns the theories in `script.story.theories`:
+
+```json
+{"id": "T1", "theory": "…", "vi": "…", "group": "G05", "quote": "exact spoken sentence",
+ "clues": [{"claim": "CLAIM-3", "group": "G05", "vi": "…"}, {"claim": "CLAIM-8", "group": "G06", "vi": "…"}],
+ "doubt": {"group": "G06", "quote": "exact spoken words", "vi": "…"}}
+```
+
+`CLAIM-3` is the third entry of `claims` in `factory/evidence.json`. `validateTheories()` in `studio/v3-story.mjs` refuses a script before any voice or picture exists when a theory
+
+- is not presented with a word such as *theory*, *maybe*, *could* or *what if*,
+- has fewer than two different claims as clues, or none that is a confirmed fact,
+- names a claim that is not in the ledger, or a clue whose group does not cite the source of that claim,
+- comes without a spoken doubt,
+
+or when the last group does not end with a question. A beat title in the group of a theory must contain the word THEORY. These checks prove where a clue comes from. They cannot prove that an inference is good, so the Factory panel lists every theory in Vietnamese with its clues, sources and doubt for your review.
+
+`limits` in `writingRules()` keeps theories about how a decision, rule, product, market or timing works. They may not accuse a named or identifiable person, company or group beyond what a cited source reports, target anyone for a protected trait, or concern medicine, vaccines, a rigged vote or a staged tragedy. On war, death, disaster, abuse and the safety of children only explanations raised by a cited source are used. YouTube removes content that targets someone through a harmful conspiracy theory ([harassment policy](https://support.google.com/youtube/answer/2802268?hl=en)) and conspiratorial claims about protected groups ([hate speech policy](https://support.google.com/youtube/answer/2801939?hl=en)). The second page wants the context in the video itself, which is why the label is spoken and shown.
+
+The research step looks for official explanations, coinciding dates, who gains or pays, and unanswered questions. Drafts written before this rule keep their story and are not checked for theories.
 
 ## Story direction and chapters
 

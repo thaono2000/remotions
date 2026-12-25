@@ -136,7 +136,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   q('.rb-inspect').innerHTML=`<b class="rb-number">ĐỀ TÀI · TẬP MỚI</b><h2>${h(vi.title||text||'Chọn chủ đề')}</h2>${vi.title?`<small class="original">${h(text)}</small>`:''}
    <form class="rb-launch">
    ${text?'':'<label>Chủ đề<input type="text" name="keyword" required maxlength="300" placeholder="Nhập từ khóa"></label>'}
-   ${topic.angle||topic.hook||topic.character?`<div class="rb-summary">${[['Tin nói gì',vi.story],['Video có thể kể',topic.angle],['Câu mở đầu',topic.hook,vi.question],['Hình ảnh',topic.character]].filter(([,x])=>x).map(([label,x,meaning])=>`<h4>${label}</h4><p>${h(x)}${meaning?`<span class="vi">${h(meaning)}</span>`:''}</p>`).join('')}</div>`:''}
+   ${topic.angle||topic.hook||topic.character?`<div class="rb-summary">${[['Tin nói gì',vi.story],['Câu hỏi và giả thuyết',topic.angle],['Câu mở đầu',topic.hook,vi.question],['Hình ảnh',topic.character]].filter(([,x])=>x).map(([label,x,meaning])=>`<h4>${label}</h4><p>${h(x)}${meaning?`<span class="vi">${h(meaning)}</span>`:''}</p>`).join('')}</div>`:''}
    <div class="rb-overlap">${overlapNote(topic.overlap)}</div>
    ${refs.length?`<details><summary>${refs.length} nguồn tham khảo</summary>${refs.map(a=>`<p><a target="_blank" rel="noopener noreferrer" href="${h(a.url)}">${h(a.publisher||a.title||a.url)}</a></p>`).join('')}</details>`:''}
    ${topic.topicId?'<small>'+(topic.leadCount?'Factory nhận tối đa 500 ký tự cho mỗi phần góc kể và hook, cùng '+topic.leadCount+' đường dẫn thuộc danh mục báo chí để kiểm chứng.':'Factory sẽ nghiên cứu lại từ tiêu đề. Các ghi chú và nguồn ngoài danh mục chỉ dùng để bạn tham khảo tại đây.')+'</small>':''}

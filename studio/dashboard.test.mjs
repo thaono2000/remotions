@@ -15,8 +15,8 @@ try{
  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;try{const r=await fetch(base,{signal:AbortSignal.timeout(500)});if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert.ok(ready,'Dashboard failed to start: '+log);
  const response=await fetch(base);assert.match(await response.text(),/Remotion Simplified Studio/);
- const js=await (await fetch(base+'/app.js')).text();assert.match(js,/const tabs=\['Factory','Trending','Channel','Library'\]/);assert.match(js,/Tìm theo từ khóa/);assert.match(js,/channels-refresh/);assert.match(js,/Dựng bản nháp/);assert.match(js,/Duyệt và xuất 1080p/);assert.match(js,/Sửa theo yêu cầu/);
- const state=await (await fetch(base+'/api/state')).json();assert.ok(state.gallery.length>0);assert.ok(state.token);
+ const js=await (await fetch(base+'/app.js')).text();assert.match(js,/const tabs=\['Factory','Trending','Channel'\]/);assert.doesNotMatch(js,/Kho hình|\/api\/image|state\.gallery/);assert.match(js,/Giả thuyết trong video/);assert.match(js,/The theories are labelled as theories, not established facts\./);assert.match(js,/Tìm theo từ khóa/);assert.match(js,/channels-refresh/);assert.match(js,/Dựng bản nháp/);assert.match(js,/Duyệt và xuất 1080p/);assert.match(js,/Sửa theo yêu cầu/);
+ const state=await (await fetch(base+'/api/state')).json();assert.ok(!('gallery' in state));assert.ok(state.token);
  const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.worker.running,'boolean');assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
  for(const e of factory.episodes)assert.ok('title' in e&&'thumbnail' in e&&typeof e.approved==='boolean');
  const own=await (await fetch(base+'/api/channel')).json();assert.equal(typeof own.configured,'boolean');
@@ -42,8 +42,10 @@ try{
   assert.match(await res.text(),/Đề tài đã thay đổi|Chủ đề đã thay đổi|Select an existing daily idea/);
  }
  const publishers=await (await fetch(base+'/api/research/news-sources.json')).json();assert(publishers.some(p=>p.domain==='reuters.com'));
- const a=state.gallery.find(x=>x.id==='british_wwi_officer_meme_character');assert.ok(a);
- const image=await fetch(base+a.image);assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);const pixels=Buffer.from(await image.arrayBuffer());assert.equal(pixels.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ // The picture library is gone, for artwork that is still in the registry too.
+ assert.equal((await fetch(base+'/api/image/british_wwi_officer_meme_character')).status,404);
+ const shown=factory.episodes.find(e=>e.thumbnail);
+ if(shown){const image=await fetch(base+'/api/factory/media/'+shown.id+'?path='+encodeURIComponent(shown.thumbnail));assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);const pixels=Buffer.from(await image.arrayBuffer());assert.equal(pixels.subarray(0,8).toString('hex'),'89504e470d0a1a0a')}
  const blocked=await fetch(base+'/api/research/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'trends'})});assert.equal(blocked.status,400);
- console.log('PASS: live dashboard HTTP, research endpoints, four pages, canonical PNG response and action-token guard. No data written; no feed or render invoked.');
+ console.log('PASS: live dashboard HTTP, research endpoints, three pages, no picture library, '+(shown?'episode PNG response':'no episode picture to check')+' and action-token guard. No data written; no feed or render invoked.');
 }finally{child.kill();await new Promise(resolve=>{if(child.exitCode!==null||child.signalCode!==null)resolve();else child.once('close',resolve)})}

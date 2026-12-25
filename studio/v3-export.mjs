@@ -48,13 +48,15 @@ export function sourceNotes(d,plan){
  }
  return ['# Script citations',...cited,...(background.length?['## Other reviewed material',...background]:[])].join('\n\n')+'\n';
 }
+// Viewers read here as well that a theory is only a theory.
+export const publicDescription=d=>d.description+(d.script.story?.theories?'\n\nThe facts in this video come from published sources. The theories are labelled as theories, not established facts.':'');
 export function exportDraft(plan,words,d,video,out,record){
  fs.mkdirSync(out,{recursive:true});
  const captions=path.join(out,'SUBTITLES_EN.srt'),chapter=path.join(out,'CHAPTERS.txt'),meta=path.join(out,'TITLE_DESCRIPTION.md'),source=path.join(out,'SOURCES.md'),thumb=path.join(out,'THUMBNAIL.png');
  const timestamps=chapters(plan,d.script.story);
  fs.writeFileSync(captions,subtitles(plan,words));
  fs.writeFileSync(chapter,timestamps||'No valid automatic YouTube chapters (need at least three sections of 10s or more).\n');
- fs.writeFileSync(meta,'# '+d.title+'\n\n'+d.description+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+timestamps);
+ fs.writeFileSync(meta,'# '+d.title+'\n\n'+publicDescription(d)+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+timestamps);
  fs.writeFileSync(source,sourceNotes(d,plan));
  // Select a readable title/pose from actual rendered footage. No invented art.
  const candidates=plan.scenes.flatMap(s=>s.beats.map(b=>({s,b}))).filter(({b})=>b.title&&b.duration>=45);

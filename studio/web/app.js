@@ -2,11 +2,11 @@ import {askDialog,effortName,openBoard,overlapNote,postedVideo} from './board.js
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let factoryState=null,factorySelected='',factoryEpisode=null;
-let state=null,section='Factory',search='',onlyApproved=true,category='character-cutout',polling=false;
+let state=null,section='Factory',polling=false;
 let research=null,trendQuery='',channel=null,publishing='',disk=null;
-const tabs=['Factory','Trending','Channel','Library'];
-const labels={Factory:'Sản xuất',Trending:'Đề tài',Channel:'Kênh',Library:'Kho hình'};
-const icons={Factory:'✦',Trending:'↗',Channel:'▶',Library:'▧'};
+const tabs=['Factory','Trending','Channel'];
+const labels={Factory:'Sản xuất',Trending:'Đề tài',Channel:'Kênh'};
+const icons={Factory:'✦',Trending:'↗',Channel:'▶'};
 const stageNames={CREATED:'Chuẩn bị',PREFLIGHT:'Kiểm tra máy',RESEARCH:'Tìm và kiểm chứng nguồn',WRITING:'Viết kịch bản',SCRIPT_REPAIR:'Sửa kịch bản',ASSETS_AND_VOICE:'Vẽ hình và đọc giọng',VOICE_REPAIR:'Đọc lại câu cuối',ALIGNMENT:'Khớp lời',ALIGNMENT_REPAIR:'Sửa cảnh',DIRECTOR_QA:'Soát nội dung',REVIEW_RENDER:'Render 540p',RENDER_REPAIR:'Sửa và render lại',REVIEW_READY:'Chờ duyệt',REVISING:'Lên phương án sửa',PRODUCING:'Render 1080p',COMPLETED:'Đã xuất 1080p',BLOCKED:'Bị dừng'};
 const localTime=t=>new Date(t).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
 const clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
@@ -109,21 +109,6 @@ function episodeList(){
 }
 function title(t,d){return '<h2>'+esc(t)+'</h2><p class="muted">'+esc(d)+'</p>'}
 
-function assetCard(a){
-  return '<article class="gallery-card"><img loading="lazy" src="'+esc(a.image)+'" alt="'+esc(a.identity||a.id)+'"><div class="info"><h3>'+esc(a.identity||a.id)+'</h3><small>'+esc(a.pose||a.category)+' · '+esc(a.styleFamily||'')+'</small><div class="actions"><span class="tag '+(a.approved?'good':'')+'">'+(a.approved?'Đã duyệt':'Chưa duyệt')+'</span><button data-copy="'+esc(a.id)+'">Chép ID</button></div></div></article>';
-}
-function bindCards(){
-  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);notice('Đã sao chép asset ID: '+b.dataset.copy)}catch{notice('Asset ID: '+b.dataset.copy)}});
-  document.querySelectorAll('.gallery-card img').forEach(img=>img.onerror=()=>{img.alt='Không tải được asset — kiểm tra file/hash';notice('Có ảnh lỗi. Kiểm tra asset gốc, không dùng placeholder.')});
-}
-const categoryNames={'character-cutout':'Nhân vật',background:'Bối cảnh','scene-composite':'Cảnh hoàn chỉnh','scene-derived':'Hình tách từ cảnh',prop:'Đạo cụ',map:'Bản đồ','historical-map':'Bản đồ lịch sử'};
-function gallery(){
-  const items=state.gallery,cats=[...new Set(items.map(a=>a.category))].sort();
-  $('content').innerHTML='<div class="panel">'+title('Kho hình','Ảnh gốc của kênh. Hình chưa duyệt chỉ để xem, không tự động đưa vào video.')+'<div class="toolbar"><input id="search" aria-label="Tìm hình" placeholder="Tìm nhân vật, tư thế, asset ID..." value="'+esc(search)+'"><select id="category" aria-label="Loại hình"><option value="all">Tất cả loại hình</option>'+cats.map(c=>'<option value="'+esc(c)+'">'+esc(categoryNames[c]??c)+'</option>').join('')+'</select><label class="check"><input type="checkbox" id="approved-only" '+(onlyApproved?'checked':'')+'> Chỉ hình đã duyệt</label></div><p class="muted" id="count"></p><div class="grid" id="gallery"></div></div>';
-  function filter(){const q=search.toLowerCase(),visible=items.filter(a=>(!onlyApproved||a.approved)&&(category==='all'||a.category===category)&&[a.id,a.identity,a.pose,a.styleFamily].join(' ').toLowerCase().includes(q));$('count').textContent=visible.length+' hình';$('gallery').innerHTML=visible.length?visible.map(assetCard).join(''):'<div class="empty">Không có hình phù hợp.</div>';bindCards()}
-  $('search').oninput=e=>{search=e.target.value;filter()};$('approved-only').onchange=e=>{onlyApproved=e.target.checked;filter()};
-  $('category').value=category;$('category').onchange=e=>{category=e.target.value;filter()};filter();
-}
 function ext(url,label){return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>'}
 function nowLocal(){return new Date().toISOString().slice(0,10)}
 function rating(k,label,value=3){return '<div><label>'+esc(label)+' (1–5)</label><select name="'+k+'">'+[1,2,3,4,5].map(n=>'<option '+(n===value?'selected':'')+'>'+n+'</option>').join('')+'</select></div>'}
@@ -255,7 +240,7 @@ function dailyPanel(){
   }).join('');
   return '<article class="daily-item"><div class="daily-top"><span>'+String(i+1).padStart(2,'0')+' · '+esc(e.category)+'</span><strong>'+e.score+'/100</strong></div>'+
    '<h3>'+esc(e.vi?.title??e.title)+'</h3>'+(e.vi&&!/[ăđơưạảấầậếềệốồộớờợứừự]/i.test(e.title)?'<small class="original">'+esc(e.title)+'</small>':'')+'<small>'+e.origins+' nguồn ước tính · '+e.articles.length+' bài'+(e.origins===1?' · Cần nguồn thứ hai':' · Nhiều nguồn cùng đưa tin')+'</small>'+
-   overlapNote(e.overlap)+(e.vi?part('Tin nói gì',e.vi.story):'<p class="muted">'+esc(waiting)+'</p>')+part('Video có thể kể',e.angle)+
+   overlapNote(e.overlap)+(e.vi?part('Tin nói gì',e.vi.story):'<p class="muted">'+esc(waiting)+'</p>')+part('Câu hỏi và giả thuyết',e.angle)+
    '<h4>Câu mở đầu</h4><p class="daily-hook">'+esc(e.hook)+(e.vi?'<span class="vi">'+esc(e.vi.question)+'</span>':'')+'</p>'+part('Hình ảnh',e.character)+
    '<details data-sources="'+esc(e.id)+'"'+(open.has(e.id)?' open':'')+'><summary>Nguồn, bối cảnh và điểm</summary><p>'+Object.entries(e.components).map(([k,v])=>esc(labels[k])+' '+v).join(' · ')+'</p><ol>'+articles+'</ol>'+
    '<b>Đọc thêm để đối chiếu</b>'+e.context.map(c=>'<p>'+ext(c.url,c.title)+(c.date?' · '+esc(c.date.slice(0,10)):'')+'</p>').join('')+
@@ -411,6 +396,25 @@ async function productionBoard(preferred,topic=null,created=null){
   }
  });
 }
+const hasTheories=draft=>Array.isArray(draft?.script?.story?.theories)&&draft.script.story.theories.length>0;
+// Inferred from the news, not reported by it. Each theory therefore stands next
+// to the checked claims it rests on, their sources and the fact against it.
+function theoryPanel(theories,ledger){
+ const text=x=>typeof x==='string'?x.trim():'',items=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==='object'):[];
+ const sources=new Map(items(ledger?.sources).map(s=>[s.id,s]));
+ const spoken=x=>text(x?.quote)?'<small class="original">“'+esc(text(x.quote))+'”'+(text(x.group)?' · '+esc(text(x.group)):'')+'</small>':'';
+ const link=s=>{const name=text(s.publisher)||text(s.title)||text(s.id),url=text(s.url);return /^https:\/\//i.test(url)?ext(url,name):esc(name)};
+ const clue=c=>{
+  // CLAIM-3 is the third claim of the ledger.
+  const claim=ledger?.claims?.[/^CLAIM-(\d+)$/.exec(text(c.claim))?.[1]-1],from=(Array.isArray(claim?.sourceIds)?claim.sourceIds:[]).map(id=>sources.get(id)).filter(Boolean).map(link).join(' · ');
+  return '<li>'+esc(text(c.vi)||text(claim?.text)||'—')+(claim?.kind==='attributed-claim'?' <span class="tag">phát biểu của một bên</span>':'')+
+   '<br><small>'+(text(c.group)?esc(text(c.group))+' · ':'')+(from?'Nguồn: '+from:ledger?'Chưa tìm thấy nguồn':'Nguồn sẽ hiện ở bản chờ duyệt')+'</small></li>';
+ };
+ const blocks=items(theories).map(t=>'<article class="daily-item"><h3>'+esc(text(t.vi)||text(t.theory)||'Chưa có phần tiếng Việt')+'</h3>'+spoken(t)+
+  '<h4>Dựa trên</h4>'+(items(t.clues).length?'<ol>'+items(t.clues).map(clue).join('')+'</ol>':'<p>Chưa nêu dấu hiệu nào.</p>')+
+  '<h4>Điều chưa khớp</h4><p>'+esc(text(t.doubt?.vi)||'Chưa nêu.')+spoken(t.doubt)+'</p></article>').join('');
+ return blocks?'<div class="panel" id="factory-theories">'+title('Giả thuyết trong video','Đây là giả thuyết suy ra từ tin thật, không phải kết luận. Kiểm tra từng giả thuyết trước khi duyệt.')+'<div class="daily-grid expanded">'+blocks+'</div></div>':'';
+}
 function factoryPage(){
  factoryState??={episodes:[],configuration:{}};const stateF=factoryState,d=factoryEpisode,r=d?.review,c=stateF.configuration;
  $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản, vẽ hình, đọc giọng Ryan và dựng bản nháp. Bạn duyệt một lần trước khi xuất 1080p.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit" '+buttonsDisabled()+'>Dựng bản nháp</button></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
@@ -447,6 +451,8 @@ function factoryPage(){
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
  const story=draft?.script?.story;
+ // The ledger is part of a review; a draft without one carries it beside itself.
+ area.insertAdjacentHTML('beforeend',theoryPanel(story?.theories,r?.evidence??d.evidence));
  if(story&&Array.isArray(story.phases)){
   const time=t=>t==null?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
   const report=qa?.story;
@@ -460,12 +466,12 @@ function factoryPage(){
    (cues?'<details><summary>Gợi ý âm thanh chưa phối</summary><ul>'+cues+'</ul></details>':'')+'</div>');
  }
  if(qa?.story?.warnings?.length){
-  area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Gợi ý nhịp dựng</h3><ul>'+qa.story.warnings.map(w=>'<li>'+esc(w.at)+'s · '+esc(w.message)+'</li>').join('')+'</ul></div>');
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Gợi ý trước khi duyệt</h3><ul>'+qa.story.warnings.map(w=>'<li>'+esc(w.at)+'s · '+esc(w.message)+'</li>').join('')+'</ul></div>');
  }
  if(qa){
   const findings=(qa.issues??[]).map(x=>'<li><strong>'+esc(x.scene)+' · '+esc(x.beat)+' · '+esc(x.at)+'s</strong> — '+esc(x.message)+'</li>').join('');
   const label=qa.blocking?'Cần sửa trước khi render':qa.stage==='storyboard'?'Đã kiểm tra '+qa.shotCount+' cảnh nhỏ':'Đang kiểm tra';
-  const excerpts=[['Mở bài',qa.hook],['Câu trả lời',qa.answer]].filter(([,v])=>v).map(([name,v])=>'<p><b>'+name+' · '+esc(v.group)+'</b><br>'+esc(v.quote)+'</p>').join('');
+  const excerpts=[['Mở bài',qa.hook],[hasTheories(draft)?'Điều đã rõ, điều còn mở':'Câu trả lời',qa.answer]].filter(([,v])=>v).map(([name,v])=>'<p><b>'+name+' · '+esc(v.group)+'</b><br>'+esc(v.quote)+'</p>').join('');
   area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Kiểm tra trước khi render</h2><strong>'+esc(label)+'</strong>'+excerpts+
    (qa.priorFindings?.length?'<details><summary>Phát hiện ở các lần kiểm tra trước ('+qa.priorFindings.length+')</summary>'+qa.priorFindings.map(x=>'<p>'+esc(x.scene)+' · '+esc(x.at)+'s — '+esc(x.message)+'</p>').join('')+'</details>':'')+
    (qa.note?'<p>'+esc(qa.note)+'</p>':'')+(findings?'<ul>'+findings+'</ul>':'')+
@@ -479,7 +485,8 @@ function factoryPage(){
   const warnings=(motion?.beats??[]).flatMap(b=>(b.layoutWarnings??[]).map(message=>b.scene+' / '+b.beat+' — '+message));
   if(warnings.length)area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Cảnh cần xem kỹ ('+warnings.length+')</h3><ul>'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>');
   const preview=r.media.filter(x=>/\.mp4$/i.test(x.path)),art=r.media.filter(x=>/\.(png|jpe?g|webp)$/i.test(x.path)),audio=r.media.filter(x=>/\.wav$/i.test(x.path));
-  area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Duyệt toàn tập</h2><p>'+esc(r.qa)+'</p><p>Thời lượng thật: '+Math.round(r.seconds)+' giây</p>'+preview.map(x=>factoryMedia(d.id,x)).join('')+'<h3>Gói đăng</h3><div class="grid">'+r.media.filter(x=>/\/factory-publish\//.test(x.path)).map(x=>factoryMedia(d.id,x)).join('')+'</div><h3>Nhân vật, hình vẽ và ảnh cảnh</h3><div class="grid">'+art.map(x=>factoryMedia(d.id,x)).join('')+'</div><details><summary>Giọng Ryan — '+audio.length+' đoạn</summary>'+audio.map(x=>factoryMedia(d.id,x)).join('')+'</details><details><summary>Bằng chứng quyền sử dụng</summary><pre>'+esc(JSON.stringify(r.rights,null,2))+'</pre></details><form id="factory-approval"><label class="check"><input name="confirmed" type="checkbox" required> Tôi đã xem nội dung, nguồn, hình vẽ, giọng Ryan, bản nháp và quyền sử dụng; đồng ý xuất video từ chính bộ dữ liệu này.</label><button class="primary" type="submit" '+(isRunning()||d.output||d.request.engineVersion!==3?'disabled':'')+'>Duyệt và xuất 1080p</button></form></div>');
+  area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Duyệt toàn tập</h2><p>'+esc(r.qa)+'</p><p>Thời lượng thật: '+Math.round(r.seconds)+' giây</p>'+preview.map(x=>factoryMedia(d.id,x)).join('')+'<h3>Gói đăng</h3><div class="grid">'+r.media.filter(x=>/\/factory-publish\//.test(x.path)).map(x=>factoryMedia(d.id,x)).join('')+'</div><h3>Nhân vật, hình vẽ và ảnh cảnh</h3><div class="grid">'+art.map(x=>factoryMedia(d.id,x)).join('')+'</div><details><summary>Giọng Ryan — '+audio.length+' đoạn</summary>'+audio.map(x=>factoryMedia(d.id,x)).join('')+'</details><details><summary>Bằng chứng quyền sử dụng</summary><pre>'+esc(JSON.stringify(r.rights,null,2))+'</pre></details>'+(hasTheories(draft)?'<p>Video này có '+draft.script.story.theories.length+' giả thuyết. Hãy đọc phần đó trước khi duyệt. <button type="button" id="see-theories">Xem giả thuyết</button></p>':'')+'<form id="factory-approval"><label class="check"><input name="confirmed" type="checkbox" required> Tôi đã xem nội dung, nguồn, hình vẽ, giọng Ryan, bản nháp và quyền sử dụng; đồng ý xuất video từ chính bộ dữ liệu này.</label><button class="primary" type="submit" '+(isRunning()||d.output||d.request.engineVersion!==3?'disabled':'')+'>Duyệt và xuất 1080p</button></form></div>');
+  bind('see-theories',()=>$('factory-theories')?.scrollIntoView({block:'start'}));
   form('factory-approval',async e=>{const x=await post('/api/factory/produce',{id:d.id,fingerprint:r.fingerprint,confirmed:new FormData(e.currentTarget).has('confirmed')});watchJob(x.job.id);await productionBoard(d.id)});
  }
  if(d.draft&&d.request.engineVersion===3&&!d.approved){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Yêu cầu sửa có chọn lọc</h2><p class="muted">Chỉ thay đổi nội dung bạn yêu cầu; giữ lại hình, giọng và cảnh không đổi.</p>'+(d.lastRevision?'<p>Đã sửa: '+esc(d.lastRevision.explanation)+'</p>':'')+'<form id="factory-revision" class="form"><label>Yêu cầu<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Ryan nhấn mạnh câu mở đầu hơn, Host phản ứng đúng lúc, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+buttonsDisabled()+'>Sửa theo yêu cầu</button></form></div>');form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});watchJob(x.job.id);await productionBoard(d.id)});}
@@ -495,7 +502,7 @@ async function loadKit(id){
  let chapters='';
  if(find('CHAPTERS.txt')){const r=await fetch(factoryUrl(id,find('CHAPTERS.txt')));if(r.ok)chapters=(await r.text()).trim()}
  if(!/^\d+:\d\d /.test(chapters))chapters='';
- const cited=new Set(draft.script.groups.flatMap(g=>g.sourceIds)),head=[draft.description.trim(),chapters&&'Chapters:\n'+chapters].filter(Boolean).join('\n\n').replace(/[<>]/g,'');
+ const cited=new Set(draft.script.groups.flatMap(g=>g.sourceIds)),head=[draft.description.trim(),hasTheories(draft)&&'The facts in this video come from published sources. The theories are labelled as theories, not established facts.',chapters&&'Chapters:\n'+chapters].filter(Boolean).join('\n\n').replace(/[<>]/g,'');
  let description=head,dropped=0;
  for(const s of draft.sources.filter(s=>cited.has(s.id))){
   const line=(description===head?'\n\nSources:':'')+'\n• '+(s.publisher+': '+s.title).replace(/[<>]/g,'')+'\n  '+s.url;
@@ -544,7 +551,7 @@ function channelPage(){
  if(channel?.configured&&!channelAsked&&!(Date.now()-Date.parse(channel.observedAt)<3600000)){channelAsked=true;update().catch(e=>notice('Chưa lấy được số liệu kênh: '+e.message))}
 }
 let channelAsked=false;
-function render(){if(!state)return;({Factory:factoryPage,Trending:trending,Channel:channelPage,Library:gallery})[section]();showJobs()}
+function render(){if(!state)return;({Factory:factoryPage,Trending:trending,Channel:channelPage})[section]();showJobs()}
 function showJobs(){const j=state?.jobs[0];$('job-panel').hidden=!j;if(!j)return;$('job-panel').innerHTML='<div class="panel"><h2>'+esc(j.label)+'</h2><span class="tag">'+esc(j.status)+'</span><pre>'+esc(j.log||'Đang khởi động...')+'</pre><small>Hoàn tất nghĩa là chương trình chạy xong, chưa phải nội dung đã được duyệt.</small></div>'}
 async function refresh(){
  state=await get('/api/state');showJobs();if(section!=='Factory')return;

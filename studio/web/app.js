@@ -326,10 +326,14 @@ function trending(){
  document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'}));
  dailyPanel();
  mountNiches($('niches'),{ready:research.youtubeSearchReady,post,esc,ext,edit:draft=>{
-  const editor=$('research-editor');
-  if(editor.innerHTML.trim()&&!confirm('Thay bản đang soạn bằng đề tài mới?'))return;
-  editor.innerHTML='<div class="panel"><h2>Đề tài từ ngách YouTube</h2><p>Đặt tên riêng cho tập, điền bối cảnh và góc kể. Sẽ lưu kèm '+draft.evidence.length+' nguồn tham khảo.</p>'+topicEditor(draft)+'</div>';
-  bindTopic(draft);editor.scrollIntoView({block:'start'});$('topic-form').elements.title.select();
+  const editor=$('research-editor'),show=()=>{
+   editor.innerHTML='<div class="panel"><h2>Đề tài từ ngách YouTube</h2><p>Đặt tên riêng cho tập, điền bối cảnh và góc kể. Sẽ lưu kèm '+draft.evidence.length+' nguồn tham khảo.</p>'+topicEditor(draft)+'</div>';
+   bindTopic(draft);editor.scrollIntoView({block:'start'});$('topic-form').elements.title.select();
+  };
+  if(!editor.innerHTML.trim())return show();
+  // An open dialog holds the focus, so the form comes once it is closed.
+  askDialog({title:'Thay bản đang soạn?',rows:[['Đề tài mới',draft.title],['Sẽ mất','Những gì đang soạn mà chưa lưu']],
+   yes:'Thay bằng đề tài mới',no:'Giữ bản đang soạn',run:()=>{setTimeout(show)}});
  }});
  const updatePress=bindDirectory();
  function links(){updatePress();trendQuery=$('trend-query').value.trim();const q=encodeURIComponent(trendQuery);$('research-links').innerHTML='<div class="actions">'+ext('https://www.youtube.com/results?search_query='+q,'YouTube')+ext('https://x.com/search?q='+q+'&f=live','X')+ext('https://www.google.com/search?q='+encodeURIComponent('site:truthsocial.com '+trendQuery),'Truth Social')+ext('https://trends.google.com/trending?geo=US','Google Trends US')+'</div>'}

@@ -100,12 +100,12 @@ export async function findNiches(body, {key, feeds, channels, now=Date.now(), re
           publishedAt:v.publishedAt,observedAt:feed.observedAt,subs:null,total:null,created:null});
       }
     }
-    warnings.push('Chỉ tìm trong tiêu đề video đã lưu của kênh mẫu. Nguồn này thiếu dữ liệu kênh và thời lượng. Xem ngày ghi nhận ở từng video.');
-    if (!pool.length) warnings.push('Hãy cập nhật Kênh mẫu hoặc tăng khoảng thời gian.');
+    warnings.push('Chỉ tìm trong tiêu đề video đã lưu của các kênh đang theo dõi. Nguồn này thiếu dữ liệu kênh và thời lượng. Xem ngày ghi nhận ở từng video.');
+    if (!pool.length) warnings.push('Bấm Cập nhật ở phần Video bùng nổ hoặc tăng khoảng thời gian.');
     return finish(queries.map(query => ({query,videos:pool.filter(v => query.split(' ').every(w => normalize(v.title).includes(w)))})));
   }
 
-  insist(key, 'Cần đặt YOUTUBE_API_KEY rồi khởi động lại Studio, hoặc chọn Kênh mẫu đã lưu.');
+  insist(key, 'Cần đặt YOUTUBE_API_KEY rồi khởi động lại Studio, hoặc chọn Kênh đang theo dõi.');
   insist(/^[A-Z]{2}$/.test(region) && /^[a-z]{2}$/.test(language), 'Kiểm tra quốc gia và ngôn ngữ.');
   insist(['short','medium','long'].includes(format), 'Chọn khoảng thời lượng.');
   const signal = AbortSignal.timeout(60000);
@@ -118,7 +118,7 @@ export async function findNiches(body, {key, feeds, channels, now=Date.now(), re
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.items)) {
         if (response.status === 429 || /quota|limit/i.test(data.error?.errors?.[0]?.reason || '')) {
-          return {error:'Đã chạm hạn mức YouTube. Thử lại sau hoặc dùng Kênh mẫu đã lưu.'};
+          return {error:'Đã chạm hạn mức YouTube. Thử lại sau hoặc dùng Kênh đang theo dõi.'};
         }
         return {error:'YouTube từ chối yêu cầu ('+response.status+'). Kiểm tra khóa, YouTube Data API v3 và bộ lọc.'};
       }

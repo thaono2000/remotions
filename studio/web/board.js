@@ -40,6 +40,39 @@ function modelRow(i,models,locked,saved){
 const modelHint=locked=>'<p class="rb-hint">'+(locked?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>';
 const statusText={waiting:'Chưa có video',rendering:'Đang xử lý',cache:'Dùng lại',built:'Đã dựng',preview:'Chờ xem',final:'Đã xuất',seen:'Đã xem',fix:'Cần sửa'};
 const flags={done:'Đã xong',idle:'Chưa tới',run:'Đang chạy',hold:'Chờ duyệt',fail:'Bị chặn',stop:'Đã dừng'};
+// A failed step reports a Node stack trace. Say what stopped it in one sentence;
+// the full text stays in the log. Claude and Codex name the time at which a
+// used-up allowance returns on the clock of this Mac.
+const months='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+function returnsAt(said,failed){
+ const m=/(?:resets?|try again)(?: at| on)? (?:([a-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?,?(?: \d{4},?)?(?: at)? )?(\d{1,2})(?::(\d{2}))?\s?([ap])m/i.exec(said);
+ if(!m||Number.isNaN(failed.getTime()))return null;
+ const when=new Date(failed),month=m[1]?months.indexOf(m[1].toLowerCase()):0;
+ if(month<0)return null;
+ if(m[1])when.setMonth(month,Number(m[2]));
+ when.setHours(Number(m[3])%12+(/p/i.test(m[5])?12:0),Number(m[4]??0),0,0);
+ // An hour alone means the next time the clock shows it.
+ if(when<failed){if(m[1])when.setFullYear(when.getFullYear()+1);else when.setDate(when.getDate()+1)}
+ return when;
+}
+export function stopReason(message,failedAt,now=Date.now()){
+ const raw=String(message??'').replace(/\s+/g,' ').trim();
+ const said=(/(?:^|\s)\w*Error(?: \[\w+\])?: (.+)$/.exec(raw)?.[1]??raw).split(/ at (?:async )?(?:new )?[\w.$<>[\] ]*\(?(?:file|node):| Node\.js v\d/)[0].trim();
+ const [,who,detail]=/^(Claude|Codex|GPT image) failed or [^.]*(?:allowance|quota)[^.]*\.(?: No paid fallback\.)? ?(.*)$/.exec(said)??[];
+ if(who&&/\blimit\b/i.test(detail)){
+  const name=who==='Claude'?'Claude':'ChatGPT',kind=/week/i.test(detail)?' tuần':/session/i.test(detail)?' phiên':'';
+  const when=returnsAt(detail,new Date(failedAt)),back=!!when&&when<=now;
+  const today=when&&new Date(now).toDateString()===when.toDateString();
+  const time=when&&when.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(today?'':' ngày '+when.getDate()+'/'+(when.getMonth()+1));
+  // Text work can move to the other provider at once. Every GPT picture uses the same allowance.
+  const other=who==='Claude'?'GPT':who==='Codex'?'Claude':null;
+  return {limited:true,back,other,said:name+' hết hạn mức'+kind+(!when?'.':back?', đã có lại từ '+time+'.':', '+time+' mới có lại.')};
+ }
+ const text=detail||said;
+ return {limited:false,back:false,other:null,said:(said!==raw?'Bước này bị lỗi: ':'')+(text.length>280?text.slice(0,280).trimEnd()+'…':text)};
+}
+// The same rule as the server: a review or an export has its own next step.
+const resumable=d=>!d.active&&!d.approved&&!d.review&&!d.final&&!['SCRIPT_READY','REVIEW_READY','COMPLETED'].includes(d.stage);
 function stageIndex(d){
  if(d.error||d.stage==='BLOCKED'){
   const prior=d.stages?.findLast(x=>x.stage!=='BLOCKED');
@@ -103,7 +136,7 @@ export function overlapNote(list){
  return `<div class="overlap" role="note"><b>${list.some(x=>x.level==='same')?'Trùng với video đã làm':'Đã kể một phần trong video cũ'}</b>${list.map(x=>`<p>${h(x.title)} <small>${madeState[x.state]??''}</small></p>`).join('')}<small>Nên đổi góc kể hoặc chọn chủ đề khác. Bạn vẫn dựng được nếu muốn.</small></div>`;
 }
 
-export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null}){
+export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null,resume=null}){
  const dialog=document.createElement('dialog');
  dialog.className='rb';
  dialog.setAttribute('aria-label','Phòng sản xuất V3');
@@ -122,7 +155,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  <div class="rb-inspect"></div><div class="rb-actions"></div></section></div>`;
  const q=sel=>dialog.querySelector(sel),error=q('.rb-error'),pick=q('.rb-top select'),filter=q('.rb-scenes select');
  const warn=m=>{error.hidden=!m;error.textContent=m};
- let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null;
+ let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null,resuming='';
  function prepare(){
   dialog.classList.add('preparing');
   const vi=topic.vi??{};
@@ -191,10 +224,15 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const seen=d.scenes.filter(x=>mark(x)==='seen').length;
   const total=d.scenes.length;
   const elapsed=d.started&&(d.active||d.finished)?Math.max(0,((d.active?Date.now():Date.parse(d.finished))-Date.parse(d.started))/1000):null;
+  const blocked=d.stage==='BLOCKED',why=blocked?stopReason(d.error,d.updated):null;
+  const stopped=blocked&&(current<0?'':'Dừng ở bước '+(current+1)+'/'+steps.length+' · '+steps[current][0]+'. ')+(!resume||!resumable(d)?'':
+   d.modelsLocked?'Đang có tác vụ khác chạy, đợi xong rồi bấm Chạy tiếp.':
+   why.limited&&!why.back?'Đợi có lại rồi bấm Chạy tiếp'+(why.other&&current>0?', hoặc đổi bước này sang model '+why.other+' để chạy ngay.':'.'):
+   'Bấm Chạy tiếp để làm tiếp từ đây, phần đã xong được giữ nguyên.');
   const state=d.error?'Bị chặn':done?'Đã xuất':current===7?'Chờ duyệt':d.active?'Đang chạy'+(percent!=null?' · '+percent+'%':''):'Đã dừng';
   q('.rb-heading').innerHTML=`<div class="rb-line"><h3>Tiến độ sản xuất</h3><span class="rb-state ${d.error?'fail':d.active?'run':done?'done':'hold'}">${state}</span>
   <small>${elapsed!=null?'Thời gian chạy '+clock(elapsed)+' · ':''}${h(d.updated?.slice(0,10))}</small></div>
-  <div class="rb-caption">${h(d.error||[steps[current]?.[0]||d.stage,at?'Lệnh dựng gần nhất · '+at.id:current===7?'Kiểm tra các cảnh trước khi xuất bản chính thức':d.message].join(' · '))}</div>`;
+  <div class="rb-caption">${h(stopped||d.error||[steps[current]?.[0]||d.stage,at?'Lệnh dựng gần nhất · '+at.id:current===7?'Kiểm tra các cảnh trước khi xuất bản chính thức':d.message].join(' · '))}</div>`;
   if(running){
    const step='Bước '+(current+1)+'/'+steps.length;
    q('.rb-heading').insertAdjacentHTML('beforeend',`<div class="rb-progress">${percent!=null?`<progress aria-label="Tiến độ của bước đang chạy" max="100" value="${percent}"></progress><b>${percent}%</b>`:''}<small>${h((current<0?'':step+' · ')+(d.progress?.label||'Đang xử lý · bước này không đếm được %'))}</small></div>`);
@@ -227,8 +265,10 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  function actions(){
   const n=data.scenes.filter(s=>mark(s)==='fix').length;
   const canEdit=!data.active&&!data.approved&&data.draftHash;
+  const go=!!resume&&resumable(data)&&(data.stage==='BLOCKED'||!data.modelsLocked);
   q('.rb-actions').innerHTML=(n&&canEdit?`<button data-do="revise">Soạn yêu cầu sửa (${n})</button>`:'')+
-   `<button data-do="review" class="rb-gold">${data.final?'Mở gói đăng':data.review?'Xem toàn tập & duyệt':'Mở chi tiết'} →</button>`;
+   `<button data-do="review" class="${go?'':'rb-gold'}">${data.final?'Mở gói đăng':data.review?'Xem toàn tập & duyệt':'Mở chi tiết'}${go?'':' →'}</button>`+
+   (go?`<button data-do="resume" class="rb-gold" ${data.modelsLocked?'disabled title="Đang có tác vụ khác chạy"':''}>Chạy tiếp →</button>`:'');
  }
  function lines(s){
   return s.groups.map(g=>`<div class="rb-script"><b>${h(g.id)} · Ryan</b><p>${h(g.vi)}</p><p lang="en">${h(g.en)}</p></div>`).join('');
@@ -285,7 +325,10 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   try{
    const d=await load(pick.value);
    if(!dialog.open||seq!==revision)return;
-   if(!temporary)warn(d.error||'');
+   // Until the restarted job reports, the old stop is all there is to load.
+   if(resuming&&d.updated===resuming&&d.modelsLocked){timer=setTimeout(update,1600);return}
+   resuming='';
+   if(!temporary)warn(d.stage==='BLOCKED'?stopReason(d.error,d.updated).said:d.error||'');
    const key='studio:scene-notes:'+d.id+':'+(d.review||d.draftHash||'pending');
    if(data?.id!==d.id||key!==storageKey){
     storageKey=key;
@@ -308,6 +351,12 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   if(a==='close'){dialog.close();return}
   if(a==='wide'){dialog.classList.toggle('wide');return}
   if(!data)return;
+  if(a==='resume'){
+   b.disabled=true;b.textContent='Đang chạy tiếp…';
+   const id=data.id,stopped=data.updated;
+   resume(id).then(()=>{if(dialog.open&&data?.id===id){resuming=stopped;follow=true;warn('');update()}},err=>{if(dialog.open){warn(err.message);actions()}});
+   return;
+  }
   const s=data.scenes.find(x=>x.id===sceneId);
   if(b.dataset.step!=null){follow=false;step=Number(b.dataset.step);sceneId='';tab=step===2?1:0;draw()}
   if((b.dataset.step!=null||a==='revise'||a==='review')&&matchMedia('(max-width: 920px)').matches)q('.rb-right').scrollIntoView();

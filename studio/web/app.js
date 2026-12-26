@@ -1,5 +1,6 @@
 import {mountNiches} from './niches.js';
-import {askDialog,effortName,openBoard,overlapNote,postedVideo} from './board.js';
+import {mountBreakouts} from './breakouts.js';
+import {askDialog,effortName,openBoard,overlapNote,postedVideo,stopReason} from './board.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let factoryState=null,factorySelected='',factoryEpisode=null;
@@ -62,12 +63,12 @@ function episodeState(e){
  if(busy)return {key:'running',label:'Đang dựng · '+(stageNames[stage]??stage),action:'Theo dõi'};
  if(stage==='COMPLETED')return posted(e)?{key:'posted',label:'Đã đăng',action:'Xem gói đăng'}:{key:'publish',label:'Đã xuất 1080p · chờ đăng',action:'Chuẩn bị đăng'};
  if(stage==='REVIEW_READY'&&!e.approved)return {key:'review',label:'Chờ bạn duyệt',action:'Xem và duyệt'};
- return {key:'stopped',label:stage==='BLOCKED'?'Bị dừng':'Dừng giữa chừng ở bước '+(stageNames[stage]??stage),action:'Xem lỗi'};
+ return {key:'stopped',label:stage==='BLOCKED'?'Bị dừng':'Dừng giữa chừng ở bước '+(stageNames[stage]??stage),action:e.approved?'Xem lỗi':'Xem và chạy tiếp'};
 }
 function openEpisode(id){
  const e=factoryState.episodes.find(x=>x.id===id),key=episodeState(e).key;
  if(key==='publish'||key==='posted'){publishing=id;return navigate('Channel').then(()=>scrollTo(0,0))}
- return key==='stopped'||e.request.engineVersion!==3?showDetail(id):productionBoard(id);
+ return key==='stopped'&&e.approved||e.request.engineVersion!==3?showDetail(id):productionBoard(id);
 }
 async function showDetail(id){factorySelected=id;await navigate('Factory');$('factory-detail').scrollIntoView({block:'start'})}
 const space=b=>b>=1e9?(b/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+'\u00a0GB':Math.max(1,Math.round(b/1e6))+'\u00a0MB';
@@ -104,7 +105,7 @@ function episodeList(){
  const order=['running','stopped','review','publish','posted'],rows=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
  return '<section class="panel" id="todo"><div class="episode"><div><h2>Việc cần làm</h2><p class="muted" id="factory-live">'+esc(waitingText())+'</p></div><button id="open-board">Phòng sản xuất</button></div>'+
   rows.map(({e,s})=>'<article class="episode-card"><div class="thumb">'+(e.thumbnail?'<img loading="lazy" alt="" src="'+esc(factoryUrl(e.id,{path:e.thumbnail}))+'">':'<span>'+icons.Factory+'</span>')+(e.seconds?'<small>'+clock(e.seconds)+'</small>':'')+'</div>'+
-   '<div class="about"><h3>'+esc(e.title||e.request.keyword)+'</h3><span class="tag '+s.key+'" data-state="'+esc(e.id)+'">'+esc(s.label)+'</span> <small>'+esc(localTime(e.status.updatedAt))+(disk?.episodes[e.id]?' · '+space(disk.episodes[e.id].bytes):'')+'</small>'+(s.key==='stopped'?'<p class="why">'+esc(e.status.message)+'</p>':'')+'</div>'+
+   '<div class="about"><h3>'+esc(e.title||e.request.keyword)+'</h3><span class="tag '+s.key+'" data-state="'+esc(e.id)+'">'+esc(s.label)+'</span> <small>'+esc(localTime(e.status.updatedAt))+(disk?.episodes[e.id]?' · '+space(disk.episodes[e.id].bytes):'')+'</small>'+(s.key==='stopped'?'<p class="why">'+esc(e.status.stage==='BLOCKED'?stopReason(e.status.message,e.status.updatedAt).said:e.status.message)+'</p>':'')+'</div>'+
    '<div class="actions"><button class="'+(urgent(s)?'primary':'')+'" data-open="'+esc(e.id)+'">'+s.action+'</button><button data-factory-id="'+esc(e.id)+'">Chi tiết</button>'+(disk?'<button class="danger" data-delete="'+esc(e.id)+'" aria-label="Xóa tập '+esc(e.title||e.request.keyword)+'" '+buttonsDisabled()+'>Xóa</button>':'')+'</div></article>').join('')+
   (bytes?'<div class="disk"><small>'+factoryState.episodes.length+' tập chiếm '+space(bytes)+(old?' · '+space(old)+' là cảnh của các bản dựng trước':'')+'</small>'+(old?'<button id="clean-disk" '+buttonsDisabled()+'>Dọn cảnh cũ</button>':'')+'</div>':'')+'</section>';
 }
@@ -288,43 +289,13 @@ async function updateDaily(poll=false){
  research.daily=view;
  dailyPanel();
 }
-// Each video against the median of its own channel, so a big channel does not
-// win by size. Same rule as "outliers" in the youtube-lab skill: at least 1.5
-// times, and uploads younger than a week do not count toward the median.
-function channelOutliers(){
- const found=[];
- for(const c of research.channels){
-  const f=research.feeds[c.id];if(!f)continue;
-  const items=f.items.filter(v=>Number.isFinite(v.views)).map(v=>({...v,channel:c.name,young:Date.parse(f.observedAt)-Date.parse(v.publishedAt)<7*86400000}));
-  const views=items.filter(v=>!v.young).map(v=>v.views).sort((a,b)=>a-b),n=views.length;if(n<4)continue;
-  const middle=(views[Math.floor((n-1)/2)]+views[Math.floor(n/2)])/2;
-  for(const v of items)if(v.views>=1.5*middle)found.push({...v,times:v.views/middle});
- }
- return found.sort((a,b)=>b.times-a.times);
-}
-function channelPanel(){
- const rows=channelOutliers(),dates=research.channels.map(c=>research.feeds[c.id]?.observedAt).filter(Boolean).sort();
- return '<section class="panel" id="channels"><div class="episode"><h2>Video vượt trội ở kênh mẫu</h2><button id="channels-refresh">Cập nhật '+research.channels.length+' kênh</button></div>'+
-  '<p class="muted">Video có lượt xem từ 1,5 lần mức giữa của chính kênh đó, trong các video công khai gần nhất.</p>'+
-  '<p>'+research.channels.map(c=>ext('https://www.youtube.com/channel/'+c.id,c.name)).join(' · ')+(dates.length?'<br><small>Lấy số liệu từ '+esc(new Date(dates[0]).toLocaleString('vi-VN'))+'</small>':'')+'</p>'+
-  (rows.length?'<div class="press-list">'+rows.map(v=>'<div class="episode"><div>'+viLine(v.title)+ext(v.url,v.title)+'<br><small>'+esc(v.channel)+' · '+esc(v.publishedAt.slice(0,10))+' · '+v.views.toLocaleString('vi-VN')+' lượt xem</small></div><div class="actions"><strong>'+v.times.toLocaleString('vi-VN',{maximumFractionDigits:1})+' lần</strong><button data-keyword="'+esc(v.title)+'">Nghiên cứu</button></div></div>').join('')+'</div>':
-   '<p class="muted">'+(dates.length?'Chưa có video nào vượt mức này.':'Chưa có số liệu. Bấm nút cập nhật để lấy.')+'</p>')+'</section>';
-}
-function bindChannels(){
- bind('channels-refresh',async e=>{
-  const button=e.currentTarget,failed=[];button.disabled=true;button.textContent='Đang lấy số liệu…';
-  // One at a time: every answer is saved into the same research file.
-  for(const c of research.channels)try{await post('/api/research/refresh',{kind:'channel',id:c.id})}catch{failed.push(c.name)}
-  if(section==='Trending'&&!$('research-editor').innerHTML.trim()){await navigate('Trending');$('channels')?.scrollIntoView({block:'center'})}
-  else{button.disabled=false;button.textContent='Cập nhật '+research.channels.length+' kênh'}
-  if(failed.length)notice('Chưa lấy được số liệu từ '+failed.join(', ')+'.');
- });
-}
 function trending(){
  const feed=research?.feeds?.trends;
- $('content').innerHTML='<div class="jump">'+[['daily-desk','Trong ngày'],['niches','Tìm ngách'],['search','Từ khóa'],['channels','Kênh mẫu'],['press','Báo chí'],['saved','Đã lưu · '+research.topics.length]].map(([id,l])=>'<button data-jump="'+id+'">'+l+'</button>').join('')+'</div><section id="daily-desk" class="panel"></section><section class="panel" id="niches"></section><div class="panel" id="search">'+title('Tìm theo từ khóa','Google Trends cho biết người ta đang tìm gì, không phải video đang thịnh hành trên YouTube.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa hoặc chủ đề video" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button class="primary" id="trend-produce">Tạo video →</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Google Trends US · '+esc(localTime(feed.observedAt))+'</p>'+feed.items.map((x,i)=>'<div class="episode"><div>'+viLine(x.title)+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(localTime(x.publishedAt))+'</small>'+(x.articles||[]).map(a=>'<br>'+viLine(a.title)+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><div class="actions"><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button><button class="primary" data-create-trend="trends" data-index="'+i+'">Tạo video →</button></div></div>').join(''):'<p class="muted">Chưa có số liệu. Bấm “Lấy Google Trends US”.</p>')+'</div></div>'+channelPanel()+newsPanel()+'<div class="panel" id="saved">'+title('Đề tài đã lưu','Chấm điểm theo nhu cầu, độ hợp kênh, tuổi thọ, độ dễ làm và cạnh tranh.')+'<button id="new-topic">+ Thêm đề tài</button> <button id="import-research">Nhập từ JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
+ $('content').innerHTML='<div class="jump">'+[['daily-desk','Trong ngày'],['breakouts','Video bùng nổ'],['niches','Tìm ngách'],['search','Từ khóa'],['press','Báo chí'],['saved','Đã lưu · '+research.topics.length]].map(([id,l])=>'<button data-jump="'+id+'">'+l+'</button>').join('')+'</div><section id="daily-desk" class="panel"></section><section class="panel" id="breakouts"></section><section class="panel" id="niches"></section><div class="panel" id="search">'+title('Tìm theo từ khóa','Google Trends cho biết người ta đang tìm gì, không phải video đang thịnh hành trên YouTube.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa hoặc chủ đề video" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button class="primary" id="trend-produce">Tạo video →</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Google Trends US · '+esc(localTime(feed.observedAt))+'</p>'+feed.items.map((x,i)=>'<div class="episode"><div>'+viLine(x.title)+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(localTime(x.publishedAt))+'</small>'+(x.articles||[]).map(a=>'<br>'+viLine(a.title)+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><div class="actions"><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button><button class="primary" data-create-trend="trends" data-index="'+i+'">Tạo video →</button></div></div>').join(''):'<p class="muted">Chưa có số liệu. Bấm “Lấy Google Trends US”.</p>')+'</div></div>'+newsPanel()+'<div class="panel" id="saved">'+title('Đề tài đã lưu','Chấm điểm theo nhu cầu, độ hợp kênh, tuổi thọ, độ dễ làm và cạnh tranh.')+'<button id="new-topic">+ Thêm đề tài</button> <button id="import-research">Nhập từ JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
  document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'}));
  dailyPanel();
+ mountBreakouts($('breakouts'),{get,post,esc,ext,viFirst,original,create:v=>startTopic({title:v.title,
+  articles:[{publisher:v.channel.name+' · '+v.title,url:'https://www.youtube.com/watch?v='+v.id}],vi:{title:inVietnamese(v.title)}})});
  mountNiches($('niches'),{ready:research.youtubeSearchReady,post,esc,ext,edit:draft=>{
   const editor=$('research-editor'),show=()=>{
    editor.innerHTML='<div class="panel"><h2>Đề tài từ ngách YouTube</h2><p>Đặt tên riêng cho tập, điền bối cảnh và góc kể. Sẽ lưu kèm '+draft.evidence.length+' nguồn tham khảo.</p>'+topicEditor(draft)+'</div>';
@@ -344,7 +315,6 @@ function trending(){
  bind('import-research',()=>{$('research-editor').innerHTML='<div class="panel"><h2>Nhập đề tài từ JSON</h2><p>JSON theo schema studio/templates/research-seed.json và studio/research.test.mjs. Không tự tạo số liệu còn thiếu.</p><form id="import-form"><textarea name="json" class="code" required placeholder="{&quot;topics&quot;:[],&quot;studies&quot;:[]}"></textarea><button type="submit">Nhập</button></form></div>';form('import-form',async e=>{await post('/api/research/import',JSON.parse(new FormData(e.currentTarget).get('json')));await navigate('Trending')});$('research-editor').scrollIntoView()});
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const t=research.topics.find(x=>x.id===b.dataset.edit);$('research-editor').innerHTML='<div class="panel">'+topicEditor(t)+evidenceEditor(t.id)+'</div>';bindTopic(t);form('evidence-form',async e=>{await post('/api/research/evidence',{id:t.id,evidence:Object.fromEntries(new FormData(e.currentTarget))});await navigate('Trending')});$('research-editor').scrollIntoView()});
  bindAhead();
- bindChannels();
  document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{
   const t=research.topics.find(x=>x.id===b.dataset.use);
   startTopic({title:topicKeyword(t),topicId:t.id,leadCount:t.leadCount,angle:t.content,hook:t.hook,articles:t.evidence,overlap:t.overlap,vi:{title:inVietnamese(t.title),question:inVietnamese(t.hook)}});
@@ -390,7 +360,7 @@ async function productionBoard(preferred,topic=null,created=null){
  if(!episodes.length&&!topic){notice('Chưa có tập nào. Chọn một đề tài để bắt đầu.');return}
  const id=created?.id||[preferred,current?.worker.running&&current.worker.id,pending?.episode,factorySelected].find(x=>episodes.some(e=>e.id===x))||episodes[0]?.id;
  openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,
-  saveModel:choice=>post('/api/factory/models',choice),load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
+  saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job.id)},load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
   media:(id,path)=>factoryUrl(id,{path}),
   jump:async(d,feedback)=>{
    try{
@@ -451,8 +421,8 @@ function factoryPage(){
  if(stateF.episodes.some(e=>episodeState(e).key==='publish'))checkChannel(3600000);
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>Promise.resolve(openEpisode(b.dataset.open)).catch(e=>notice(e.message)));
  if(!d)return;
- const area=$('factory-detail'),s=d.status;
- area.innerHTML='<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(s.message)+'</p><small>'+esc(localTime(s.updatedAt))+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Tiếp tục từ chỗ dừng</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
+ const area=$('factory-detail'),s=d.status,why=s.stage==='BLOCKED'?stopReason(s.message,s.updatedAt):null;
+ area.innerHTML='<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(why?.said??s.message)+'</p>'+(why&&why.said!==s.message?'<details><summary>Nội dung lỗi đầy đủ</summary><pre>'+esc(s.message)+'</pre></details>':'')+'<small>'+esc(localTime(s.updatedAt))+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Chạy tiếp</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
  if(d.request.engineVersion===3){
   area.firstElementChild.insertAdjacentHTML('beforeend','<button id="episode-board">Theo dõi tập này</button>');
   bind('episode-board',()=>productionBoard(d.id));
@@ -516,7 +486,9 @@ async function loadKit(id){
  const cited=new Set(draft.script.groups.flatMap(g=>g.sourceIds)),head=[draft.description.trim(),hasTheories(draft)&&'The facts in this video come from published sources. The theories are labelled as theories, not established facts.',chapters&&'Chapters:\n'+chapters].filter(Boolean).join('\n\n').replace(/[<>]/g,'');
  let description=head,dropped=0;
  for(const s of draft.sources.filter(s=>cited.has(s.id))){
-  const line=(description===head?'\n\nSources:':'')+'\n• '+(s.publisher+': '+s.title).replace(/[<>]/g,'')+'\n  '+s.url;
+  // Research can return a title with a name masked as ***. The publisher and the link say enough then.
+  const name=s.title.includes('***')?s.publisher:s.publisher+': '+s.title;
+  const line=(description===head?'\n\nSources:':'')+'\n• '+name.replace(/[<>]/g,'')+'\n  '+s.url;
   if(description.length+line.length>4900)dropped++;else description+=line;
  }
  return {d,title:draft.title.replace(/[<>]/g,''),description,dropped,chapters,find,video:find('episode_1080p.mp4')};

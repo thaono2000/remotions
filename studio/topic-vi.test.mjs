@@ -45,11 +45,11 @@ assert.match(storyProblem(null,settlement),/title/);
  // Whatever the page shows is listed once; the rest is not sent anywhere.
  save('daily-news.local.json',{events:[settlement,glasses]});
  save('research-local.json',{topics:[{title:'Why Cats?',kind:'History',period:'1900',hook:'A cat.',thumbnail:'CATS',content:'Tiếng Việt'}],
-  feeds:{UC1:{items:[{title:'Channel video'}]},trends:{items:[{title:'cats',articles:[{title:'Cat news'}]}]},news:{items:[{title:'Cat news'}]}}});
+  feeds:{trends:{items:[{title:'cats',articles:[{title:'Cat news'}]}]},news:{items:[{title:'Cat news'}]}}});
  save('topic-vi.local.json',{stories:{gone:{key:'x'}},titles:{'CATS':'MÈO','Left the page':'Đã rời trang'}});
  let todo=pending(studio);
  assert.deepEqual(todo.stories.map(e=>e.id),['court','glasses']);
- assert.deepEqual(todo.missing,['Why Cats?','History','1900','A cat.','Channel video','cats','Cat news']);
+ assert.deepEqual(todo.missing,['Why Cats?','History','1900','A cat.','cats','Cat news']);
 
  // A failed batch costs only itself, and what left the page is forgotten.
  const run=async job=>{if(job.titles)throw Error('Hết hạn mức');return answer(job,reply([{id:'court',...good},{id:'glasses',...good}]))};

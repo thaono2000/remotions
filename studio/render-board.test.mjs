@@ -6,6 +6,7 @@ import path from 'node:path';
 import {addProgress,stepProgress} from './board-progress.mjs';
 import {fingerprint,sceneKey,sceneCache,paintedBy} from './v3-cache.mjs';
 import {boardSnapshot,recordStages,topicKeyword,trendingBrief} from './render-board.mjs';
+import {stopReason} from './web/board.js';
 const stages=[];
 const part=recordStages(stages,'RESEARCH: Start\nREVI',1);
 recordStages(stages,part+'EW_RENDER: Draft\nBLOCKED: no\n',2);
@@ -113,4 +114,22 @@ try{
 // The scene cache key must use the same files as the Factory.
 assert.match(factory,/import \{[^}]*visualEngine[^}]*\} from '.\/v3-cache.mjs'/);
 for(const p of paintedBy)assert.ok(factory.includes("'"+p+"'"),p+' is part of the review fingerprint');
+// A stopped step is told in one sentence, with the time on the clock of this Mac.
+const stack=why=>'Worker /opt/homebrew/bin/node failed: file:///studio/core.mjs:1\nexport function insist(ok,message){if(!ok)throw new Error(message)}\n      ^\n\nError: '+why+'\n    at insist (file:///studio/core.mjs:1:49)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:646:26)\n\nNode.js v26.3.0\n';
+const day=(d,h,m=0)=>new Date(2026,11,d,h,m).getTime(),failed=new Date(day(26,15,31)).toISOString(),told=(text,now=day(26,15,32))=>stopReason(text,failed,now);
+const used="Claude failed or its allowance is used up. You've hit your session limit · resets 3:40pm (Asia/Saigon)";
+assert.deepEqual(told(stack(used)+' ; '+stack(used)),{limited:true,back:false,other:'GPT',said:'Claude hết hạn mức phiên, 15:40 mới có lại.'});
+assert.deepEqual(told(stack(used),day(26,16,7)),{limited:true,back:true,other:'GPT',said:'Claude hết hạn mức phiên, đã có lại từ 15:40.'});
+assert.equal(told(stack(used),day(27,9)).said,'Claude hết hạn mức phiên, đã có lại từ 15:40 ngày 26/12.');
+assert.equal(told(stack(used.replace('3:40pm','2am'))).said,'Claude hết hạn mức phiên, 02:00 ngày 27/12 mới có lại.');
+assert.equal(told(stack(used.replace('session','weekly').replace('3:40pm','Jan 2, 3pm'))).said,'Claude hết hạn mức tuần, 15:00 ngày 2/1 mới có lại.');
+assert.equal(told(stack(used.replace(/ · .*/,''))).said,'Claude hết hạn mức phiên.');
+assert.deepEqual(told(stack("Codex failed or quota exhausted. No paid fallback. You've hit your usage limit. Try again at Dec 28th, 2026 9:05 AM.")),{limited:true,back:false,other:'Claude',said:'ChatGPT hết hạn mức, 09:05 ngày 28/12 mới có lại.'});
+assert.deepEqual(told(stack("GPT image failed or the ChatGPT allowance is used up. No paid fallback. You've hit your usage limit. Try again at 4:05 PM.")),{limited:true,back:false,other:null,said:'ChatGPT hết hạn mức, 16:05 mới có lại.'});
+// The same tool can fail for another reason, and most failures are not about an allowance.
+assert.deepEqual(told(stack('Claude failed or its allowance is used up. Connection closed')),{limited:false,back:false,other:null,said:'Bước này bị lỗi: Connection closed'});
+assert.equal(told('Traceback (most recent call last): voice.py ValueError: No audio').said,'Bước này bị lỗi: No audio');
+assert.equal(told('Tác vụ dừng trước khi tạo tập').said,'Tác vụ dừng trước khi tạo tập');
+assert.ok(told(stack('a'.repeat(900))).said.length<320);
+assert.equal(told(undefined).said,'');
 console.log('PASS render board stage boundaries, scene mapping, worker isolation, review identity and Trending leads');

@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {insist} from './core.mjs';
 import {atomic,fingerprint} from './v3-cache.mjs';
 import {agent,claudeReady,localConfig,stepConfig} from './factory-providers.mjs';
+import {breakoutTitles} from './breakouts.mjs';
 
 // Vietnamese for the topics page: the outlets write English and the user picks
 // topics in Vietnamese. A story retells only the headlines and teasers of its
@@ -29,19 +30,19 @@ export function withStory(event,store){
  return {...event,serious:event.serious||s.serious===true,angle:s.angle,character:s.scene,hook:'What—WHAT?! '+s.question,
   vi:{title:s.title,story:s.story,question:s.questionVi}};
 }
-export function pageTitles(research){
- const {trends,news,...channels}=research.feeds??{};
+export function pageTitles(research,breakouts=[]){
+ const {trends,news}=research.feeds??{};
  return [...new Set([...(research.topics??[]).flatMap(t=>[t.title,t.kind,t.period,t.hook,t.thumbnail]),
-  ...Object.values(channels).flatMap(f=>f.items.map(v=>v.title)),
+  ...breakouts,
   ...(trends?.items??[]).flatMap(x=>[x.title,...(x.articles??[]).map(a=>a.title)]),
   ...(news?.items??[]).map(a=>a.title)])].filter(t=>typeof t==='string'&&t.trim());
 }
 export function pending(studio){
  const store=loadVi(studio),events=read(path.join(studio,'daily-news.local.json'),{}).events??[];
- const research=read(path.join(studio,'research-local.json'),{});
- return {store,events,titles:pageTitles(research),
+ const titles=pageTitles(read(path.join(studio,'research-local.json'),{}),breakoutTitles(studio));
+ return {store,events,titles,
   stories:events.filter(e=>store.stories[e.id]?.key!==storyKey(e)),
-  missing:pageTitles(research).filter(t=>store.titles[t]===undefined)};
+  missing:titles.filter(t=>store.titles[t]===undefined)};
 }
 
 // "$700m", "18.4 million" and "1.300 tỷ" name the same figures in other units.

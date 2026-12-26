@@ -197,3 +197,30 @@ body:has(dialog.ask[open]){overflow:hidden}
  .ask-actions{flex-direction:column-reverse}
 }
 @media(prefers-reduced-motion:reduce){.ask[open]{animation:none}}
+
+/* Videos that far outran their own channel */
+.breakout-tools{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}
+.breakout-tools label{margin:0;flex:0 1 210px}
+.breakout-tools select{margin-top:6px}
+.breakout-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px;margin-bottom:14px}
+.breakout-grid>p{grid-column:1/-1}
+.breakout{container-type:inline-size;display:flex;flex-direction:column;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(#05090d 45%,#17150c)}
+.breakout-top{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:12px}
+.breakout-thumb{display:block;aspect-ratio:16/9;align-self:start;overflow:hidden;border-radius:8px;background:var(--surface)}
+.breakout-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.breakout-facts{display:grid;grid-template-columns:minmax(0,1fr);align-content:space-between;gap:8px;min-width:0;line-height:1.25}
+.breakout-facts>div+div{border-top:1px solid var(--line);padding-top:7px}
+.breakout-facts a{display:block;overflow:hidden;color:var(--text);font-size:13px;font-weight:650;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}
+.breakout-facts small{display:block;font-size:11px}
+.breakout-facts strong{font-size:18px;font-variant-numeric:tabular-nums}
+.breakout-facts .up{color:var(--green)}
+.breakout-views{width:fit-content;max-width:100%;margin:10px auto 12px;font-size:clamp(28px,13cqi,52px);font-weight:850;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;background:linear-gradient(#fff 25%,var(--gold) 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.breakout-views span{font-size:.42em;letter-spacing:0;color:var(--gold)}
+.breakout h3{line-height:1.4;overflow-wrap:anywhere}
+.breakout .primary{margin-top:auto;align-self:start}
+.breakout .original{margin-bottom:12px}
+.breakout-channels [data-list]{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.breakout-channels .tag{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:20px;font-size:13px}
+.breakout-channels .tag a{color:inherit;text-decoration:none}
+.breakout-channels .tag button{padding:2px 7px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:12px}
+.breakout-channels .tag button:hover:not(:disabled){color:var(--rose)}

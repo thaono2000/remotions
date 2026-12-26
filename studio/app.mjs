@@ -20,6 +20,7 @@ import {episodeIndex,findOverlap,rememberEpisode} from './topic-overlap.mjs';
 import {publishers} from './news.mjs';
 import {listStock,stockDir} from './v3-research-store.mjs';
 import {myChannel} from './my-channel.mjs';
+import {breakoutDesk} from './breakouts.mjs';
 import {storage,cleanLeftovers,deleteEpisode} from './storage.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
@@ -36,6 +37,7 @@ const daily=dailyDesk(STUDIO);
 const vi=viDesk(STUDIO),viTick=now=>{if(process.env.STUDIO_DAILY_NEWS!=='0')vi.tick(now)};
 const dailyEvents=()=>{const store=loadVi(STUDIO);return daily.state().events.map(e=>withStory(e,store))};
 const ownChannel=myChannel(STUDIO);
+const breakouts=breakoutDesk(STUDIO,{changed:()=>viTick(true)});
 let findingNiches=false;
 const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
@@ -176,7 +178,7 @@ const server=http.createServer(async(req,res)=>{
     const port=server.address().port;
     insist(req.headers.host==='127.0.0.1:'+port||req.headers.host==='localhost:'+port,'Localhost only');
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https://i.ytimg.com; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     const url=new URL(req.url,'http://127.0.0.1:'+port),p=url.pathname;
     if(req.method==='GET'){
       if(p==='/')return sendFile(res,path.join(WEB,'index.html'),'text/html; charset=utf-8');
@@ -219,6 +221,7 @@ const server=http.createServer(async(req,res)=>{
         return json(res,200,view);
       }
       if(p==='/niches.js')return sendFile(res,path.join(WEB,'niches.js'),'text/javascript; charset=utf-8');
+      if(p==='/breakouts.js')return sendFile(res,path.join(WEB,'breakouts.js'),'text/javascript; charset=utf-8');
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
       if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
       if(p==='/api/factory')return json(res,200,factoryOverview());
@@ -233,6 +236,7 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/api/research/vi')return json(res,200,{...vi.state(),titles:loadVi(STUDIO).titles});
       if(p==='/api/research/overlap')return json(res,200,findOverlap({titles:[(url.searchParams.get('title')??'').slice(0,300)]},madeEpisodes()));
       if(p==='/api/channel')return json(res,200,ownChannel.state());
+      if(p==='/api/breakouts')return json(res,200,breakouts.state());
       if(p==='/api/storage')return json(res,200,storage(ROOT));
       if(p==='/api/research')return json(res,200,researchState());
       if(p==='/api/state')return json(res,200,{token,config,episodes:listEpisodes(),jobs,smoke:smokeFiles(),runtime:'Local MLX inference not verified by dashboard; run an approved voice job.'});
@@ -299,7 +303,7 @@ const server=http.createServer(async(req,res)=>{
       findingNiches=true;
       try{
         const report=await findNiches(b,{key:process.env.YOUTUBE_API_KEY?.trim(),
-          feeds:b.source==='saved'?loadResearch().feeds:null,channels});
+          ...breakouts.saved()});
         return json(res,200,report);
       }finally{findingNiches=false}
     }
@@ -332,6 +336,9 @@ const server=http.createServer(async(req,res)=>{
       researchAhead(input);return json(res,202,ahead);
     }
     if(p==='/api/channel')return json(res,200,await ownChannel.refresh());
+    if(p==='/api/breakouts'){breakouts.refresh().catch(()=>{});return json(res,202,breakouts.state())}
+    if(p==='/api/breakouts/follow')return json(res,200,await breakouts.follow(b.link));
+    if(p==='/api/breakouts/unfollow'){breakouts.unfollow(b.id);return json(res,200,{removed:true})}
     if(p==='/api/research/refresh'){
       const key=b.kind==='channel'?b.id:b.kind;
       const value=await refreshFeed(b.kind,b.id);const r=loadResearch();r.feeds[key]=value;saveResearch(r);viTick(true);return json(res,200,value);
@@ -376,7 +383,8 @@ server.listen(port,'127.0.0.1',()=>{
  if(process.env.STUDIO_DAILY_NEWS!=='0'){
   daily.tick();
   viTick();
-  setInterval(()=>{daily.tick();viTick();try{aheadTick()}catch(e){ahead={...ahead,lastError:e.message}}},60000).unref();
+  breakouts.tick();
+  setInterval(()=>{daily.tick();viTick();breakouts.tick();try{aheadTick()}catch(e){ahead={...ahead,lastError:e.message}}},60000).unref();
  }
  console.log('Remotion Simplified Studio: http://127.0.0.1:'+port+'\nSeparate dashboard; leave this terminal open. Ctrl+C to stop.');
 });

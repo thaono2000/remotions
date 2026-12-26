@@ -8,12 +8,16 @@ import {parseChannel} from './research.mjs';
 // visitor can open. No sign-in, and nothing is ever sent to the channel. The
 // channel ID stays in a local file because this repository is public.
 const day=t=>new Date(t).toLocaleDateString('sv-SE');
-async function fetchFeed(id){
- const r=await fetch('https://www.youtube.com/feeds/videos.xml?channel_id='+id,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{Accept:'application/atom+xml'}});
- insist(r.ok,'YouTube trả lỗi '+r.status+'. Giữ nguyên số liệu cũ.');
- const xml=await r.text();insist(xml.length<=2*1024*1024,'Feed too large');return xml;
+// The feed often answers with an error for minutes at a time, for any channel, so
+// a caller that cannot come back later asks more than once.
+export async function youtubeFeed(query,tries=1){
+ for(;;)try{
+  const r=await fetch('https://www.youtube.com/feeds/videos.xml?'+query,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{Accept:'application/atom+xml'}});
+  insist(r.ok,'YouTube trả lỗi '+r.status+'. Giữ nguyên số liệu cũ.');
+  const xml=await r.text();insist(xml.length<=2*1024*1024,'Feed too large');return xml;
+ }catch(e){if(--tries<1)throw e;await new Promise(r=>setTimeout(r,700))}
 }
-export function myChannel(studio,{feed=fetchFeed,clock=Date.now}={}){
+export function myChannel(studio,{feed=id=>youtubeFeed('channel_id='+id,8),clock=Date.now}={}){
  const file=path.join(studio,'my-channel.local.json');
  const load=()=>{
   if(!fs.existsSync(file))return null;

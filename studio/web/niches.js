@@ -16,7 +16,7 @@ export function mountNiches(root,{ready,post,esc,ext,edit}) {
   ];
   root.innerHTML = '<h2>Tìm ngách YouTube</h2>'+
     '<p class="muted">So sánh tối đa 5 cụm từ. Ưu tiên ngách có nhiều kênh đạt ngưỡng qua nhiều video.</p>'+
-    '<form><div class="row"><label>Nguồn<select name="source"><option value="youtube">Tìm trên YouTube</option><option value="saved">Kênh mẫu đã lưu</option></select></label>'+
+    '<form><div class="row"><label>Nguồn<select name="source"><option value="youtube">Tìm trên YouTube</option><option value="saved">Kênh đang theo dõi</option></select></label>'+
     '<label>Cụm từ, cách nhau bằng dấu phẩy<input name="queries" required maxlength="700" placeholder="animated history, ancient survival"></label></div>'+
     '<p data-help class="muted"></p><div class="grid">'+
     '<label>Mã quốc gia<input name="region" required pattern="[a-zA-Z]{2}" maxlength="2"></label>'+
@@ -37,9 +37,9 @@ export function mountNiches(root,{ready,post,esc,ext,edit}) {
       controls.namedItem(name).disabled = !online;
     }
     root.querySelector('[data-help]').textContent = !online
-      ? 'Tìm theo từ trong tiêu đề. Bấm Cập nhật ở phần Kênh mẫu để lấy video mới.'
+      ? 'Tìm theo từ trong tiêu đề. Bấm Cập nhật ở phần Video bùng nổ để lấy video mới.'
       : ready ? 'Mỗi cụm dùng một lượt tìm kiếm API, tối đa 50 video. Quốc gia và ngôn ngữ định hướng kết quả, không xác định nơi ở của khán giả.'
-      : 'Đặt YOUTUBE_API_KEY trong môi trường chạy Studio rồi khởi động lại. Có thể dùng Kênh mẫu đã lưu khi chưa có khóa.';
+      : 'Đặt YOUTUBE_API_KEY trong môi trường chạy Studio rồi khởi động lại. Có thể dùng Kênh đang theo dõi khi chưa có khóa.';
     submit.disabled = pending || (online && !ready);
   }
   controls.source.onchange = () => {
@@ -59,7 +59,7 @@ export function mountNiches(root,{ready,post,esc,ext,edit}) {
       Number(input.maxAge)?'Tuổi kênh ≤ '+fmt(Number(input.maxAge))+' ngày':'',
       Number(input.maxVideos)?'≤ '+fmt(Number(input.maxVideos))+' video':'',
       Number(input.minRatio)?'Lượt xem ≥ '+fmt(Number(input.minRatio))+'× số đăng ký':''].filter(Boolean).join(' · ') : '';
-    results.innerHTML = '<hr><h3>Kết quả · '+(online?'YouTube '+esc(input.region)+' / '+esc(input.language):'Kênh mẫu')+' · '+esc(when)+'</h3>'+
+    results.innerHTML = '<hr><h3>Kết quả · '+(online?'YouTube '+esc(input.region)+' / '+esc(input.language):'Kênh đang theo dõi')+' · '+esc(when)+'</h3>'+
       '<p class="muted">'+esc(input.days)+' ngày · Từ '+fmt(Number(input.minViews))+' lượt xem · Xếp theo số kênh có ít nhất '+esc(input.repeats)+' video đạt, rồi theo tổng số kênh và video đạt trong mẫu.</p>'+
       (online?'<p class="muted">'+esc(criteria)+'</p>':'')+
       report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+

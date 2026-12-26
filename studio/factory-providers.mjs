@@ -94,8 +94,9 @@ export function gptImageConfig(c){
 const codexArgs=c=>[...(c.codexModel?['-c','model="'+c.codexModel+'"']:[]),...(c.effort?['-c','model_reasoning_effort="'+c.effort+'"']:[])];
 // Deeper reasoning takes longer; do not cut it off at the normal limit.
 const patience=(c,ms)=>['xhigh','max','ultra'].includes(c.effort)?ms*2:ms;
-export function agent(prompt,c,trace,{requireSearch=true,check}={}){
- return repairable((text,attempt)=>(c.agentProvider==='claude'?askClaude:askCodex)(text,c,attempt?trace.replace(/\.json$/,'')+'-repair-'+attempt+'.json':trace,requireSearch&&!attempt),prompt,check);
+// `images` are local pictures, [{label,path}], that the model looks at first.
+export function agent(prompt,c,trace,{requireSearch=true,check,images=[]}={}){
+ return repairable((text,attempt)=>(c.agentProvider==='claude'?askClaude:askCodex)(text,c,attempt?trace.replace(/\.json$/,'')+'-repair-'+attempt+'.json':trace,requireSearch&&!attempt,images),prompt,check);
 }
 // Claude Code runs on its own claude.ai login. Keys and the variables of a
 // surrounding session are removed, and so are project files, hooks and MCP.
@@ -107,10 +108,12 @@ export function claudeReady(c){
  insist(login.loggedIn===true&&login.authMethod==='claude.ai','Claude must use an existing claude.ai login, not an API key');return cmd;
 }
 export const agentReady=c=>c.agentProvider==='claude'?claudeReady(c):codexReady(c);
-function askClaude(prompt,c,trace,requireSearch){
+function askClaude(prompt,c,trace,requireSearch,images=[]){
  const cmd=claudeReady(c),work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-')),model=c.claudeModel||'claude-opus-5-6',tools=requireSearch?'WebSearch,WebFetch':'';
+ // Pictures travel inside the message, so the model needs no file access.
+ const message=images.length?JSON.stringify({type:'user',message:{role:'user',content:[...images.flatMap(({label,path:p})=>[{type:'text',text:label},{type:'image',source:{type:'base64',media_type:/\.png$/i.test(p)?'image/png':'image/jpeg',data:fs.readFileSync(p).toString('base64')}}]),{type:'text',text:prompt}]}})+'\n':prompt;
  try{
- const r=spawnSync(cmd,['-p','--model',model,...(c.effort?['--effort',c.effort]:[]),'--output-format','stream-json','--verbose','--safe-mode','--strict-mcp-config','--no-session-persistence','--tools',tools,...(requireSearch?['--allowedTools',tools]:[]),'--system-prompt','You write and direct short explainer videos. Your final message is parsed by a program: output one complete JSON value and nothing else.'],{cwd:work,env:claudeEnv(),input:prompt,encoding:'utf8',timeout:patience(c,900000),maxBuffer:64*1024*1024});
+ const r=spawnSync(cmd,['-p',...(images.length?['--input-format','stream-json']:[]),'--model',model,...(c.effort?['--effort',c.effort]:[]),'--output-format','stream-json','--verbose','--safe-mode','--strict-mcp-config','--no-session-persistence','--tools',tools,...(requireSearch?['--allowedTools',tools]:[]),'--system-prompt','You write and direct short explainer videos. Your final message is parsed by a program: output one complete JSON value and nothing else.'],{cwd:work,env:claudeEnv(),input:message,encoding:'utf8',timeout:patience(c,900000),maxBuffer:64*1024*1024});
  const events=(r.stdout??'').split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
  const searches=events.filter(e=>e.type==='assistant').flatMap(e=>e.message?.content??[]).filter(b=>b.type==='tool_use'&&/^Web/.test(b.name)).map(b=>({query:b.input?.query??b.input?.url??'',action:b.name}));
  const result=events.findLast(e=>e.type==='result'),models=Object.keys(result?.modelUsage??{});
@@ -121,12 +124,12 @@ function askClaude(prompt,c,trace,requireSearch){
  fs.writeFileSync(trace.replace(/\.json$/,'')+'-answer.txt',result.result);return result.result;
  }finally{fs.rmSync(work,{recursive:true,force:true})}
 }
-function askCodex(prompt,c,trace,requireSearch){
+function askCodex(prompt,c,trace,requireSearch,images=[]){
  const env=agentEnv(),cmd=codexReady(c);
  const work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-'));
  try{
  const out=path.join(work,'answer.json');
- const r=spawnSync(cmd,['-c','web_search="'+(requireSearch?'live':'disabled')+'"','-c','model_provider="openai"',...codexArgs(c),'-a','never','exec','--skip-git-repo-check','--sandbox','read-only','--json','--output-last-message',out,'-'],{cwd:work,env,input:prompt,encoding:'utf8',timeout:patience(c,900000),maxBuffer:64*1024*1024});
+ const r=spawnSync(cmd,['-c','web_search="'+(requireSearch?'live':'disabled')+'"','-c','model_provider="openai"',...codexArgs(c),'-a','never','exec','--skip-git-repo-check','--sandbox','read-only','--json','--output-last-message',out,...images.flatMap(x=>['-i',x.path]),'-'],{cwd:work,env,input:images.length?images.map((x,i)=>'Picture '+(i+1)+': '+x.label).join('\n')+'\n'+prompt:prompt,encoding:'utf8',timeout:patience(c,900000),maxBuffer:64*1024*1024});
  const events=(r.stdout??'').split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
  const searches=events.filter(e=>e.type==='item.completed'&&e.item?.type==='web_search').map(e=>({query:e.item.query??'',action:e.item.action??null}));
  fs.writeFileSync(trace,JSON.stringify({exit:r.status,provider:'codex',requested:c.codexModel??null,effort:c.effort??null,searches,sourceResults:'Codex CLI trace exposes search actions, not independent verification of result URLs'},null,2));

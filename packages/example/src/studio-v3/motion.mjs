@@ -35,6 +35,8 @@ export function actorState(actor, actions, frame) {
 		}
 		if (a.kind === 'pose') {
 			s.art = a.art;
+			// On a stage a person can turn around with a new pose.
+			if (a.flip !== undefined) s.flip = a.flip;
 			const duration = 18,
 				pose = a.art.pose ?? '',
 				toward = actor.x <= 0.5 ? 1 : -1,
@@ -58,19 +60,28 @@ export function actorState(actor, actions, frame) {
 	return s;
 }
 // Older timelines store contactX/Y. New and old shots share one source-space point.
-export function handPoint(art) {
+// A pose can have two measured hands; `side` is left or right as seen on screen.
+export function handPoint(art, side) {
 	return (
+		(art.hands ?? []).find((h) => !side || h.side === side) ??
 		art.grip ??
 		(Number.isFinite(art.contactX) && Number.isFinite(art.contactY)
 			? {x: art.contactX, y: art.contactY}
 			: null)
 	);
 }
-export function actorBox(s) {
+const rotate = ({x, y}, degrees) => {
+	const r = (degrees * Math.PI) / 180;
+	return {
+		x: x * Math.cos(r) - y * Math.sin(r),
+		y: x * Math.sin(r) + y * Math.cos(r),
+	};
+};
+export function actorBox(s, side) {
 	const a = s.art,
 		k = (s.height * 1080) / a.visibleHeight,
 		anchor = s.flip ? a.width - a.anchorX : a.anchorX;
-	const grip = handPoint(a);
+	const grip = handPoint(a, side);
 	const contact = grip
 		? {
 				x: s.x * 1920 + ((s.flip ? a.width - grip.x : grip.x) - anchor) * k,
@@ -91,13 +102,209 @@ export function actorBox(s) {
 		visibleBottom: s.ground * 1080 + (a.bottom - a.anchorY) * k,
 	};
 }
+// A hand of a body that leans around its feet.
+export function handAt(s, side) {
+	const {contact} = actorBox(s, side);
+	if (!contact) return null;
+	const foot = {x: s.x * 1920, y: s.ground * 1080};
+	const turned = rotate(
+		{x: contact.x - foot.x, y: contact.y - foot.y},
+		s.leanDegrees ?? 0,
+	);
+	return {x: foot.x + turned.x, y: foot.y + turned.y};
+}
+
+// Objects of a stage. `base` is the middle of the lower edge of what is seen, in
+// pixels. A look is a drawing with its own size; `hold` is the point that lies in
+// the hand, as a fraction of what is seen.
+function baseOf(prop, look, place, actions, frame, actors) {
+	if (!place.role)
+		return {
+			x: place.x * 1920,
+			y: place.floor * 1080,
+			angle: 0,
+			opacity: 1,
+			depth: place.floor,
+		};
+	const actor = actorState(
+		actors.find((a) => a.role === place.role),
+		actions,
+		frame,
+	);
+	const hand = handAt(actor, place.hand),
+		angle = actor.leanDegrees;
+	const offset = rotate(
+		{
+			x: (0.5 - prop.hold.x) * look.seen.width,
+			y: (1 - prop.hold.y) * look.seen.height,
+		},
+		angle,
+	);
+	return {
+		x: hand.x + offset.x,
+		y: hand.y + offset.y,
+		angle,
+		opacity: actor.opacity,
+		depth: actor.ground,
+	};
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const wordsOf = (text, value = 1) => ({
+	shift: 0,
+	heading: value,
+	big: value,
+	lines: (text?.lines ?? []).map(() => value),
+	marks: (text?.lines ?? []).map(() => value),
+});
+const ticked = (line) => line.mark === 'check' || line.mark === 'cross';
+// The words of a look that goes and of the one that comes. Old words are gone
+// before new ones appear, so they never lie on top of each other. What both
+// have in common stays still, or glides where the text stands in the middle.
+function exchangeWords(from, to, t) {
+	const a = from.text,
+		b = to.text,
+		out = wordsOf(a, 1),
+		into = wordsOf(b, 0);
+	const comparable =
+		a &&
+		b &&
+		a.size === b.size &&
+		from.path === to.path &&
+		same(from.image, to.image) &&
+		same(from.area, to.area) &&
+		Boolean(a.bigRows) === Boolean(b.bigRows);
+	// `stays` and `marked` are the parts that the new text takes over as they are.
+	const stays = {heading: false, big: false, lines: 0},
+		marked = [];
+	let still = comparable && same(a.headingRows, b.headingRows);
+	stays.heading = still && Boolean(b.headingRows);
+	// The tone colours only the big words.
+	still =
+		still && same(a.bigRows, b.bigRows) && (!b.bigRows || a.tone === b.tone);
+	stays.big = still && Boolean(b.bigRows);
+	for (const [i, line] of (still ? (b.lines ?? []) : []).entries()) {
+		const old = a.lines?.[i];
+		if (
+			!old ||
+			!same(old.rows, line.rows) ||
+			Boolean(old.mark) !== Boolean(line.mark)
+		)
+			break;
+		stays.lines++;
+		marked.push(old.mark === line.mark);
+	}
+	const leaving =
+		(a?.headingRows && !stays.heading) ||
+		(a?.bigRows && !stays.big) ||
+		(a?.lines ?? []).some(
+			(l, i) => i >= stays.lines || (!marked[i] && ticked(l)),
+		);
+	const go = 1 - clamp01(t * 2.5),
+		come = leaving ? clamp01(t * 2.5 - 1) : clamp01(t * 2);
+	for (const k of ['heading', 'big']) {
+		out[k] = stays[k] || !a?.[k + 'Rows'] ? 0 : go;
+		into[k] = stays[k] ? 1 : come;
+	}
+	out.lines = out.lines.map((_, i) => (i < stays.lines ? 0 : go));
+	into.lines = into.lines.map((_, i) => (i < stays.lines ? 1 : come));
+	out.marks = out.marks.map((_, i) =>
+		marked[i] || !ticked(a.lines[i]) ? 0 : go,
+	);
+	into.marks = into.marks.map((_, i) => (marked[i] ? 1 : come));
+	if (b?.bigRows && (stays.heading || stays.big)) {
+		const rise = (b.height - a.height) / 2;
+		into.shift = rise * (1 - t);
+		out.shift = -rise * t;
+	}
+	return [out, into];
+}
+function stagePropState(prop, index, actions, frame, actors) {
+	let look = prop.look,
+		looks = [{look, opacity: 1, words: wordsOf(look.text)}],
+		place = prop.place,
+		opacity = prop.hidden ? 0 : 1,
+		tag = prop.tag ? {...prop.tag, opacity: 1, scale: 1} : null,
+		move = null;
+	for (const a of actions) {
+		if (a.prop !== index || frame < a.at) continue;
+		const t = progress(frame, a);
+		if (a.kind === 'prop-reveal') {
+			opacity = t;
+			// An object that was picked up can be put down somewhere else.
+			if (a.to) {
+				place = a.to;
+				move = null;
+			}
+		}
+		if (a.kind === 'prop-hide') opacity = 1 - t;
+		if (a.kind === 'prop-look') {
+			// The new drawing appears over the old one, which then goes away
+			// behind it, so the object never turns transparent on the way.
+			// Where only the words change, the drawing stays as it is.
+			const kept =
+					a.from.path === a.to.path &&
+					Boolean(a.from.ghost) === Boolean(a.to.ghost) &&
+					same(a.from.image, a.to.image),
+				[out, into] = exchangeWords(a.from, a.to, t);
+			looks =
+				t < 1
+					? [
+							{
+								look: a.from,
+								opacity: kept ? 0 : 1 - clamp01(t * 2 - 1),
+								words: out,
+							},
+							{
+								look: a.to,
+								opacity: kept ? 1 : clamp01(t * 2),
+								words: into,
+							},
+						]
+					: [{look: a.to, opacity: 1, words: wordsOf(a.to.text)}];
+			look = a.to;
+		}
+		if (a.kind === 'tag')
+			tag = a.tag ? {...a.tag, opacity: t, scale: lerp(1.35, 1, t)} : null;
+		if (a.kind === 'prop-move') {
+			place = a.to;
+			move = t < 1 ? {from: a.from, t} : null;
+		}
+	}
+	const base = baseOf(prop, look, place, actions, frame, actors);
+	if (move) {
+		const start = baseOf(prop, look, move.from, actions, frame, actors);
+		// Hands lift and put down in an arc; on a surface the object slides.
+		const lift =
+			place.role || move.from.role ? 54 * Math.sin(Math.PI * move.t) : 0;
+		for (const k of ['x', 'y', 'angle', 'opacity'])
+			base[k] = lerp(start[k], base[k], move.t);
+		base.y -= lift;
+		base.depth = Math.max(start.depth, base.depth);
+	}
+	return {
+		x: base.x,
+		y: base.y,
+		angle: base.angle,
+		depth: base.depth,
+		opacity: opacity * base.opacity,
+		looks,
+		tag,
+		seen: look.seen,
+		// Drawn together with this person, in front of the body.
+		holder: place.role ?? move?.from.role ?? null,
+		resting: !place.role && !place.hangs && !move,
+		hanging: Boolean(place.hangs) && !move,
+	};
+}
 export function propState(prop, index, actions, frame, actors = []) {
+	if (prop.look) return stagePropState(prop, index, actions, frame, actors);
 	let s = {...prop, opacity: frame >= prop.atFrame ? 1 : 0, scale: 1};
 	for (const a of actions.filter((a) => a.prop === index)) {
 		if (a.kind === 'prop-reveal') {
 			const t = progress(frame, a);
 			s.opacity = frame < a.at ? 0 : t;
-			s.scale = lerp(0.82, 1, t);
+			// Things that stand on the floor are heavy: they appear at full size.
+			s.scale = prop.floor === undefined ? lerp(0.82, 1, t) : 1;
 		}
 		if (
 			(a.kind === 'prop-transfer' || a.kind === 'interaction') &&
@@ -131,6 +338,12 @@ export function mapOpacity(overlay, index, actions, frame) {
 export function headlineOpacity(actions, frame) {
 	const a = actions.find((a) => a.kind === 'headline');
 	return a ? progress(frame, a) : 1;
+}
+export function titleState(title, actions, frame) {
+	const a = actions.findLast((x) => x.kind === 'title' && frame >= x.at);
+	return a
+		? {text: a.text, opacity: progress(frame, a)}
+		: {text: title, opacity: headlineOpacity(actions, frame)};
 }
 export function cameraState(base, actions, frame) {
 	let s = {...base};
@@ -182,7 +395,7 @@ export function pictureState(beat, frame) {
 		actions.filter((a) => kinds.includes(a.kind) && frame >= a.at);
 	return {
 		camera: cameraState(beat.camera, actions, frame),
-		headline: headlineOpacity(actions, frame),
+		title: titleState(beat.title, actions, frame),
 		overlays: beat.overlays.map((o, i) => mapOpacity(o, i, actions, frame)),
 		props: beat.props.map((p, i) =>
 			visible(propState(p, i, actions, frame, beat.actors)),

@@ -10,6 +10,8 @@ export function hit(dir,name,key,verify){
  try{const r=JSON.parse(fs.readFileSync(p,'utf8'));if(r.key===key&&verify(r.value))return r.value}catch{}
  return null;
 }
+// The last value, whatever it was made from.
+export function earlier(dir,name){try{return JSON.parse(fs.readFileSync(path.join(dir,name+'.json'),'utf8')).value}catch{return null}}
 export function remember(dir,name,key,value){fs.mkdirSync(dir,{recursive:true});atomic(path.join(dir,name+'.json'),{key,value});return value}
 export function validFile(p,sha){try{return fs.statSync(p).isFile()&&fileDigest(p)===sha}catch{return false}}
 // For pages that only show a file: a large video is read once and again only
@@ -23,7 +25,7 @@ export function shownDigest(p,read=fileDigest){
 export function visualPaths(scene){
  const paths=new Set();
  for(const b of scene.beats){paths.add(b.background);for(const a of b.actors)paths.add(a.art.path);for(const p of b.props)paths.add(p.path);for(const o of b.overlays)paths.add(o.path);
- for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')paths.add(a.art.path);if(a.kind==='walk'){a.art.forEach(x=>paths.add(x.path));paths.add(a.endArt.path)}}}
+ for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')paths.add(a.art.path);if(a.kind==='prop-look')paths.add(a.to.path);if(a.kind==='walk'){a.art.forEach(x=>paths.add(x.path));paths.add(a.endArt.path)}}}
  return paths;
 }
 // Finished scenes are kept here and carry the code that painted them in their key.

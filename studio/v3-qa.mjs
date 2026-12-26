@@ -52,7 +52,7 @@ export function summarizePixelMotion(samples,{fps=3,windowSeconds=6,threshold=1.
 // sample without a planned change was active. A lone pose swap averages about
 // 1.2 against the 1.5 threshold, so it rarely counts. This is a planning aid;
 // inspectRenderedVideo still decides on the real pixels.
-const activityWeight={reframe:1,'data-bars':.85,'timeline-steps':.85,insert:1,'prop-transfer':.65,walk:.65,interaction:.65,card:.5,enter:.5,exit:.5,'map-reveal':.5,'prop-reveal':.5,headline:.3,pose:.1};
+const activityWeight={reframe:1,'data-bars':.85,'timeline-steps':.85,insert:1,'prop-transfer':.65,walk:.65,interaction:.65,card:.5,enter:.5,exit:.5,'map-reveal':.5,'prop-reveal':.5,headline:.3,pose:.1,'prop-look':.5,'prop-move':.65,'prop-hide':.5,tag:.4,title:.3};
 export function estimateActivity(plan,fps=3){
  const events=[],step=30/fps;let end=0,first=true;
  for(const scene of plan.scenes){

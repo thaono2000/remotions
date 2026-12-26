@@ -11,6 +11,8 @@ assert.equal(wordErrorRate('One two three','One three'),1/3);
 const timePlan={duration:900,scenes:[{id:'A',from:0,duration:300,audio:[{id:'G1',from:0,duration:300}],beats:[{title:'Opening'}]},{id:'B',from:300,duration:300,audio:[{id:'G2',from:0,duration:300}],beats:[{title:'Middle'}]},{id:'C',from:600,duration:300,audio:[{id:'G3',from:0,duration:300}],beats:[{title:'Ending'}]}]};
 const ss=subtitles(timePlan,{G1:[{word:'Hello',start:.2,end:.6}],G2:[{word:'Second',start:.5,end:1.2}],G3:[{word:'Third',start:0,end:1}]});
 assert.ok(ss.includes('00:00:00,200 --> 00:00:00,600'));
+const spoken=(...list)=>list.map((word,i)=>({word,start:i*.3,end:i*.3+.2})),lines=subtitles({duration:300,scenes:[{id:'A',from:0,audio:[{id:'G1',from:0,duration:300}]}]},{G1:spoken(' Why?',' The',' box',' is',' empty.',' Dana',' signs.')}).split('\n\n').map(c=>c.trim().split('\n')[2]);
+assert.deepEqual(lines,['Why? The box is empty.','Dana signs.']);
 assert.ok(ss.includes('00:00:10,500 --> 00:00:11,200'));
 assert.ok(ss.includes('00:00:20,000 --> 00:00:21,000'));
 assert.equal(chapters(timePlan),'00:00 Opening\n00:10 Middle\n00:20 Ending\n');

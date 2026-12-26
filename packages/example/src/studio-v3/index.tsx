@@ -83,6 +83,56 @@ type Beat = {
 	overlays: {path: string; opacity: number}[];
 	motion: {template: string; actions: Action[]};
 };
+type Rect = {x: number; y: number; width: number; height: number};
+// The compiler decides where rows break, so the letters fit without measuring.
+type Writing = {
+	headingRows?: string[];
+	lines?: {rows: string[]; mark?: 'check' | 'cross' | 'open'}[];
+	bigRows?: string[];
+	tone: string;
+	size: number;
+	height: number;
+};
+// How much of each part of a text is seen while the words change.
+type Words = {
+	shift: number;
+	heading: number;
+	big: number;
+	lines: number[];
+	marks: number[];
+};
+// One drawing of an object on a stage. Everything is measured in pixels from
+// the middle of the lower edge of what is seen.
+type Look = {
+	path: string;
+	image: Rect;
+	seen: {width: number; height: number};
+	ghost?: boolean;
+	area?: Rect;
+	text?: Writing;
+};
+type Tag = {
+	rows: string[];
+	tone: string;
+	size: number;
+	x: number;
+	y: number;
+	opacity: number;
+	scale: number;
+};
+type StagePropState = {
+	x: number;
+	y: number;
+	angle: number;
+	depth: number;
+	opacity: number;
+	looks: {look: Look; opacity: number; words: Words}[];
+	tag: Tag | null;
+	seen: {width: number; height: number};
+	holder: string | null;
+	resting: boolean;
+	hanging: boolean;
+};
 type Scene = {
 	id: string;
 	from: number;
@@ -157,6 +207,243 @@ const ActorView: React.FC<{
 		</>
 	);
 };
+const tones: Record<string, string> = {
+	dark: '#1d2a35',
+	red: '#b3261e',
+	green: '#1f7a3d',
+	amber: '#9a5b00',
+};
+const Rows: React.FC<{rows: string[]}> = ({rows}) =>
+	rows.map((row, i) => <div key={i}>{row}</div>);
+// Real text on the empty part of a drawn paper, screen or label.
+const WritingView: React.FC<{text: Writing; area: Rect; words: Words}> = ({
+	text: t,
+	area,
+	words,
+}) => (
+	<div
+		style={{
+			position: 'absolute',
+			left: area.x,
+			top: area.y + words.shift,
+			width: area.width,
+			height: area.height,
+			display: 'flex',
+			flexDirection: 'column',
+			justifyContent: t.bigRows ? 'center' : 'flex-start',
+			fontFamily: 'Arial,sans-serif',
+			fontSize: t.size,
+			fontWeight: 700,
+			lineHeight: 1.14,
+			color: tones.dark,
+			whiteSpace: 'nowrap',
+		}}
+	>
+		{t.headingRows ? (
+			<div
+				style={{
+					opacity: words.heading,
+					textAlign: t.bigRows ? 'center' : 'left',
+					borderBottom: t.bigRows ? undefined : `3px solid ${tones.dark}`,
+					marginBottom: t.size * 0.34,
+				}}
+			>
+				<Rows rows={t.headingRows} />
+			</div>
+		) : null}
+		{t.bigRows ? (
+			<div
+				style={{
+					opacity: words.big,
+					fontSize: t.size * 1.7,
+					lineHeight: 1.05,
+					textAlign: 'center',
+					color: tones[t.tone],
+				}}
+			>
+				<Rows rows={t.bigRows} />
+			</div>
+		) : null}
+		{(t.lines ?? []).map((line, i) => (
+			<div
+				key={i}
+				style={{
+					display: 'flex',
+					alignItems: 'flex-start',
+					// Lines under a big word stand in the middle, a little larger.
+					justifyContent: t.bigRows ? 'center' : undefined,
+					textAlign: t.bigRows ? 'center' : 'left',
+					fontSize: t.bigRows ? '1.2em' : undefined,
+					gap: '0.35em',
+					marginBottom: '0.24em',
+				}}
+			>
+				{line.mark ? (
+					<svg
+						viewBox="0 0 20 20"
+						style={{
+							flexShrink: 0,
+							width: '0.95em',
+							height: '0.95em',
+							marginTop: '0.08em',
+						}}
+						fill="none"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					>
+						<rect
+							x={2}
+							y={2}
+							width={16}
+							height={16}
+							rx={2}
+							stroke={tones.dark}
+							strokeWidth={2}
+							opacity={words.lines[i]}
+						/>
+						{line.mark === 'check' ? (
+							<path
+								d="M4 10 L9 15 L18 1"
+								stroke={tones.green}
+								strokeWidth={4}
+								opacity={words.marks[i]}
+							/>
+						) : null}
+						{line.mark === 'cross' ? (
+							<path
+								d="M4 4 L16 16 M16 4 L4 16"
+								stroke={tones.red}
+								strokeWidth={4}
+								opacity={words.marks[i]}
+							/>
+						) : null}
+					</svg>
+				) : null}
+				<div style={{opacity: words.lines[i]}}>
+					<Rows rows={line.rows} />
+				</div>
+			</div>
+		))}
+	</div>
+);
+const LookView: React.FC<{look: Look; opacity: number}> = ({
+	look: l,
+	opacity,
+}) => (
+	<div style={{position: 'absolute', opacity}}>
+		<Img
+			src={staticFile(l.path)}
+			style={{
+				position: 'absolute',
+				left: l.image.x,
+				top: l.image.y,
+				width: l.image.width,
+				height: l.image.height,
+				maxWidth: 'none',
+				opacity: l.ghost ? 0.4 : 1,
+			}}
+		/>
+		{l.ghost ? (
+			// Planned, wished for or missing: an outline instead of the thing.
+			<svg
+				width={l.seen.width + 24}
+				height={l.seen.height + 24}
+				style={{
+					position: 'absolute',
+					left: -l.seen.width / 2 - 12,
+					top: -l.seen.height - 12,
+				}}
+			>
+				<rect
+					x={4}
+					y={4}
+					width={l.seen.width + 16}
+					height={l.seen.height + 16}
+					rx={16}
+					fill="none"
+					stroke="#fff2ca"
+					strokeWidth={6}
+					strokeDasharray="22 14"
+				/>
+			</svg>
+		) : null}
+	</div>
+);
+const StagePropView: React.FC<{state: StagePropState}> = ({state: s}) => (
+	<div
+		style={{
+			position: 'absolute',
+			left: s.x,
+			top: s.y,
+			width: 0,
+			height: 0,
+			opacity: s.opacity,
+			transform: s.angle ? `rotate(${s.angle}deg)` : undefined,
+			transformOrigin: '0 0',
+		}}
+	>
+		{s.resting ? (
+			<div
+				style={{
+					position: 'absolute',
+					left: -s.seen.width * 0.47,
+					top: -7,
+					width: s.seen.width * 0.94,
+					height: 14,
+					background: 'rgba(12,14,18,.34)',
+					filter: 'blur(5px)',
+					borderRadius: '50%',
+				}}
+			/>
+		) : null}
+		<div
+			style={
+				s.hanging
+					? {filter: 'drop-shadow(5px 7px 5px rgba(0,0,0,.38))'}
+					: undefined
+			}
+		>
+			{s.looks.map(({look, opacity}, i) => (
+				<LookView key={i} look={look} opacity={opacity} />
+			))}
+			{s.looks.map(({look, words}, i) =>
+				look.text && look.area ? (
+					<WritingView
+						key={i}
+						text={look.text}
+						area={look.area}
+						words={words}
+					/>
+				) : null,
+			)}
+		</div>
+		{s.tag ? (
+			<div
+				style={{
+					position: 'absolute',
+					left: s.tag.x,
+					top: s.tag.y,
+					transform: `translate(-50%,-50%) rotate(-7deg) scale(${s.tag.scale})`,
+					opacity: s.tag.opacity,
+					padding: `${s.tag.size * 0.12}px ${s.tag.size * 0.34}px`,
+					border: `${Math.max(3, s.tag.size * 0.1)}px solid ${tones[s.tag.tone]}`,
+					borderRadius: s.tag.size * 0.2,
+					background: '#fffaf0',
+					color: tones[s.tag.tone],
+					fontFamily: 'Arial,sans-serif',
+					fontWeight: 900,
+					fontSize: s.tag.size,
+					lineHeight: 1.05,
+					letterSpacing: 1,
+					textAlign: 'center',
+					whiteSpace: 'nowrap',
+				}}
+			>
+				<Rows rows={s.tag.rows} />
+			</div>
+		) : null}
+	</div>
+);
 const FlowPanel: React.FC<{state: PanelState}> = ({state}) => {
 	const a: Action = state.action,
 		items = a.items ?? [],
@@ -417,7 +704,7 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 		{camera} = picture;
 	const drawProp = (p: Prop, i: number) => {
 		const state = picture.props[i];
-		if (!state) return null;
+		if (!state || state.looks) return null;
 		return (
 			<Img
 				key={i}
@@ -443,6 +730,28 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 			/>
 		);
 	};
+	const drawActor = (a: Actor, n: number) => (
+		<React.Fragment key={a.role}>
+			{picture.actors[n] ? <ActorView state={picture.actors[n]} /> : null}
+			{beat.props.map((p, i) => p.heldBy === a.role && drawProp(p, i))}
+			{picture.props.map((p, i) =>
+				p?.looks && p.holder === a.role ? (
+					<StagePropView key={i} state={p} />
+				) : null,
+			)}
+		</React.Fragment>
+	);
+	// On a stage, what stands further down the picture stands in front.
+	const cast = beat.actors.map((a, n) => ({
+		depth: picture.actors[n]?.ground ?? a.ground,
+		view: drawActor(a, n),
+	}));
+	const things = picture.props.flatMap((p, i) =>
+		p?.looks && !p.holder
+			? [{depth: p.depth, view: <StagePropView key={'prop' + i} state={p} />}]
+			: [],
+	);
+	const stage = beat.motion.template === 'stage';
 	return (
 		<AbsoluteFill style={{overflow: 'hidden', background: '#20252b'}}>
 			<AbsoluteFill
@@ -475,16 +784,16 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 						}}
 					/>
 				))}
-				{beat.props.map((p, i) => !p.heldBy && !p.insert && drawProp(p, i))}
-				{beat.actors.map((a, n) => (
-					<React.Fragment key={a.role}>
-						{picture.actors[n] ? <ActorView state={picture.actors[n]} /> : null}
-						{beat.props.map((p, i) => p.heldBy === a.role && drawProp(p, i))}
-					</React.Fragment>
-				))}
+				{stage
+					? null
+					: beat.props.map((p, i) => !p.heldBy && !p.insert && drawProp(p, i))}
+				{(stage
+					? [...things, ...cast].sort((x, y) => x.depth - y.depth)
+					: cast
+				).map((x) => x.view)}
 				{beat.props.map((p, i) => p.insert && drawProp(p, i))}
 			</AbsoluteFill>
-			{beat.title ? (
+			{picture.title.text ? (
 				<div
 					style={{
 						position: 'absolute',
@@ -492,7 +801,7 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 						left: 70,
 						right: 70,
 						textAlign: 'center',
-						opacity: picture.headline,
+						opacity: picture.title.opacity,
 					}}
 				>
 					<span
@@ -507,12 +816,16 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 							fontFamily: 'Arial,sans-serif',
 							fontWeight: 900,
 							fontSize:
-								beat.title.length > 48 ? 36 : beat.title.length > 34 ? 46 : 56,
+								picture.title.text.length > 48
+									? 36
+									: picture.title.text.length > 34
+										? 46
+										: 56,
 							lineHeight: 1.12,
 							overflowWrap: 'anywhere',
 						}}
 					>
-						{beat.title}
+						{picture.title.text}
 					</span>
 				</div>
 			) : null}

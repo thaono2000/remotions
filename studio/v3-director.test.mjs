@@ -88,6 +88,11 @@ try{
  assert(!run(()=>result).blocking);
  assert(!run().blocking); // exact cache hit, no reviewer needed
  assert.equal(calls,5);
+ // The director of a stage has seen stills of it: labels alone give only advice there.
+ shop.motion.template='stage';shop.title='Third decision';
+ const wish=run(prompt=>{assert(!prompt.includes('"pictures"'));return {...result,issues:[issue,{...issue,kind:'panel'}]}});
+ assert.deepEqual(wish.issues.map(x=>x.advice),[true,undefined]);
+ reviewBoard({plan,script,words,index,cacheDir,looks:{oven:{shows:'An oven, door closed'}},review:prompt=>{assert(prompt.includes('"pictures":{"oven":"An oven, door closed"}')&&/Never ask for a picture that is not in the list/.test(prompt));return result}});
 }finally{fs.rmSync(cacheDir,{recursive:true,force:true})}
 
 const scenes=script.groups.map(g=>({id:g.id,groups:[{id:g.id}]}));
@@ -95,12 +100,20 @@ const options={compile:scenes=>({timeline:scenes}),audit:items=>items[1].fixed?[
  assert.deepEqual(affected,[scenes[1]]);
  return [{...affected[0],fixed:true}];
 }};
-const directed=directScenes(scenes,options);
+const directed=await directScenes(scenes,options);
 assert.equal(directed.scenes[0],scenes[0]);
 assert(directed.scenes[1].fixed);
-assert.throws(()=>directScenes(scenes,{...options,repair:()=>[scenes[0]]}),/outside failed scenes/);
+await assert.rejects(directScenes(scenes,{...options,repair:()=>[scenes[0]]}),/outside failed scenes/);
 let attempts=0;
-assert.throws(()=>directScenes(scenes,{...options,repair:({affected})=>{attempts++;return affected}}),/Storyboard QA/);
+await assert.rejects(directScenes(scenes,{...options,repair:({affected})=>{attempts++;return affected}}),/Storyboard QA/);
 assert.equal(attempts,2);
-assert.throws(()=>directScenes(scenes,{...options,audit:()=>{throw Error('quota')},repair:()=>assert.fail()}),/quota/);
+// Advice gets one correction. What is left goes to the user; a worse or broken correction is dropped.
+const advice=message=>({...issue,advice:true,message}),mark=({affected})=>affected.map(s=>({...s,tries:(s.tries??0)+1}));
+const follow=async(rounds,compile=options.compile)=>{const told=[];let n=0;const end=await directScenes(scenes,{compile,audit:()=>rounds[n++],repair:x=>{told.push(x.earlier.map(e=>e.message));return mark(x)}});return [n,end.scenes[1].tries??0,end.advice.map(x=>x.message),told]};
+assert.deepEqual(await follow([[advice('a')],[]]),[2,1,[],[[]]]);
+assert.deepEqual(await follow([[advice('a')],[advice('b')]]),[2,1,['b'],[[]]]);
+assert.deepEqual(await follow([[advice('a')],[advice('b'),advice('c')]]),[2,0,['a'],[[]]]);
+assert.deepEqual(await follow([[issue],[advice('b')],[advice('c')]]),[3,2,['c'],[[],[issue.message]]]);
+assert.deepEqual(await follow([[advice('a')]],items=>{if(items[1].tries)throw Error('broken');return {timeline:items}}),[1,0,['a'],[[],['a']]]);
+await assert.rejects(directScenes(scenes,{...options,audit:()=>{throw Error('quota')},repair:()=>assert.fail()}),/quota/);
 console.log('PASS closing speech, measured shot timing, occlusion, source IDs, director cache and scoped repair budget');

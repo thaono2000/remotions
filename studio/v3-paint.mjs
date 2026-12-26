@@ -46,7 +46,7 @@ async function paint(renderer,shared,scene,out,threads){
  return runs.length;
 }
 async function main(job){
- const {entry,publicDir,props,cache,threads,scenes}=JSON.parse(fs.readFileSync(job,'utf8'));
+ const {entry,publicDir,props,cache,threads,scenes,stills}=JSON.parse(fs.readFileSync(job,'utf8'));
  const inputProps=JSON.parse(fs.readFileSync(props,'utf8')),need=createRequire(path.resolve(path.dirname(entry),'../../package.json'));
  const {bundle}=need('@remotion/bundler'),renderer=need('@remotion/renderer');
  const serveUrl=await bundle({entryPoint:entry,publicDir,outDir:path.join(path.dirname(job),'bundle'),onProgress:()=>{}});
@@ -54,7 +54,12 @@ async function main(job){
  // the processor by itself where there is none.
  const browser=await renderer.openBrowser('chrome',{chromiumOptions:{gl:'angle'}});
  try{
-  for(const {id,key} of scenes){
+  if(stills){
+   const shared={serveUrl,inputProps,puppeteerInstance:browser},composition=await renderer.selectComposition({...shared,id:'STUDIO-'+stills.scene}),frames=[...new Set(stills.frames)].sort((a,b)=>a-b);
+   await renderer.renderFrames({...shared,composition,frames,imageFormat:'jpeg',jpegQuality:82,scale:stills.scale,concurrency:threads,muted:true,outputDir:null,
+    onStart:()=>{},onFrameUpdate:()=>{},onFrameBuffer:(picture,frame)=>fs.writeFileSync(path.join(stills.out,frame+'.jpg'),picture)});
+  }
+  for(const {id,key} of scenes??[]){
    const scene=inputProps.timeline.scenes.find(s=>s.id===id),temp=path.join(cache,key+'.part.mp4');
    console.log('Rendering scene '+id);
    try{

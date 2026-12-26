@@ -43,6 +43,26 @@ test('a failed picture is retried once, then stops the job without leftovers',()
  let all=0;await assert.rejects(prepareArtwork(tmp,f,{assets:[person('other','style')]},assets,config,{draw:async()=>{all++;throw Error('allowance used up')}}),/allowance used up/);
  assert.equal(all,2);assert.equal(fs.readdirSync(path.join(tmp,'assets')).length,1);
 }));
+test('a wrong picture is drawn again after another reference; what stays wrong is reported',()=>sandbox(async(tmp,f,assets)=>{
+ const calls=[],draw=async(c,a,reference,file,dest)=>{calls.push([a.id,a.prompt,reference.id]);png(dest);return {provider:'gpt'}},box=(id,referenceId)=>({id,category:'prop',referenceId,prompt:'A box, '+id});
+ const d={assets:[box('open','style'),box('shut','open')]},seen=[],fault={what:'The lid is open',vi:'Nắp mở',request:'The lid lies flat',reference:'style'};
+ const inspect=stubborn=>async(list,requests)=>Object.fromEntries(list.map(r=>{const q=requests[r.id];seen.push(r.id+' after '+q.after);return [r.id,{fault:r.id==='shut'&&(stubborn||q.prompt!==fault.request)?fault:null}]}));
+ const first=await prepareArtwork(tmp,f,d,assets,config,{draw,inspect:inspect(false),note:()=>{}});
+ assert.deepEqual(calls,[['open','A box, open','style'],['shut','A box, shut','open'],['shut','The lid lies flat','style']]);
+ assert.deepEqual(seen,['open after style','shut after open','shut after style']);assert.deepEqual(first.faults,[]);assert.deepEqual(first.requests.shut,{prompt:'The lid lies flat',after:'style'});
+ // A job that continues takes the same way through the finished pictures.
+ const again=await prepareArtwork(tmp,f,d,assets,config,{draw,inspect:inspect(false),note:()=>{}});assert.equal(calls.length,3);assert.deepEqual(again.records,first.records);
+ const last=await prepareArtwork(tmp,f,d,assets,config,{draw,inspect:inspect(true),note:()=>{}});assert.equal(calls.length,4);assert.deepEqual(last.faults,[{id:'shut',what:fault.what,vi:fault.vi}]);assert.equal(last.records.length,2);
+}));
+test('a paper that lost its white is repaired, also one drawn before this check',()=>sandbox(async(tmp,f,assets)=>{
+ const workflow='studio/comfy/cutout.workflow.json',local={...config,imageProvider:'comfyui',localImageWorkflowAudited:true,imageLicenseEvidence:'fixture',cutoutWorkflow:workflow,backgroundWorkflow:workflow};
+ // Grey surroundings and a cream inside, both see-through, around a dark frame.
+ const empty=file=>{const raw=Buffer.alloc(300*300*4);for(let y=0;y<300;y++)for(let x=0;x<300;x++){const far=Math.max(Math.abs(x-150),Math.abs(y-150));raw.set(far<90?[250,248,233,0]:far<96?[20,30,90,255]:[208,208,210,0],(y*300+x)*4)}assert.equal(spawnSync('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','300x300','-i','-','-frames:v','1',file],{input:raw}).status,0)};
+ const alpha=file=>spawnSync('ffmpeg',['-v','error','-i',file,'-f','rawvideo','-pix_fmt','rgba','-'],{maxBuffer:1e7}).stdout[(150*300+150)*4+3],sheet={id:'sheet',category:'prop',referenceId:'style',prompt:'A sheet'};
+ const drawn=async()=>{const {records:[rec]}=await prepareArtwork(tmp,f,{assets:[sheet]},assets,{...local,imageProvider:'gpt'},{draw:async(c,a,r,file,dest)=>{empty(dest);return {provider:'local'}}});return path.join(root,rec.path)};
+ const file=await drawn();assert.equal(alpha(file),0,'a picture with real transparency is left alone while it is drawn');
+ assert.equal(alpha(await drawn()),255);const sha=fileDigest(file);await drawn();assert.equal(fileDigest(file),sha);
+}));
 test('the house face and the same character are asked for explicitly',()=>{
  const a=person('worried','idle');
  assert.match(gptImagePrompt(a,{identity:'maya'}),/this exact character/);assert.match(gptImagePrompt(a,{identity:'news-host'}),/style reference only/);

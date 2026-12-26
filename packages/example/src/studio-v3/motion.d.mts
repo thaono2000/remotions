@@ -3,8 +3,15 @@ export function ease(x: number): number;
 export function lerp(a: number, b: number, t: number): number;
 export function progress(frame: number, a: any): number;
 export function actorState(actor: any, actions: any[], frame: number): any;
-export function handPoint(art: any): {x: number; y: number} | null;
-export function actorBox(s: any): {
+export function handPoint(
+	art: any,
+	side?: string,
+): {x: number; y: number} | null;
+export function handAt(s: any, side?: string): {x: number; y: number} | null;
+export function actorBox(
+	s: any,
+	side?: string,
+): {
 	left: number;
 	top: number;
 	width: number;
@@ -24,6 +31,11 @@ export function propState(
 ): any;
 export function mapOpacity(o: any, i: number, a: any[], f: number): number;
 export function headlineOpacity(a: any[], f: number): number;
+export function titleState(
+	title: string,
+	a: any[],
+	f: number,
+): {text: string; opacity: number};
 export function cameraState(
 	base: any,
 	a: any[],
@@ -46,7 +58,7 @@ export type PanelState = Shown & {
 };
 export type PictureState = {
 	camera: {scale: number; x: number; y: number};
-	headline: number;
+	title: {text: string; opacity: number};
 	overlays: number[];
 	props: (any | null)[];
 	actors: (any | null)[];

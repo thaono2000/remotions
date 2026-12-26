@@ -38,7 +38,42 @@ New images are capped per draft: 8 for up to 1 minute, 3 more for each started e
 
 Neither provider uses an API key, and Factory does not fall back to a paid API. Claude writing uses the claude.ai account's allowance. Codex writing and GPT images use the ChatGPT/Codex allowance. Factory cannot read the remaining allowance or the account's billing settings, so check in the account that paid extra usage is off. `includedCodexQuota` records your own confirmation of that for ChatGPT.
 
+## Acting on a stage
+
+New episodes are played like a small theatre piece. The viewer stays in one place for 15 to 35 seconds; people and objects act on the spoken word and change the picture. `"directing": "cuts"` in `studio/factory.local.json` brings back the older way, in which the writer also sets every beat. A draft keeps the way it was written in.
+
+| Step | File | What happens |
+| --- | --- | --- |
+| Plan | `v3-plans.mjs` | The writer returns scenes without beats: groups, one or two backgrounds, cast with poses, objects and a staging in words. It orders every pose and every state of an object, because nothing can be drawn later |
+| Look | `v3-look.mjs` | After the artwork is drawn, the director model sees each picture under a grid and names standing room, surfaces, walls, free hands, held things and empty paper. The pixels correct the rough positions. Kept per file |
+| Act | `v3-acting.mjs` | The director gets the pictures, the measurements and the time of each recorded word, and writes the stage of each scene. It then sees stills of its own result and improves them once. An improvement that breaks a check is dropped |
+| Build | `v3-stage.mjs` | Turns the directions into positions and checks every third frame for hidden or floating objects, covered faces and crowded people |
+
+A stage is one beat with `"template": "stage"` and up to 60 actions. Besides poses, entrances and camera moves it knows:
+
+| Action | Effect |
+| --- | --- |
+| `pose` with `takes` or `puts` | The drawn pose takes the object into its hands, or puts it down. `flip` turns the person around |
+| `prop-look` | Another picture of the object, new text on it, or a ghost that becomes solid |
+| `tag` | A stamp such as HOLD; an empty text takes it off |
+| `prop-move` | Slides along its surface, or goes into a hand beside it |
+| `prop-reveal`, `prop-hide`, `title` | An object appears or goes; the title changes |
+
+The engine puts small slips right without another model call. An object moves onto its table, shrinks to fit its place or grows until its words have letters of at least 30 pixels, and a push-in pans so that nothing is cut off. It refuses what it cannot solve and names all problems of a scene at once: an object that would fly across the room, a person who cannot reach it, text without room, or four seconds without a change. A scene gets up to four corrections and then one simpler attempt.
+
+When the words on an object change, the old ones are gone before the new ones come, and lines that stay keep still. A big word stands in the middle of the paper, also beside a curled corner; a list goes where its letters are largest. A stamp counts as part of its object: the camera keeps it in the picture, and a stamp that is cut off or hidden is reported.
+
+New pictures are looked at while the drawing model is still loaded, a picture that others are drawn after first. Each is compared with its request. One that a viewer would notice as wrong, such as a third hand or an open lid on a locked box, is drawn again with a new request, at most twice and for at most half of the pictures. The local model copies its reference closely, so words alone do not close a lid: the new request may name another library object of a fitting shape as reference. A revision can change `referenceId` as well. When a picture stays wrong, the director is told and the review says so.
+
+The background removal sometimes takes the white out of a paper and leaves its outline. The drawn colour is still in the file, so an enclosed hole that does not have the colour of the surroundings becomes solid again. Gaps between spokes and inside a handle have that colour and stay open.
+
+The opening beat, with the startled host, is written by code. The director uses the model of the directing step and medium effort unless the dashboard says otherwise; scenes are directed at the same time, as many as `writingConcurrency` allows. Each finished scene is kept, so a stopped job continues with the others. A revision sends the producer's wish to the director as a note for that scene and starts from the directions so far.
+
+Not built: blinking, lip sync, moving eyes and jointed limbs. A person changes by switching between drawn poses with a short lean.
+
 ## Limited animation
+
+This section describes ordinary beats: data panels inside a staged episode and all beats of an episode directed in cuts.
 
 Use static backgrounds, grounded cutouts and a small number of phrase-timed pose changes. Start the presenter in place. Enter and exit fade at the current position. Use walk sprites for travel. Plan a setup, decision and consequence with visible changes. An analogy beat cannot use a card, data chart or timeline panel. Give comparisons their own shot. Short cutaways can hold still. Keep the existing 30 fps timing, source checks and approval workflow.
 
@@ -121,6 +156,8 @@ Before the preview, Factory evaluates timed shots using the existing compositor 
 A separate review by the selected `agentProvider` uses that account's allowance with search disabled. It receives the script and an interval list of aligned words, poses, props and panel content. It must locate the opening puzzle and the sentence that says what the evidence settles about it, list theories that are told as facts, and identify clear visual contradictions by scene and beat. This is a text and timing review. It cannot inspect actual artwork or guarantee semantic accuracy. Results are cached by review instructions, script text and shot descriptions. Changed shots may need another call. A failed review call stops production.
 
 Staging is checked in the draft, in every storyboard repair and in revisions. Characters may not stand on an open-water background, and a ship cutout needs open water without a ship already painted in it. The kind of background is read from its ID and drawing request (`settingOf` in `studio/factory-core.mjs`); add shared pictures that show ships or open water to the two lists there. Revisions also follow the image limit and the pacing rules.
+
+On a stage, what this check says about people and objects is advice. It reads labels and times, while the director has already looked at stills. Advice gets one correction, and what is left appears in the review under "Gợi ý trước khi duyệt" and no longer stops the episode. Wrong panels, missing citations and an unfinished story still stop it. The check knows what each available picture shows and may not ask for others, and a correction is told what earlier rounds already settled.
 
 Storyboard corrections share the existing limit of two attempts with compilation repairs. A directed correction is restricted to the affected scene IDs. The same checks run again after a pixel QA repair. The job panel shows findings and time offsets. Inspect `factory/director-qa.json` for the current draft report. A missing opening puzzle or closing sentence, or an unresolved error, requires targeted revision before render. A theory told as a fact is listed as a suggestion for your review. Review the actual preview before final approval.
 
@@ -208,7 +245,7 @@ An episode of five minutes or more is written in parts by `studio/v3-chapters.mj
 1. **Outline:** one call fixes the title, story, key sentences, facts and length of each group, plus the places, cast and new pictures of each scene.
 2. **Chapters:** up to four calls write the narration at the same time, each from the full outline.
 3. **Joining:** one call reads the whole narration and smooths links, repetition and tone. It returns only changed groups. It may not add a number, lose a key sentence or change a group's length by more than about 15%.
-4. **Scenes:** up to four calls direct the scenes at the same time from the final narration.
+4. **Scenes:** up to four calls direct the scenes at the same time from the final narration. A staged episode skips this step: its scenes are planned in the outline and directed on the recording.
 
 Each answer is checked and saved in `factory/writing/`. A stopped job continues from there and asks only for what is missing. A new picture that no scene uses is not drawn.
 
@@ -220,7 +257,7 @@ The default reading style in `studio/ryan.config.json` is the one of the World W
 
 ## Rehearsal before the voice
 
-`studio/v3-rehearsal.mjs` estimates when Ryan says each word and runs the storyboard checks before any voice or picture exists. It tries a normal, a faster and a slower reading. Only the scenes with a problem go back to the writer, at most twice, and the writer returns only the groups it changed. Too little movement is reported together with the faults of a scene, so one correction can settle both. A correction that breaks a scene is dropped, and the next request says why. A remaining question about timing waits for the real recording. A structural fault stops the job before artwork and voice work. The checks after the real voice are unchanged.
+Only for episodes directed in cuts; a staged episode has no beats before the recording. `studio/v3-rehearsal.mjs` estimates when Ryan says each word and runs the storyboard checks before any voice or picture exists. It tries a normal, a faster and a slower reading. Only the scenes with a problem go back to the writer, at most twice, and the writer returns only the groups it changed. Too little movement is reported together with the faults of a scene, so one correction can settle both. A correction that breaks a scene is dropped, and the next request says why. A remaining question about timing waits for the real recording. A structural fault stops the job before artwork and voice work. The checks after the real voice are unchanged.
 
 ## Writing rules
 

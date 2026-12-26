@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {scriptWords,buildBoard,respellAnchors} from './factory-core.mjs';
+import {scriptWords,captionWords,unnumbered,theoryLabel,buildBoard,respellAnchors} from './factory-core.mjs';
 import {directScenes} from './v3-director.mjs';
 import {phraseFrame} from './v3-motion.mjs';
 
@@ -31,9 +31,9 @@ test('all missing anchors are reported together',()=>{
  const d={scenes:[{id:'SC01',groups:[group('G01','nowhere')]},{id:'SC02',groups:[group('G02','two three')]},{id:'SC03',groups:[group('G03','absent')]}]};
  assert.throws(()=>buildBoard(d,{G01:words,G02:words,G03:words},{G01:audio,G02:audio,G03:audio}),/SC01 G01: .*nowhere \| SC03 G03: .*absent/);
 });
-test('only the scenes named by an error are rewritten',()=>{
+test('only the scenes named by an error are rewritten',async()=>{
  const scene=(id,ok)=>({id,ok,groups:[{id:'G'+id,beats:[]}]}),asked=[];
- const result=directScenes([scene('SC01',true),scene('SC02',false),scene('SC03',true)],{
+ const result=await directScenes([scene('SC01',true),scene('SC02',false),scene('SC03',true)],{
   compile:s=>{const bad=s.filter(x=>!x.ok).map(x=>x.id);if(bad.length)throw Object.assign(Error('static'),{scenes:bad});return {timeline:s}},
   audit:()=>[],repair:({affected})=>{asked.push(affected.map(s=>s.id));return affected.map(s=>({...s,ok:true}))}
  });
@@ -80,4 +80,18 @@ test('anchors quoting a misheard word move to the script word at that time',()=>
  const beats=respellAnchors(scenes,{G01:words},{G01:was})[0].groups[0].beats;
  assert.deepEqual(beats.map(b=>b.phrase),['','Why tighten rules','never spoken']);
  assert.equal(beats[1].motion.actions[0].phrase,'tighten rules');assert.equal(beats[1].motion.actions[1].items[0].phrase,'is it law');
+});
+test('a subtitle shows the script as it is written, at the time it was heard',()=>{
+ const timed=(...list)=>list.map((word,i)=>({word,start:i,end:i+.8})),en='What—WHAT?! Meet Dana, our made-up mom — so, a theory: maybe not.';
+ const words=captionWords(en,timed(' What?',' What?',' Meet',' Dana,',' our',' made','-up',' mom.',' So,',' a',' theory.',' Maybe',' not.'));
+ assert.equal(words.map(w=>w.word).join('').trim(),en);
+ // One written word takes the time of all its spoken parts, and a dash takes none.
+ assert.deepEqual([words[0],words[4],words[5]],[{word:' What—WHAT?!',start:0,end:1.8},{word:' made-up',start:5,end:6.8},{word:' mom —',start:7,end:7.8}]);
+ const other=timed(' Something',' else',' was',' said');assert.equal(captionWords(en,other),other);
+});
+test('an only theory carries no number',()=>{
+ const one=[{id:'T1'}],two=[{id:'T1'},{id:'T2'}],scenes=title=>[{id:'SC01',groups:[{id:'G01',beats:[{id:'B01',title,motion:{actions:[{kind:'title',text:title},{kind:'tag',text:title}]}}]}]}];
+ assert.deepEqual([theoryLabel(one,one[0]),theoryLabel(two,two[1])],['THEORY','THEORY 2']);
+ const [beat]=unnumbered(scenes('THEORY 1: THE LOCK'),one)[0].groups[0].beats;assert.deepEqual([beat.title,beat.motion.actions.map(a=>a.text)],['THEORY: THE LOCK',['THEORY: THE LOCK','THEORY 1: THE LOCK']]);
+ assert.deepEqual(unnumbered(scenes('THEORY 1'),two),scenes('THEORY 1'));assert.deepEqual(unnumbered(scenes('THE LOCK'),undefined),scenes('THE LOCK'));
 });

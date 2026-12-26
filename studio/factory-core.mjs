@@ -25,7 +25,7 @@ const unmasked=x=>insist(!JSON.stringify(x).includes('***'),'Call a person by of
 export function validateGroupText(g,citable){text(g.en,3500);text(g.vi,4500);unmasked([g.en,g.vi]);text(g.direction,5000);insist(Array.isArray(g.sourceIds)&&g.sourceIds.length&&g.sourceIds.every(x=>citable.has(x)),'Every group requires source references')}
 export function validateSceneBeats(s,known){
  unmasked(s);
- for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,5000);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay');insist(b.motion&&Array.isArray(b.motion.actions),'Missing V3 semantic motion actions');for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(known.has(a.asset),'Missing motion pose');if(a.kind==='walk')insist(Array.isArray(a.assets)&&a.assets.every(id=>known.has(id))&&known.has(a.endAsset),'Missing walk artwork')}}}
+ for(const g of s.groups){insist(Array.isArray(g.beats)&&g.beats.length&&g.beats.length<=20&&g.beats[0].phrase==='','First beat starts at 0');for(const b of g.beats){text(b.meaning,5000);insist(typeof b.phrase==='string'&&b.phrase.length<=180,'Invalid speech anchor');insist(known.has(b.background),'Missing background');for(const a of b.actors??[]){insist(known.has(a.asset),'Missing actor');if(a.pose)insist(known.has(a.pose.asset),'Missing pose')}for(const p of [...(b.props??[]),...(b.overlays??[])])insist(known.has(p.asset),'Missing prop/overlay');insist(b.motion&&Array.isArray(b.motion.actions),'Missing V3 semantic motion actions');for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(known.has(a.asset),'Missing motion pose');if(a.kind==='prop-look'&&a.asset!==undefined)insist(known.has(a.asset),'Missing picture '+a.asset);if(a.kind==='walk')insist(Array.isArray(a.assets)&&a.assets.every(id=>known.has(id))&&known.has(a.endAsset),'Missing walk artwork')}}}
 }
 export function reserveHost(s,known){
  for(const g of s.groups)for(const b of g.beats)for(const a of b.actors??[])insist((a.role==='host')===(known.get(a.asset).identity==='news-host'),'Reserve host role for the approved presenter in '+g.id);
@@ -64,6 +64,35 @@ export function validateDraft(d,catalog){
 // Later repairs cannot add artwork, so a new draft must already contain enough
 // places. Checked for new drafts only; saved drafts keep their own review.
 export function minimumSettings(minutes){return Math.min(10,3+Math.max(0,Math.ceil((minutes*60-60)/45)))}
+// A stage stays for a whole group, so it needs fewer places than cuts do.
+export const stagePlaces=minutes=>Math.max(2,Math.min(8,Math.round(minutes/2)+1));
+// Scenes as they are planned: who and what is there and what happens. In stage
+// mode the beats are directed later, with the finished pictures and the voice.
+export function validateScenePlans(plans,{ids,known,story,minutes,stage=false}){
+ insist(Array.isArray(plans)&&plans.length>=(stage&&minutes<5?1:2),'Missing scenes');
+ const sceneIds=plans.map(s=>s?.id);sceneIds.forEach(safeId);insist(new Set(sceneIds).size===sceneIds.length,'Duplicate scene ID');
+ insist(plans.every(s=>Array.isArray(s.groups)&&s.groups.length)&&JSON.stringify(plans.flatMap(s=>s.groups))===JSON.stringify(ids),'Scenes must contain every group once, in order');
+ const places=new Set(),poses=new Set();
+ for(const s of plans){
+  insist(s.groups.length<=3,'At most three groups in '+s.id);text(s.staging,3000);
+  insist(Array.isArray(s.backgrounds)&&s.backgrounds.length&&s.backgrounds.every(id=>['background','map','scene-composite','scene-derived'].includes(known.get(id)?.category)),'backgrounds of '+s.id+' must list real background IDs');
+  for(const id of s.backgrounds)places.add(id);
+  insist(Array.isArray(s.props)&&s.props.every(id=>known.has(id)),'Unknown prop in '+s.id);
+  insist(Array.isArray(s.cast),'Missing cast of '+s.id);
+  for(const c of s.cast){safeId(c.role);insist(Array.isArray(c.assets)&&c.assets.length&&c.assets.every(id=>known.get(id)?.category==='character-cutout'),'Unknown character artwork in '+s.id);
+   insist(c.assets.every(id=>(c.role==='host')===(known.get(id).identity==='news-host')),'Reserve host role for the approved presenter in '+s.id);
+   if(c.role===story.role)for(const id of c.assets)poses.add(id)}
+  if(stage)insist(s.props.every(id=>['prop','document','vehicle'].includes(known.get(id).category)),'props of '+s.id+' must be objects');
+ }
+ const need=stage?stagePlaces(minutes):minimumSettings(minutes);insist(places.size>=need,'Plan at least '+need+' different backgrounds; the scenes name '+places.size);
+ for(const k of ['setup','decision'])insist(plans.find(s=>s.groups.includes(story[k].group))?.cast.some(c=>c.role===story.role),'Show '+story.role+' in the scene of '+story[k].group);
+ const host=plans[0].cast.find(c=>c.role==='host');insist(host,'The first scene needs the approved host');
+ if(stage){
+  const look=re=>host.assets.some(id=>re.test(known.get(id).pose??''));insist(look(/^idle$/)&&look(/surpris/i),'The first scene needs the idle and the surprised pose of the host in cast');
+  insist(poses.size>=3,'Plan at least three different poses of '+story.role+'; the scenes use '+poses.size);
+ }
+ return plans;
+}
 // Every requested image is drawn locally, one by one, so a draft has a hard cap.
 export function maximumNewAssets(minutes){return Math.min(20,8+3*Math.max(0,Math.ceil(minutes-1)))}
 // What a background shows, read from its ID and drawing request. Shared pictures
@@ -97,6 +126,13 @@ export function checkPanels(scenes){
   insist(!panels||b.motion.template!=='analogy','An analogy beat shows objects, not a panel; change the template or move the panel out of '+name);
  });
 }
+// An only theory carries no number, so nobody waits for a second one. Scenes
+// directed before this rule are put right here.
+export const theoryLabel=(theories,t)=>theories.length>1?String(t.id).replace('T','THEORY '):'THEORY';
+export function unnumbered(scenes,theories){
+ if(theories?.length!==1)return scenes;const plain=v=>typeof v==='string'?v.replace(/\bTHEORY 1\b/g,'THEORY'):v;
+ return scenes.map(s=>({...s,groups:s.groups.map(g=>({...g,beats:g.beats.map(b=>({...b,title:plain(b.title),motion:{...b.motion,actions:b.motion.actions.map(a=>a.kind==='title'?{...a,text:plain(a.text)}:a)}}))}))}));
+}
 // A theory is labelled on screen as well as in the narration.
 export function unlabelledTheories(scenes,theories){
  return (theories??[]).flatMap(t=>{
@@ -110,10 +146,12 @@ export function requireVietnamese(lines){
  const all=lines.map(x=>String(x??'').normalize('NFC')),vietnamese=/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i,accented=/[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ\u1ea0-\u1ef9]/i;
  insist(vietnamese.test(all.join(' '))&&all.every(x=>accented.test(x)),'summary and every vi field must be written in Vietnamese');
 }
-export function validatePlan(d,req){
+export function validatePlan(d,req,catalog=[]){
  requireVietnamese([d.summary,...d.script.groups.map(g=>g.vi)]);
  const requested=(d.assets??[]).length,limit=maximumNewAssets(req.minutes);
  insist(requested<=limit,'The draft requests '+requested+' new images; the limit is '+limit+'. Remove at least '+(requested-limit)+' from assets and update every scene that used them: reuse catalog artwork and existing Host poses, reuse one new background in several beats, and drop minor props, extra characters and extra poses');
+ // Beats of a planned episode do not exist yet.
+ if(d.plans){validateScenePlans(d.plans,{ids:d.script.groups.map(g=>g.id),known:new Map([...catalog,...(d.assets??[])].map(a=>[a.id,a])),story:d.script.story,minutes:req.minutes,stage:true});return d}
  const used=d.scenes.flatMap(s=>s.groups.flatMap(g=>g.beats.map(b=>b.background))),count=new Map();
  for(const id of used)count.set(id,(count.get(id)??0)+1);
  const need=minimumSettings(req.minutes),[top,most]=[...count].sort((a,b)=>b[1]-a[1])[0];
@@ -157,6 +195,13 @@ export function draftStills(d){
  }
  return problems;
 }
+// The longest run of equal tokens in both lists: position in a, position in b.
+function matching(a,b){
+ const n=a.length,m=b.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1)),match=new Map();
+ for(let i=n-1;i>=0;i--)for(let k=m-1;k>=0;k--)L[i][k]=a[i].token===b[k].token?L[i+1][k+1]+1:Math.max(L[i+1][k],L[i][k+1]);
+ for(let i=0,k=0;i<n&&k<m;){if(a[i].token===b[k].token)match.set(i++,k++);else if(L[i+1][k]>=L[i][k+1])i++;else k++}
+ return match;
+}
 export function tokens(s){return s.toLowerCase().replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)??[]}
 // Whisper knows when a word was spoken, the script knows how it is written.
 // "licence" heard as "license" or "fifteen" as "15" keeps the measured time and
@@ -164,9 +209,7 @@ export function tokens(s){return s.toLowerCase().replace(/[’']/g,'').match(/[\
 // as heard, so an anchor in it still fails.
 export function scriptWords(en,words,limit=8){
  const raw=en.split(/\s+/).flatMap((word,i)=>tokens(word).map((token,k,all)=>({token,i,k,of:all.length,word}))),heard=words.flatMap((w,i)=>tokens(w.word).map(token=>({token,i})));
- const n=heard.length,m=raw.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
- for(let a=n-1;a>=0;a--)for(let b=m-1;b>=0;b--)L[a][b]=heard[a].token===raw[b].token?L[a+1][b+1]+1:Math.max(L[a+1][b],L[a][b+1]);
- const match=new Map();for(let a=0,b=0;a<n&&b<m;){if(heard[a].token===raw[b].token){match.set(a,b);a++;b++}else if(L[a+1][b]>=L[a][b+1])a++;else b++}
+ const m=raw.length,match=matching(heard,raw);
  const spans=words.map(()=>[]);heard.forEach((h,a)=>spans[h.i].push(match.get(a)??-1));
  const kept=spans.map(s=>s.length>0&&s.every((b,k)=>b>=0&&(!k||b===s[k-1]+1)));
  const out=[];let from=0;
@@ -182,6 +225,19 @@ export function scriptWords(en,words,limit=8){
    for(const p of pieces){const at=start+(end-start)*done/total;done+=p.size;out.push({word:' '+p.text,start:at,end:start+(end-start)*done/total,probability})}
   }
   i=j;
+ }
+ return out;
+}
+// What a subtitle shows: the words of the script as they are written, each at the
+// time at which it was heard. The recognizer writes "made -up" for "made-up".
+export function captionWords(en,words){
+ const written=en.trim().split(/\s+/),raw=written.flatMap((word,i)=>tokens(word).map(token=>({token,i}))),heard=words.flatMap(w=>tokens(w.word).map(token=>({token,w}))),match=matching(raw,heard);
+ if(match.size<raw.length*.9)return words;
+ const out=[];
+ for(const [i,word] of written.entries()){
+  const own=raw.flatMap((r,k)=>r.i===i&&match.has(k)?[heard[match.get(k)].w]:[]);
+  // A dash, or a word nobody heard, is shown together with the one before it.
+  if(own.length)out.push({word:' '+word,start:own[0].start,end:own.at(-1).end});else if(out.length)out.at(-1).word+=' '+word;else return words;
  }
  return out;
 }
@@ -214,7 +270,7 @@ export function buildBoard(d,align,audio){
   let beats;try{beats=speechAnchors(g.beats,align[g.id],audio[g.id].samples/24000)}catch(e){missing.push({scene:s.id,text:s.id+' '+g.id+': '+e.message});return g}
   // The shared legacy planner checks a top-left rectangle. V3 resolves the
   // actual floor/hand positions after loading the measured pose anchors.
-  return {...g,beats:beats.map(b=>({...b,props:(b.props??[]).map(p=>{
+  return {...g,beats:beats.map(b=>b.motion?.template==='stage'?b:({...b,props:(b.props??[]).map(p=>{
    if(p.heldBy!==undefined)return {...p,x:0,y:0};
    if(p.floor!==undefined)return {...p,y:0};
    return p;

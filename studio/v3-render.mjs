@@ -15,7 +15,7 @@ export function validateMotionMedia(plan){
  const paths=new Set(plan.assets.map(a=>a.path));
  for(const s of plan.scenes)for(const b of s.beats){
   for(const a of b.actors)insist(paths.has(a.art.path)&&a.art.path===a.path,'Invalid base motion media');
-  for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(paths.has(a.art.path),'Unregistered motion pose');if(a.kind==='walk')for(const p of [...a.art,a.endArt])insist(paths.has(p.path),'Unregistered walk pose')}
+  for(const a of b.motion.actions){if(a.kind==='pose'||a.kind==='interaction')insist(paths.has(a.art.path),'Unregistered motion pose');if(a.kind==='prop-look')insist(paths.has(a.to.path),'Unregistered object picture');if(a.kind==='walk')for(const p of [...a.art,a.endArt])insist(paths.has(p.path),'Unregistered walk pose')}
  }
 }
 export function muxNarration(root,plan,audio,out){
@@ -79,6 +79,19 @@ export function renderScenes(root,plan,audio,out,record,engine){
   verifyVideo(temp,plan.duration,true);run('ffmpeg',['-v','error','-xerror','-i',temp,'-map','0:v:0','-map','0:a:0','-f','null','-']);fs.renameSync(temp,dest);
  }finally{for(const p of [silent,pcm,temp])fs.rmSync(p,{force:true})}
  return [record(dest,'Complete video 1080p')];
+}
+// Small pictures of single frames, painted by the same code as the video. A
+// director looks at them before anything is rendered.
+export function sceneStills(root,plan,frames,out,scale=1/3){
+ const [scene]=plan.scenes,example=path.join(root,'packages/example');validateMotionMedia(plan);safeId(scene.id);
+ insist(frames.every(f=>Number.isInteger(f)&&f>=0&&f<scene.duration),'Still outside the scene');
+ fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+ withPublicMedia(root,silentSubset(plan,[scene]),[],({publicDir,props})=>{
+  const job=path.join(path.dirname(props),'stills.json');
+  fs.writeFileSync(job,JSON.stringify({entry:path.join(example,'src/studio-v3/index.tsx'),publicDir,props,threads:renderThreads(localConfig(root)),stills:{scene:scene.id,frames,out,scale}}));
+  run(process.execPath,[path.join(root,'studio/v3-paint.mjs'),job],{cwd:example,timeout:15*60000,stdio:['ignore','inherit','pipe']});
+ });
+ return frames.map(f=>{const p=path.join(out,f+'.jpg');insist(fs.existsSync(p),'Missing still '+f);return p});
 }
 export function previewStills(root,plan,video,out,record){
  fs.mkdirSync(out,{recursive:true});const result=[];

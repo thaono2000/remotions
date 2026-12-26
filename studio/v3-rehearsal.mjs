@@ -8,10 +8,10 @@ import {storyReport} from './v3-story.mjs';
 
 // The one way scenes become a timeline, for the rehearsal and for the real voice.
 // measure(ids) returns the foot and hand positions of the listed characters.
-export function compileDraft({draft,words,audio,index,project,measure,opening=true,activity=true}){
+export function compileDraft({draft,words,audio,index,project,measure,looks={},opening=true,activity=true}){
  const plain=buildBoard(draft,words,audio),anchors=measure(actorIds(plain)),board=fitLayout(plain,index,anchors);
  const base=planTimeline(project,draft.script,board,audio,index,{allowReviewCandidates:true});
- const compiled=compileMotion(base,board,words,index,anchors,draft.sources.map(s=>s.id),{opening});
+ const compiled=compileMotion(base,board,words,index,anchors,draft.sources.map(s=>s.id),{opening,looks});
  if(activity)requireActivity(compiled.timeline);
  return {board,...compiled};
 }

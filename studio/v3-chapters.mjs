@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {insist,safeId} from './core.mjs';
-import {minimumSettings,maximumNewAssets,knownAssets,validateGroupText,validateSceneBeats,reserveHost,checkPanels,requireVietnamese,stagingProblems,unlabelledTheories,tokens} from './factory-core.mjs';
+import {minimumSettings,maximumNewAssets,knownAssets,validateGroupText,validateScenePlans,validateSceneBeats,reserveHost,checkPanels,requireVietnamese,stagingProblems,unlabelledTheories,theoryLabel,tokens} from './factory-core.mjs';
 import {atomic,fingerprint,hit,remember} from './v3-cache.mjs';
 import {bounded,runWorker} from './v3-research.mjs';
 import {storyInstructions,writingRules,validateStory,validateTheories,numbered} from './v3-story.mjs';
 import {checkEnding} from './v3-director.mjs';
 import {replaceAffectedScenes} from './v3-qa.mjs';
 import {rehearse} from './v3-rehearsal.mjs';
+import {pictureRules,placeholders} from './v3-plans.mjs';
 
 // Long episodes: a short outline, then the narration of all chapters at the same
 // time, one editor who reads it as a whole, then the scenes of all parts at the
@@ -30,7 +31,7 @@ export function splitScenes(outline,limit=PARTS){
  return parts;
 }
 
-export function validateOutline(o,{req,evidence,catalog}){
+export function validateOutline(o,{req,evidence,catalog,stage=false}){
  const line=(s,max,name)=>insist(typeof s==='string'&&s.trim()&&s.length<=max,'Missing or too long: '+name);
  for(const [k,max] of [['title',240],['period',120],['summary',6000],['description',6000],['thumbnailConcept',5000]])line(o?.[k],max,k);
  requireVietnamese([o.summary]);
@@ -47,26 +48,11 @@ export function validateOutline(o,{req,evidence,catalog}){
  insist(planned>=target*.85&&planned<=target*1.15,'The groups plan '+planned+' words; '+req.minutes+' minutes need about '+target);
  const known=knownAssets(o.assets,catalog),limit=maximumNewAssets(req.minutes);
  insist(o.assets.length<=limit,'The outline requests '+o.assets.length+' new images; the limit is '+limit);
- insist(Array.isArray(o.scenes)&&o.scenes.length>=2,'Missing scenes');
- const sceneIds=o.scenes.map(s=>s.id);sceneIds.forEach(safeId);insist(new Set(sceneIds).size===sceneIds.length,'Duplicate scene ID');
- insist(JSON.stringify(o.scenes.flatMap(s=>s.groups))===JSON.stringify(ids),'Scenes must contain every group once, in order');
- const places=new Map();
- for(const s of o.scenes){
-  insist(s.groups.length<=3,'At most three groups in '+s.id);line(s.staging,3000,'staging of '+s.id);
-  insist(Array.isArray(s.backgrounds)&&s.backgrounds.length&&s.backgrounds.every(id=>['background','map','scene-composite','scene-derived'].includes(known.get(id)?.category)),'backgrounds of '+s.id+' must list real background IDs');
-  for(const id of new Set(s.backgrounds))places.set(id,(places.get(id)??0)+1);
-  insist(Array.isArray(s.props)&&s.props.every(id=>known.has(id)),'Unknown prop in '+s.id);
-  insist(Array.isArray(s.cast),'Missing cast of '+s.id);
-  for(const c of s.cast){safeId(c.role);insist(Array.isArray(c.assets)&&c.assets.length&&c.assets.every(id=>known.get(id)?.category==='character-cutout'),'Unknown character artwork in '+s.id);
-   insist(c.assets.every(id=>(c.role==='host')===(known.get(id).identity==='news-host')),'Reserve host role for the approved presenter in '+s.id)}
- }
- const need=minimumSettings(req.minutes);insist(places.size>=need,'Plan at least '+need+' different backgrounds; the scenes name '+places.size);
  // The key sentences are fixed here, so chapters written apart still meet.
  const spoken=keyLines(o);
  const key={groups:o.groups.map(g=>({id:g.id,en:(spoken.get(g.id)??[]).join(' '),sourceIds:g.sourceIds})),story:{...o.story,cues:[]}};
  validateStory(key,req.minutes);validateTheories(key,{claims:evidence.claims,minutes:req.minutes,ending:false});
- for(const k of ['setup','decision'])insist(o.scenes.find(s=>s.groups.includes(o.story[k].group)).cast.some(c=>c.role===o.story.role),'Show '+o.story.role+' in the scene of '+o.story[k].group);
- insist(o.scenes[0].cast.some(c=>c.role==='host'),'The first scene needs the approved host');
+ validateScenePlans(o.scenes,{ids,known,story:o.story,minutes:req.minutes,stage});
  const openings=o.story.openings;insist(Array.isArray(openings)&&openings.length===10,'Return ten openings');
  openings.forEach((x,i)=>{line(x?.line,200,'opening '+(i+1));insist(Number.isFinite(x.score),'Score every opening')});
  insist(count(openings[0].line)<12,'The chosen opening needs fewer than 12 words');
@@ -191,17 +177,17 @@ export async function polishScenes({draft,ask,name,rules,assets,index,project,me
  return scenes;
 }
 
-export function writerWorker(root,work){
+export function writerWorker(root,work,{step='script',effort}={}){
  const worker=path.join(root,'studio/v3-writer-worker.mjs');
- return async(name,prompt)=>{
+ return async(name,prompt,{images=[]}={})=>{
   fs.mkdirSync(work,{recursive:true});
   const at=suffix=>path.join(work,name+suffix);
-  atomic(at('-input.json'),{prompt});await runWorker(process.execPath,[worker,at('-input.json'),at('-raw.json'),at('-trace.json')],{cwd:root});
+  atomic(at('-input.json'),{prompt,step,effort,images});await runWorker(process.execPath,[worker,at('-input.json'),at('-raw.json'),at('-trace.json')],{cwd:root});
   return JSON.parse(fs.readFileSync(at('-raw.json'),'utf8'));
  };
 }
 
-export async function writeByChapters({req,evidence,catalog,describe,ideas=null,project,measure,ask,work,policy,artRules,sceneRules,parallel=PARTS,span=(name,task)=>task()}){
+export async function writeByChapters({req,evidence,catalog,describe,ideas=null,project,measure,ask,work,policy,artRules,sceneRules,stage=false,parallel=PARTS,span=(name,task)=>task()}){
  // A finished step is kept, so a job that stopped continues where it was.
  const step=async(name,prompt,check)=>{
   const key=fingerprint({prompt,version:1});
@@ -219,7 +205,7 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
    }
   });
  };
- const claims=numbered(evidence.claims),rules=writingRules(req),citable=new Set(evidence.sources.filter(s=>s.verification?.status!=='metadata-only').map(s=>s.id));
+ const claims=numbered(evidence.claims),rules=writingRules(req,stage),citable=new Set(evidence.sources.filter(s=>s.verification?.status!=='metadata-only').map(s=>s.id));
  const sources=ids=>evidence.sources.filter(s=>!ids||ids.has(s.id)).map(({id,publisher,originDomain,title,eventDate,kind,note,verification})=>({id,publisher,originDomain,title,eventDate,kind,note,verification}));
  const target=Math.round(req.minutes*160),amount=Math.round(target/95);
  const outline=await step('outline',[policy,data,
@@ -231,10 +217,10 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
   'Return ONLY JSON {"title":"English","period":"...","summary":"Vietnamese review with full diacritics","description":"English YouTube description","thumbnailConcept":"original concept","story":{"role":"owner","goal":"...","phases":[{"kind":"hook","group":"G01","title":"..."}],"setup":{"group":"G02","quote":"..."},"decision":{"group":"G18","quote":"..."},"payoff":{"group":"G21","quote":"..."},"theories":[{"id":"T1","theory":"...","vi":"...","group":"G09","quote":"...","clues":[{"claim":"CLAIM-3","group":"G09","vi":"..."},{"claim":"CLAIM-8","group":"G10","vi":"..."}],"doubt":{"group":"G10","quote":"...","vi":"..."}}],"cues":[],"openings":[{"line":"...","score":9,"reason":"Vietnamese"}]},"groups":[{"id":"G01","words":90,"job":"the one thing this group does","facts":["what it states, only from the ledger"],"sourceIds":["NEWS-1"],"handoff":"the thought or question that leads into the next group"}],"assets":[{"id":"new-asset","category":"character-cutout|background|prop","identity":"new-person","pose":"idle","styleFamily":"M-meme-cutout","referenceId":"existing-catalog-id","prompt":"..."}],"scenes":[{"id":"SC01","groups":["G01"],"backgrounds":["background-id"],"cast":[{"role":"host","assets":["pose-id"]}],"props":["prop-id"],"staging":"what is seen and how it changes"}]}.',
   'Plan about '+amount+' groups of 60 to 120 words, '+target+' words in total. A scene holds one to three groups. The first group contains the signature: What—WHAT?!, the first opening line, then Alright, let\'s cure that brain rot. The final group ends the story.',
   'The quotes of setup, decision, payoff, every theory and every doubt are finished English sentences or clauses; the first three have 3 to 160 characters. The chapter writer must speak them word for word, so write them as they should sound. Give the facts of a clue to the group that speaks it. Leave cues empty; the editor adds them.',
-  'Name at least '+minimumSettings(req.minutes)+' different backgrounds across the scenes, usually two or three in a scene, and every pose of each character that the scene needs. Request at most '+maximumNewAssets(req.minutes)+' new images; fewer is better. Artwork cannot be added later. Every pose counts as one image. Spend them on missing backgrounds first. For a new character request the idle pose first, then at least one other pose with that idle as referenceId.',
-  artRules,storyInstructions(req),rules.theories,rules.limits,rules.opening,rules.jobs,rules.ending].join('\n'),x=>validateOutline(x,{req,evidence,catalog}));
+  stage?pictureRules(req):'Name at least '+minimumSettings(req.minutes)+' different backgrounds across the scenes, usually two or three in a scene, and every pose of each character that the scene needs. Request at most '+maximumNewAssets(req.minutes)+' new images; fewer is better. Artwork cannot be added later. Every pose counts as one image. Spend them on missing backgrounds first. For a new character request the idle pose first, then at least one other pose with that idle as referenceId.',
+  artRules,storyInstructions(req),rules.theories,rules.limits,rules.opening,rules.jobs,rules.ending].join('\n'),x=>validateOutline(x,{req,evidence,catalog,stage}));
  const parts=splitScenes(outline),plans=parts.map(scenes=>scenes.flatMap(s=>s.groups).map(id=>outline.groups.find(g=>g.id===id)));
- remember(work,'parts','parts',{total:2+2*parts.length});
+ remember(work,'parts','parts',{total:2+(stage?1:2)*parts.length});
  const brief={title:outline.title,story:outline.story,groups:outline.groups};
  const chapters=await bounded(plans.map((plan,i)=>()=>{
   const ids=new Set(plan.flatMap(g=>g.sourceIds)),first=!i,last=i===plans.length-1;
@@ -246,7 +232,7 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
    'Return ONLY JSON {"groups":[{"id":"'+plan[0].id+'","en":"English narration","vi":"Vietnamese","direction":"Brisk, conversational American English with dry understatement","sourceIds":["NEWS-1"]}]}. Keep each group within about 10 percent of its planned number of words; a theory, its clues and its doubt count toward that number. Speak the story quotes of your groups word for word.',
    'story.theories in the outline names the theories of the whole episode. Present a theory and its doubt only in the groups given there, speak each clue in its own group, and say it as firmly as its claim, no more. Every other group states facts only.',
    first?rules.signature:'Never use the signature lines What—WHAT?! or Alright, let\'s cure that brain rot; they belong to the first group.',
-   rules.theories,rules.limits,rules.ear,rules.jobs,last?rules.ending:'Finish every group with a complete sentence. The episode does not end here.'].join('\n'),
+   rules.theories,rules.limits,rules.ear,stage?rules.pictures:'',rules.jobs,last?rules.ending:'Finish every group with a complete sentence. The episode does not end here.'].join('\n'),
    x=>validateChapter(x,plan,{outline,citable}));
  }),parallel);
  const draftGroups=chapters.flat();
@@ -256,8 +242,16 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
   'Narration (data): '+JSON.stringify(draftGroups.map(({id,en,vi})=>({id,en,vi}))),
   'Return ONLY JSON {"groups":[{"id":"G05","en":"complete new English text","vi":"matching Vietnamese"}],"story":{"setup":{"group":"G02","quote":"..."},"decision":{"group":"G18","quote":"..."},"payoff":{"group":"G21","quote":"..."},"cues":[{"group":"G02","quote":"unique spoken words","sound":"paper rustle"}]}}. groups may be empty. Every quote must be an exact excerpt of the final English text of its group. At most six cues, or none.',
   rules.signature,rules.limits,rules.ear,rules.ending].join('\n'),x=>applyEdit(draftGroups,x,{outline,req,citable,claims:evidence.claims}));
+ // Pictures that no scene uses would be drawn for nothing.
+ const needed=scenes=>{
+  const text=JSON.stringify(scenes),used=new Set(outline.assets.filter(a=>text.includes('"'+a.id+'"')).map(a=>a.id));
+  for(const a of [...outline.assets].reverse())if(used.has(a.id))used.add(a.referenceId);
+  return outline.assets.filter(a=>used.has(a.id));
+ };
  const known=knownAssets(outline.assets,catalog),art=describe([...catalog,...outline.assets]),index=new Map(catalog.map(a=>[a.id,a]));
  const base={title:outline.title,period:outline.period,summary:outline.summary,description:outline.description,thumbnailConcept:outline.thumbnailConcept,sources:evidence.sources,coverage:evidence.coverage,lessons:evidence.lessons,assets:outline.assets};
+ // The scenes themselves are directed after the recording.
+ if(stage)return {...base,script,assets:needed(outline.scenes),plans:outline.scenes,scenes:placeholders(outline.scenes,script.story)};
  const boards=await bounded(parts.map((plan,i)=>async()=>{
   const name='scenes-'+(i+1),ids=new Set(plan.flatMap(s=>s.groups)),groups=script.groups.filter(g=>ids.has(g.id));
   const theories=script.story.theories.filter(t=>ids.has(t.group)),structure=scenes=>sceneProblems(scenes,plan,{known,requested:outline.assets,theories});
@@ -270,7 +264,7 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
    'Beat IDs are B01, B02 and so on in each group. In every group the first beat has phrase "". Each later phrase is an exact, unique excerpt of 3 to 6 words from that group, in spoken order; avoid numbers and acronyms in phrases. Change the picture every 2 to 6 seconds: Ryan speaks about 2.6 words a second, so no beat stays without a visible change for more than 11 words. Use every planned background of a scene and keep each one to half of the beats or less. Use only listed artwork. On-screen text is English.',
    'Least movement per scene, counted by a check: '+JSON.stringify(length)+'. A move is a reframe or a prop transfer of 1 to 1.5 seconds toward the thing being named; a pose change, card or cut does not count as a move. Spread them evenly.',
    'Limits, counted by a check: card text at most 72 characters; panel heading at most 48, or 24 on a flow map; 2 or 3 panel items, up to 4 on a flow map; one card or panel per beat, citing a source ID of its group. A floor prop is at least 0.2 of the frame high. A reaction beat contains a pose action.',
-   theories.length?'Label each theory on screen: '+theories.map(t=>'a beat title in '+t.group+' is '+t.id.replace('T','THEORY ')+', with at most five more words').join('; ')+'.':'',
+   theories.length?'Label each theory on screen: '+theories.map(t=>'a beat title in '+t.group+' is '+theoryLabel(script.story.theories,t)+', with at most five more words').join('; ')+'.':'',
    ...(i?['Do not use the signature template; it belongs to the first scene.']:['Open with the signature template and the approved host.']),
    rules.pictures,sceneRules].join('\n');
   const first=await step(name,prompt,x=>{
@@ -280,8 +274,5 @@ export async function writeByChapters({req,evidence,catalog,describe,ideas=null,
   const key=fingerprint({first,version:1}),done=hit(work,name+'-checked',key,x=>Array.isArray(x)&&!structure(x).length);if(done)return done;
   return remember(work,name+'-checked',key,await span('writing:'+name+'-check',()=>polishScenes({draft:{...base,script:{story:script.story,groups},scenes:first},ask,name,rules:sceneRules,assets:art,index,project,measure,opening:!i,structure,parallel:1})));
  }),parallel);
- // Pictures that no scene uses would be drawn for nothing.
- const text=JSON.stringify(boards),used=new Set(outline.assets.filter(a=>text.includes('"'+a.id+'"')).map(a=>a.id));
- for(const a of [...outline.assets].reverse())if(used.has(a.id))used.add(a.referenceId);
- return {...base,script,assets:outline.assets.filter(a=>used.has(a.id)),scenes:boards.flat()};
+ return {...base,script,assets:needed(boards),scenes:boards.flat()};
 }

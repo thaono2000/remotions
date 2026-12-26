@@ -1,10 +1,11 @@
 import {insist,resolveAsset} from './core.mjs';
 import {tokens} from './factory-core.mjs';
 import {actorState,actorBox,propState,cameraState,handPoint,panelSize} from '../packages/example/src/studio-v3/motion.mjs';
-export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain','flow'];
+import {openStage,stageKinds,stageProblems,holdProblems,fitCamera} from './v3-stage.mjs';
+export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain','flow','stage'];
 export const panelKinds=['card','data-bars','timeline-steps','flow-map'];
-const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds]);
-const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds]);
+const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds,...stageKinds]);
+const continuous=new Set(['enter','exit','walk','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds,...stageKinds]);
 const num=(v,min,max,label)=>{insist(Number.isFinite(v)&&v>=min&&v<=max,'Invalid '+label);return v};
 const idx=(v,arr,label)=>{insist(Number.isInteger(v)&&v>=0&&v<arr.length,'Invalid '+label);return v};
 export function alphaAnchor(raw,w,h,id=''){
@@ -48,10 +49,14 @@ export function phraseFrame(phrase,words,start,duration,wordOffset=0){
  const needle=tokens(phrase);insist(needle.length&&Number.isInteger(wordOffset)&&wordOffset>=0&&wordOffset<needle.length,'Empty phrase or invalid word offset');
  const ts=words.flatMap(w=>tokens(w.word).map(token=>({token,frame:Math.round(w.start*30)-start})));
  const matches=[];for(let i=0;i<=ts.length-needle.length;i++)if(ts[i].frame>=0&&ts[i+needle.length-1].frame<duration&&needle.every((t,j)=>ts[i+j].token===t))matches.push(ts[i+wordOffset].frame);
- insist(matches.length===1,'Action phrase must occur exactly once inside its beat: '+phrase);return matches[0];
+ insist(matches.length===1,'Action phrase must occur exactly once inside its beat: '+phrase+(matches.length?' (it occurs '+matches.length+' times)':' (it is not spoken there)'));return matches[0];
 }
 const maxGap=e=>Math.max(0,...e.slice(1).map((v,i)=>v-e[i]));
 const PANELS=['headline',...panelKinds,'map-reveal','prop-reveal'];
+// Changes of the same person or the same side of an object follow each other.
+const track=a=>a.role?'actor:'+a.role:a.kind==='reframe'?'camera':a.kind==='title'?'title':'prop:'+a.prop+':'+({tag:'tag','prop-look':'look'}[a.kind]??'place');
+// In a mirrored figure the measured left hand is on the right.
+const turned=(art,flip)=>flip&&art.hands?{...art,hands:art.hands.map(h=>({...h,side:h.side==='left'?'right':'left'}))}:art;
 // A short spoken phrase leaves less room than the writer planned: speed up the
 // animation, never the 0.8s reading time that follows it.
 export function fitFrames(kind,frames,left){
@@ -101,8 +106,9 @@ export function fitLayout(board,index,anchors){
  }
  return fitted;
 }
-// opening:false checks a later part of an episode on its own.
-export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{opening=true}={}){
+// opening:false checks a later part of an episode on its own. `looks` holds what
+// was measured in the pictures of a stage: standing room, surfaces and objects.
+export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{opening=true,looks={}}={}){
  const used=new Map(plan.assets.map(a=>[a.id,a])),sources=new Set(sourceIds),report=[];
  const art=id=>{const a=resolveAsset(index,id,['character-cutout'],true),m=anchors[id];insist(a.alpha&&m&&m.sha256===a.sha256,'Missing verified pose anchor: '+id);
  for(const k of ['anchorX','anchorY','visibleHeight','left','right','top','bottom'])insist(Number.isFinite(m[k]),'Invalid anchor '+id);
@@ -115,13 +121,24 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{openi
  for(const group of original.groups)for(const b of group.beats){
   const out=scene.beats[bi++],m=b.motion;
   try{
-  insist(m&&TEMPLATES.includes(m.template)&&Array.isArray(m.actions)&&m.actions.length<=20,'Missing V3 motion plan: '+out.id);
+  insist(m&&TEMPLATES.includes(m.template)&&Array.isArray(m.actions)&&m.actions.length<=(m.template==='stage'?60:20),'Missing V3 motion plan: '+out.id);
   const n=out.duration,base=Math.round(b.at*30),actions=[],occupied=new Map(),changes=[];
   const actors=new Map();
-  out.actors=out.actors.map((a,i)=>{const src=b.actors[i];insist(!src.pose&&!src.enterFrames,'Use V3 speech-timed actions instead of legacy pose/entrance');const item={...a,art:art(src.asset)};actors.set(a.role,item);return item});
-  const state=new Map(out.actors.map(a=>[a.role,{x:a.x,ground:a.ground,art:a.art,visible:true}]));
-  const layoutWarnings=new Set();
-  out.props.forEach((p,i)=>{
+  out.actors=out.actors.map((a,i)=>{const src=b.actors[i];insist(!src.pose&&!src.enterFrames,'Use V3 speech-timed actions instead of legacy pose/entrance');const item={...a,art:turned(art(src.asset),a.flip)};actors.set(a.role,item);return item});
+  const state=new Map(out.actors.map(a=>[a.role,{x:a.x,ground:a.ground,art:a.art,flip:!!a.flip,visible:true}]));
+  const layoutWarnings=new Set(),onStage=m.template==='stage',failed=[];
+  // A stage has many parts, so it reports everything that is wrong with it at once.
+  const attempt=(a,run)=>{try{return run()}catch(e){if(!onStage||e.constructor!==Error)throw e;failed.push(e.message)}};
+  const parsed=m.actions.map((a,i)=>attempt(a,()=>{insist(a&&typeof a.kind==='string'&&(onStage||typeof a.reason==='string'&&a.reason.trim().length>=8&&a.reason.length<=5000),'Every action needs a semantic reason');
+   insist(!onStage||!panelKinds.includes(a.kind)&&!['prop-transfer','interaction','headline','walk'].includes(a.kind),a.kind+' does not belong on a stage. Show it with objects, or end the stage and use an ordinary beat');
+   const at=phraseFrame(a.phrase,words[group.id],base,n,a.wordOffset??0),frames=fitFrames(a.kind,a.kind==='pose'?0:Math.round(num(a.seconds??.35,.1,3,'duration')*30),n-Math.max(at,...(a.items??[]).filter(i=>i.phrase).map(i=>phraseFrame(i.phrase,words[group.id],base,n,i.wordOffset??0))));
+   insist(at+frames<n,'Action overruns beat: '+out.id+' '+a.kind);return {...a,at,frames,i};
+  })).filter(Boolean).sort((a,b)=>a.at-b.at||a.i-b.i);
+  const stage=onStage?openStage({out,beat:b,actions:parsed,actors,
+   find:id=>{const a=resolveAsset(index,id,['prop','document','vehicle'],true);insist(a.alpha,'Prop requires transparent artwork');used.set(a.id,{id:a.id,path:a.path,sha256:a.sha256});return a},
+   look:id=>{const x=looks[id],a=index.get(id);insist(x&&x.sha256===a?.sha256,'This picture was not measured for a stage: '+id);return x},
+   pose:id=>looks[id]?.sha256===index.get(id)?.sha256?looks[id]:null}):null;
+  if(!stage)out.props.forEach((p,i)=>{
    const asset=byPath.get(p.path),source=b.props?.[i]??{asset:asset?.id};
    insist(asset,'Missing prop metadata: '+p.path);
    const height=p.width*1920*asset.height/asset.width/1080;
@@ -143,22 +160,31 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{openi
    if(!p.heldBy&&Math.min(p.width*960,height*540)<36)layoutWarnings.add('Small prop at 540p: '+source.asset);
   });
   const positions=out.props.map(p=>({x:p.x,y:p.y}));let cam={...out.camera};
-  const parsed=m.actions.map((a,i)=>{insist(a&&typeof a.kind==='string'&&typeof a.reason==='string'&&a.reason.trim().length>=8&&a.reason.length<=5000,'Every action needs a semantic reason');
-   const at=phraseFrame(a.phrase,words[group.id],base,n,a.wordOffset??0),frames=fitFrames(a.kind,a.kind==='pose'?0:Math.round(num(a.seconds??.35,.1,3,'duration')*30),n-Math.max(at,...(a.items??[]).filter(i=>i.phrase).map(i=>phraseFrame(i.phrase,words[group.id],base,n,i.wordOffset??0))));
-   insist(at+frames<n,'Action overruns beat: '+out.id+' '+a.kind);return {...a,at,frames,i};
-  }).sort((a,b)=>a.at-b.at||a.i-b.i);
+  if(stage)parsed.forEach((a,i)=>{
+   // Quick speech leaves less time before the next change of the same thing.
+   const next=parsed.slice(i+1).find(x=>track(x)===track(a));
+   if(next&&a.kind!=='pose')a.frames=Math.min(a.frames,Math.max(4,next.at-a.at));
+  });
   function occupy(key,a){insist(!occupied.has(key)||occupied.get(key)<=a.at,'Overlapping actions on '+key);occupied.set(key,a.at+Math.max(1,a.frames))}
-  for(const a of parsed){
+  for(const a of parsed)attempt(a,()=>{
    const q={kind:a.kind,at:a.at,frames:a.frames,reason:a.reason};
    if(['enter','exit','walk','pose'].includes(a.kind)){
     const actor=actors.get(a.role),s=state.get(a.role);insist(actor&&s,'Unknown action actor');occupy('actor:'+a.role,a);
-    const match=id=>{const p=art(id);insist(p.identity===actor.art.identity&&p.styleFamily===actor.art.styleFamily,'Pose identity/family drift');return p};
+    const flip=onStage&&a.flip!==undefined?!!a.flip:s.flip,match=id=>{const p=turned(art(id),flip);insist(p.identity===actor.art.identity&&p.styleFamily===actor.art.styleFamily,'Pose identity/family drift');return p};
     if(a.kind==='enter'){insist(!actions.some(x=>x.role===a.role),'Entrance must be first actor action');actions.push({...q,role:a.role,fromX:actor.x});s.visible=true}
     if(a.kind==='exit'){insist(s.visible,'Actor already exited');actions.push({...q,role:a.role,fromX:s.x,toX:s.x});s.visible=false}
-    if(a.kind==='pose'){insist(s.visible,'Pose after exit');const p=match(a.asset);insist(p.path!==s.art.path,'No-op pose');actions.push({...q,role:a.role,art:p});s.art=p}
+    if(a.kind==='pose'){insist(s.visible,'Pose after exit');const p=match(a.asset);insist(p.path!==s.art.path||flip!==s.flip,'No-op pose');actions.push({...q,role:a.role,art:p,...(flip!==s.flip?{flip}:{})});const before={...actor,art:s.art,flip:s.flip};s.art=p;s.flip=flip;
+     // The drawn pose holds the object itself, so the separate one goes or returns with it.
+     for(const [key,kind] of [['takes','prop-hide'],['puts','prop-reveal']])if(a[key]!==undefined){
+      insist(stage&&a.at>0,'takes and puts need a stage and a word after its beginning');
+      actions.push({kind,at:a.at-1,frames:1,reason:a.reason,...stage[key](a[key],key==='takes'?before:{...actor,art:p,flip})});
+     }}
     if(a.kind==='walk'){insist(s.visible&&Array.isArray(a.assets)&&a.assets.length>=2&&a.assets.length<=4&&new Set(a.assets).size===a.assets.length,'Walk requires distinct actual walk sprites');
      const sprites=a.assets.map(id=>match(id));insist(sprites.every(p=>/^walk/i.test(p.pose??'')),'Walk cannot slide idle poses');const endArt=match(a.endAsset),toX=num(a.toX,.08,.92,'walk x'),toGround=num(a.toGround??s.ground,.3,.98,'walk ground');insist(Math.abs(toX-s.x)>=.035&&Math.abs(toX-s.x)/(a.frames/30)<=.45,'Unnatural walking speed');
      actions.push({...q,role:a.role,fromX:s.x,toX,fromGround:s.ground,toGround,art:sprites,endArt,cycleFrames:5});s.x=toX;s.ground=toGround;s.art=endArt}
+   }else if(stage&&a.kind!=='reframe'){
+    insist(a.kind==='prop-reveal'||stageKinds.includes(a.kind),'Unsupported motion action: '+a.kind);
+    occupy(track(a),a);actions.push({...q,...stage.act(a,role=>({...actors.get(role),...state.get(role)}))});
    }else if(a.kind==='interaction'){
     const actor=actors.get(a.role),s=state.get(a.role),pi=idx(a.prop,out.props,'interaction prop'),prop=out.props[pi],asset=byPath.get(prop.path);
     insist(actor&&s?.visible&&asset&&!prop.heldBy&&!prop.floor&&!prop.insert&&prop.atFrame<=a.at,'Interaction requires a visible actor and free prop');
@@ -219,8 +245,16 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{openi
      x:num(a.x??(flow ? .45 : .53),.04,flow ? .46 : .61,'panel x'),y:num(a.y??(flow ? .21 : .24),.17,flow ? .40 : .56,'panel y')});
    }else if(a.kind==='reframe'){occupy('camera',a);const scale=num(a.scale,1,1.18,'camera scale'),x=num(a.x??0,-(scale-1)*960,(scale-1)*960,'camera x'),y=num(a.y??0,-(scale-1)*540,(scale-1)*540,'camera y');insist(Math.max(Math.abs(scale-cam.scale)*960,Math.hypot(x-cam.x,y-cam.y))>=24,'Camera move too small to see in '+out.id+'. Push in to a scale of 1.05 to 1.15; a pan needs a scale above 1');actions.push({...q,from:cam,to:{scale,x,y}});cam={scale,x,y}}
    else throw Error('Unsupported motion action: '+a.kind);
-   if(['headline',...panelKinds,'map-reveal','prop-reveal'].includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
+   if(['headline',...panelKinds,'map-reveal','prop-reveal','prop-look','tag'].includes(a.kind))insist(n-a.at-a.frames>=24,'Payoff needs 0.8s readable hold: '+out.id);
    if(semantic.has(a.kind))changes.push(a.at,a.at+a.frames);
+  });
+  if(stage){
+   stage.settle();
+   const wrong=[...failed,...stage.wrong,...holdProblems(out,actions)],gap=maxGap([0,...changes,n].sort((x,y)=>x-y));
+   // Where a hand is missing, nothing can be placed yet.
+   if(!holdProblems(out,actions).length){fitCamera(out,actions);wrong.push(...stageProblems(out,actions,stage.bad))}
+   if(wrong.length&&gap>126)wrong.push('Nothing changes for '+(gap/30).toFixed(1)+' seconds; 4 are the limit');
+   insist(!wrong.length,wrong.join('; '));
   }
   for(const prop of out.props.filter(p=>p.heldBy)){
    const poses=[actors.get(prop.heldBy).art];
@@ -255,7 +289,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{openi
    cursor=Math.max(cursor,end);
   }
   const motionCoverage=activeFrames/n,maxIdleFrames=maxGap(events);
-  insist(maxIdleFrames<=180,'Static gap over 6s (camera excluded): '+out.id+' lasts '+(n/30).toFixed(1)+'s and '+(events.length>2?'changes only at '+events.slice(1,-1).map(f=>(f/30).toFixed(1)+'s').join(', '):'nothing changes inside it')+'. Split the beat or anchor another pose change or reveal inside the gap');
+  insist(maxIdleFrames<=(stage?126:180),'Static gap over '+(stage?'4':'6')+'s (camera excluded): '+out.id+' lasts '+(n/30).toFixed(1)+'s and '+(events.length>2?'changes only at '+events.slice(1,-1).map(f=>(f/30).toFixed(1)+'s').join(', '):'nothing changes inside it')+'. Split the beat or anchor another pose change or reveal inside the gap');
   if(n>=75&&!changes.some(frame=>frame>0&&frame<n))still.push(out.id+' ('+(n/30).toFixed(1)+'s)');
   if(maxIdleFrames>120)layoutWarnings.add('Long hold. Check pacing against the spoken phrase.');
   if(distinct)staticRun=0;
@@ -297,7 +331,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{openi
     if(panelAction&&fr>=panelAction.at+(panelAction.items?.[0]?.at!==undefined?0:panelAction.frames)){
      const overlap=rectOverlap(visible,panelRect);insist(overlap<.12*(visible.right-visible.left)*(visible.bottom-visible.top),'Information panel obscures actor: '+out.id+' '+a.role);}
    }
-   for(let pi=0;pi<out.props.length;pi++){const p=propState(out.props[pi],pi,actions,fr,out.actors);if(p.opacity<=0)continue;const a=byPath.get(p.path);const rect={left:tx(p.x*1920),right:tx((p.x+p.width)*1920),top:ty(p.y*1080),bottom:ty(p.y*1080+p.width*1920*a.height/a.width)};
+   if(!stage)for(let pi=0;pi<out.props.length;pi++){const p=propState(out.props[pi],pi,actions,fr,out.actors);if(p.opacity<=0)continue;const a=byPath.get(p.path);const rect={left:tx(p.x*1920),right:tx((p.x+p.width)*1920),top:ty(p.y*1080),bottom:ty(p.y*1080+p.width*1920*a.height/a.width)};
     insist(rect.left>=0&&rect.right<=1920&&rect.top>=0&&rect.bottom<=1080,'Prop clipped: '+out.id);
     if(p.insert&&visibleActors.some(actor=>rectOverlap(actor,rect)>.10*(actor.right-actor.left)*(actor.bottom-actor.top))){
      layoutWarnings.add('Object insert covers actor: '+pi);

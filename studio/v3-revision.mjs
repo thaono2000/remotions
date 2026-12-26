@@ -1,24 +1,38 @@
 import {insist,safeId} from './core.mjs';
 import {validateStory,validateTheories} from './v3-story.mjs';
 import {validateDraft} from './factory-core.mjs';
+import {placeholders} from './v3-plans.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const only=(x,keys)=>insist(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k)),'Unexpected revision field');
 export function applyRevision(d,patch,catalog,claims=null){
- only(patch,['explanation','groups','visualGroups','assets','addAssets','metadata','story']);
+ only(patch,['explanation','groups',d.plans?'scenes':'visualGroups','assets','addAssets','metadata','story']);
  insist(typeof patch.explanation==='string'&&patch.explanation.trim()&&patch.explanation.length<=20000,'Missing revision explanation');
  const next=clone(d),before=JSON.stringify(d),changed={groups:[],visualGroups:[],assets:[],metadata:[]};
  const byGroup=new Map(next.script.groups.map(g=>[g.id,g])),visuals=new Map(next.scenes.flatMap(s=>s.groups.map(g=>[g.id,g])));
  const seen=new Set();
  for(const g of patch.groups??[]){
   only(g,['id','vi','en','direction','sourceIds']);safeId(g.id);insist(byGroup.has(g.id)&&!seen.has(g.id),'Unknown or duplicate revision group');seen.add(g.id);
-  const old=byGroup.get(g.id);if(g.en!==undefined&&g.en!==old.en)insist((patch.visualGroups??[]).some(v=>v.id===g.id),'Changed spoken text needs corresponding visual group');
+  const old=byGroup.get(g.id);if(!d.plans&&g.en!==undefined&&g.en!==old.en)insist((patch.visualGroups??[]).some(v=>v.id===g.id),'Changed spoken text needs corresponding visual group');
   Object.assign(old,g);changed.groups.push(g.id);
  }
  seen.clear();
  for(const g of patch.visualGroups??[]){only(g,['id','beats']);insist(visuals.has(g.id)&&!seen.has(g.id)&&Array.isArray(g.beats),'Unknown or duplicate visual group');seen.add(g.id);visuals.get(g.id).beats=g.beats;changed.visualGroups.push(g.id)}
+ seen.clear();
+ // The plan of a scene and a note to its director. The beats follow later.
+ for(const s of patch.scenes??[]){
+  only(s,['id','staging','backgrounds','cast','props','note']);const plan=next.plans.find(p=>p.id===s.id);insist(plan&&!seen.has(s.id),'Unknown or duplicate scene in the revision');seen.add(s.id);
+  for(const k of ['staging','backgrounds','cast','props'])if(s[k]!==undefined)plan[k]=s[k];
+  if(s.note!==undefined){insist(typeof s.note==='string'&&s.note.trim()&&s.note.length<=2000,'Empty note for '+s.id);plan.notes=[...(plan.notes??[]),s.note.trim()].slice(-6)}
+  changed.visualGroups.push(...plan.groups);
+ }
  const assetMap=new Map(next.assets.map(a=>[a.id,a]));seen.clear();
- for(const a of patch.assets??[]){only(a,['id','prompt']);insist(assetMap.has(a.id)&&!seen.has(a.id),'Can only revise episode-owned generated assets; never overwrite shared artwork');seen.add(a.id);
-  insist(typeof a.prompt==='string'&&a.prompt.trim()&&a.prompt!==assetMap.get(a.id).prompt,'Supply actual corrected prompt');assetMap.get(a.id).prompt=a.prompt;changed.assets.push(a.id)}
+ for(const a of patch.assets??[]){only(a,['id','prompt','referenceId']);insist(assetMap.has(a.id)&&!seen.has(a.id),'Can only revise episode-owned generated assets; never overwrite shared artwork');seen.add(a.id);
+  const own=assetMap.get(a.id),prompt=a.prompt??own.prompt,referenceId=a.referenceId??own.referenceId;
+  insist(typeof prompt==='string'&&prompt.trim()&&(prompt!==own.prompt||referenceId!==own.referenceId),'Supply actual corrected prompt');
+  // validateDraft below refuses a missing or later picture. A pose that was drawn after its own person stays with that face.
+  const who=id=>(assetMap.get(id)??catalog.find(x=>x.id===id))?.identity;
+  insist(own.category!=='character-cutout'||who(own.referenceId)!==own.identity||who(referenceId)===own.identity,'A pose needs a picture of the same person as its reference: '+a.id);
+  Object.assign(own,{prompt,referenceId});changed.assets.push(a.id)}
  for(const a of patch.addAssets??[]){insist(!assetMap.has(a.id)&&!catalog.some(x=>x.id===a.id),'New asset ID collides');next.assets.push(a);assetMap.set(a.id,a);changed.assets.push(a.id)}
  if(patch.metadata){only(patch.metadata,['title','summary','description','thumbnailConcept']);for(const [k,v] of Object.entries(patch.metadata)){next[k]=v;changed.metadata.push(k)}}
  if(patch.story!==undefined){
@@ -26,6 +40,7 @@ export function applyRevision(d,patch,catalog,claims=null){
   next.script.story=patch.story;
   changed.metadata.push('story');
  }
+ if(d.plans)next.scenes=placeholders(next.plans,next.script.story);
  validateStory(next.script);
  if(d.script.story?.theories)validateTheories(next.script,{claims});
  insist(before!==JSON.stringify(next),'No actual revision changes');validateDraft(next,catalog);

@@ -16,11 +16,12 @@ const source=(id,url,platform='News')=>({id,platform,kind:'reporting',publisher:
 const evidence={sources:[source('N1','https://a.example/x'),source('N2','https://b.example/x')],claims:[{text:'A fact',kind:'fact',sourceIds:['N1']},{text:'A date nobody explains',kind:'uncertainty',sourceIds:['N1','N2']},{text:'A fact cited elsewhere',kind:'fact',sourceIds:['N2']}],lessons:[],coverage:['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(p=>({platform:p,status:p==='News'?'indexed':'unavailable',note:'Fixture'}))};
 const phases=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'],ids=phases.map((_,i)=>'G0'+(i+1)),opening='Who signs for one small box?';
 const quotes={setup:{group:'G02',quote:'the paper needs its own suitcase'},decision:{group:'G07',quote:'Nora keeps the box at home'},payoff:{group:'G08',quote:'the suitcase was the cargo all along'}};
-const theory=(id,group,quote,doubt)=>({id,theory:'The paper matters more than the box',vi:'Giấy tờ quan trọng hơn cái hộp',group,quote,clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,group,vi:'Manh mối thứ nhất'})),doubt:{group,quote:doubt,vi:'Điều này chưa khớp'}});
-const theories=[theory('T1','G04','maybe the paper is the real cargo','nobody has shown that paper'),theory('T2','G05','what if the clerk gains from waiting','the clerk is paid the same')];
-const candidates=()=>[[8,8,'T1'],[8,7,'T2'],[7,7],[6,5],[1,9]].map(([surprise,strength,used=null],i)=>({theory:'Idea number '+(i+1),vi:'Một cách giải thích',claims:['CLAIM-1','CLAIM-2'],surprise,strength,reason:'Hai manh mối khớp nhau',used}));
+const theory=(id,from,group,quote,doubt)=>({id,from,group,quote,clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,group})),doubt:{group,quote:doubt,vi:'Điều này chưa khớp'}});
+const theories=[theory('T1','C1','G04','maybe the paper is the real cargo','nobody has shown that paper'),theory('T2','C2','G05','what if the clerk gains from waiting','the clerk is paid the same')];
+// Five settled theories; the writer tells the first two and says where.
+const settled={checked:true,found:['The paper matters more than the box','Waiting pays somebody','Idea number 3','Idea number 4','Idea number 5'].map((theory,i)=>({name:'Tờ giấy đắt hơn',theory,vi:'Giấy tờ quan trọng hơn cái hộp',clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,vi:'Manh mối thứ nhất'})),why:'Reasoning '+(i+1),doubt:'Điều này chưa khớp',sign:'Sẽ có người ký',surprise:9-i,strength:8}))};
 const outline=()=>({title:'Fixture',titleVi:'Ai ký cho cái hộp?',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
- story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories:structuredClone(theories),candidates:candidates(),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
+ story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories:structuredClone(theories),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
  groups:ids.map((id,i)=>({id,words:i<3?90:106,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
  assets:[{id:'bg_unused',category:'background',referenceId:'bg_room_1',prompt:'An empty hall'}],
  scenes:ids.map((id,i)=>({id:'SC0'+(i+1),groups:[id],backgrounds:[places[i],places[i+1]],cast:[{role:'host',assets:['host_idle']},{role:'nora',assets:['nora_idle']}],props:[],staging:'A room'}))});
@@ -43,8 +44,7 @@ const beats=(id,[a,b])=>{
 };
 const scene=s=>({id:s.id,groups:s.groups.map(id=>({id,beats:beats(id,s.backgrounds)}))});
 const asked=prompt=>[...outline().scenes].filter(s=>new RegExp('^Direct the scenes [^.]*\\b'+s.id+'\\b','m').test(prompt));
-// repeats: what the second reader answers, reading after reading.
-function writer({slow=false,fail=()=>false,repeats=[]}={}){
+function writer({slow=false,fail=()=>false}={}){
  const calls=[],state={active:0,peak:0};
  return {calls,state,ask:async(name,prompt)=>{
   calls.push(name);state.active++;state.peak=Math.max(state.peak,state.active);
@@ -52,15 +52,13 @@ function writer({slow=false,fail=()=>false,repeats=[]}={}){
    if(slow)await new Promise(r=>setTimeout(r,5));
    if(fail(name))throw Error('allowance used up');
    if(name==='outline')return outline();
-   if(name.startsWith('theory-check'))return {repeats:repeats.shift()??[]};
    if(name.startsWith('narration'))return {groups:/^Write the narration of groups ([^.]*) only/m.exec(prompt)[1].split(', ').map(group)};
    if(name==='edit')return {groups:[],story:{cues:[{group:'G02',quote:'the paper needs',sound:'paper rustle'}]}};
    return {scenes:asked(prompt).map(scene)};
   }finally{state.active--}
  }};
 }
-const write=(work,ask,extra={})=>writeByChapters({req,evidence,catalog,describe:l=>l.map(a=>({id:a.id})),project,measure,ask,work,policy:'',artRules:'',sceneRules:'',...extra});
-const steps=calls=>calls.map(n=>n.replace(/^(theory-check)-[0-9a-f]{12}$/,'$1'));
+const write=(work,ask,extra={})=>writeByChapters({req,evidence,settled,catalog,describe:l=>l.map(a=>({id:a.id})),project,measure,ask,work,policy:'',artRules:'',sceneRules:'',...extra});
 const sandbox=async fn=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'chapters-'));try{await fn(dir)}finally{fs.rmSync(dir,{recursive:true,force:true})}};
 
 test('scenes are split into balanced, consecutive parts',()=>{
@@ -69,7 +67,7 @@ test('scenes are split into balanced, consecutive parts',()=>{
  assert.deepEqual(splitScenes({...o,scenes:o.scenes.slice(0,2)}).map(p=>p.length),[1,1]);
 });
 test('an outline must settle the key sentences, places, cast and length',()=>{
- const check=change=>{const o=outline();change(o);return validateOutline(o,{req,evidence,catalog})};
+ const check=change=>{const o=outline();change(o);return validateOutline(o,{req,evidence,catalog,settled})};
  check(()=>{});
  assert.throws(()=>check(o=>{o.groups[3].words=20}),/words of G04/);
  assert.throws(()=>check(o=>{for(const g of o.groups)g.words=60}),/5 minutes need about 835/);
@@ -78,27 +76,30 @@ test('an outline must settle the key sentences, places, cast and length',()=>{
  assert.throws(()=>check(o=>{for(const s of o.scenes)s.backgrounds=['bg_room_1']}),/different backgrounds/);
  assert.throws(()=>check(o=>{o.groups[2].sourceIds=['N9']}),/usable source ID in G03/);
  assert.throws(()=>check(o=>{o.scenes.reverse()}),/every group once, in order/);
- assert.throws(()=>check(o=>{delete o.story.theories}),/2 to 3 theories/);
- assert.throws(()=>check(o=>{delete o.titleVi}),/Add titleVi/);assert.throws(()=>check(o=>{o.story.candidates[4].strength=16}),/Candidate 5 needs surprise and strength/);
- assert.throws(()=>check(o=>{o.story.theories[1].clues[0].claim='CLAIM-3'}),/G05 speaks CLAIM-3 and must cite one of its sources: N2/);
+ assert.throws(()=>check(o=>{delete o.story.theories}),/names in from the settled theory/);assert.throws(()=>check(o=>{delete o.titleVi}),/Add titleVi/);
+ // It adds no theory and no clue of its own, and leaves no better one out.
+ assert.throws(()=>check(o=>{o.story.theories[1].from='C3'}),/from the top of the list without a gap: C1 to C2/);
+ assert.throws(()=>check(o=>{o.story.theories[1].clues[0].claim='CLAIM-3'}),/T2 may use only the clues of C2: CLAIM-1, CLAIM-2/);
+ assert.throws(()=>check(o=>{o.story.theories[1].clues.pop()}),/T2 must speak every clue of C2/);
 });
 test('chapters and scenes are written at the same time and joined into one valid draft',()=>sandbox(async work=>{
  const w=writer({slow:true}),d=await write(work,w.ask);
  validateDraft(d,catalog);
- assert.deepEqual(steps(w.calls).filter(n=>!/^(narration|scenes)/.test(n)),['outline','theory-check','edit']);assert.equal(w.calls.length,11);assert.equal(w.state.peak,4);
- assert.equal(d.titleVi,'Ai ký cho cái hộp?');assert.deepEqual(d.script.story.candidates,candidates());
+ assert.deepEqual(w.calls.filter(n=>!/^(narration|scenes)/.test(n)),['outline','edit']);assert.equal(w.calls.length,10);assert.equal(w.state.peak,4);
+ assert.equal(d.titleVi,'Ai ký cho cái hộp?');assert.deepEqual(d.script.story.candidates.map(c=>[c.theory,c.why,c.used]),settled.found.map((t,i)=>[t.theory,t.why,['T1','T2'][i]??null]));
  assert.deepEqual(d.script.groups.map(g=>g.id),ids);assert.deepEqual(d.scenes.map(s=>s.id),outline().scenes.map(s=>s.id));
  assert.deepEqual(d.assets,[],'a picture no scene uses is not drawn');assert.equal(d.script.story.cues.length,1);
  const again=writer();assert.deepEqual(await write(work,again.ask),d);assert.deepEqual(again.calls,[]);
 }));
-test('an outline whose theory only repeats a source is planned again before any chapter',()=>sandbox(async work=>{
- const w=writer({repeats:[[{id:'T1',of:'CLAIM-2',quote:'A date nobody explains',vi:'Nguồn đã nói đúng ý này'}]]}),prompts={},bolder=outline();bolder.story.theories[0].theory='The clerk plans the wait';
- const d=await write(work,async(name,prompt)=>{prompts[name]=prompt;if(name!=='outline-theories-1')return w.ask(name,prompt);w.calls.push(name);return bolder});
- assert.deepEqual(steps(w.calls).slice(0,5),['outline','theory-check','outline-theories-1','theory-check','narration-1']);assert.equal(d.script.story.theories[0].theory,'The clerk plans the wait');
- assert.match(prompts['outline-theories-1'],/"id":"T1","of":"CLAIM-2".*\n.*\nYour previous outline \(data\): \{"title":"Fixture"/);
- // The ideas that lost are for the producer; nobody who writes a chapter sees them.
- for(const name of ['narration-1','edit','scenes-1']){assert.match(prompts[name],/The clerk plans the wait/);assert.doesNotMatch(prompts[name],/Idea number/)}
- const again=writer();assert.deepEqual(await write(work,again.ask),d);assert.deepEqual(again.calls,[]);
+test('the script tells the settled theories, whatever a writer makes of them',()=>sandbox(async work=>{
+ const w=writer(),prompts={},own=outline();own.story.theories[0].theory='The clerk plans the wait';own.story.theories[0].vi='Ý của người viết';
+ const d=await write(work,async(name,prompt)=>{prompts[name]=prompt;const answer=await w.ask(name,prompt);return name==='outline'?own:answer});
+ assert.deepEqual(d.script.story.theories.map(t=>[t.id,t.theory,t.vi,'from' in t]),[['T1','The paper matters more than the box','Giấy tờ quan trọng hơn cái hộp',false],['T2','Waiting pays somebody','Giấy tờ quan trọng hơn cái hộp',false]]);
+ assert.match(prompts.outline,/Settled theories, best first \(data\): \[\{"id":"C1","theory":"The paper matters.*Reasoning 5.*\nTell the first 2 to 3 of them: C1, C2 or more/s);
+ // Whoever writes a chapter gets the reasoning of the theories that are told, not the others.
+ for(const name of ['narration-1','edit','scenes-1']){assert.match(prompts[name],/Reasoning 1.*Reasoning 2/s);assert.doesNotMatch(prompts[name],/Reasoning 3|Idea number/)}
+ // What the producer chose is told in full: neither fewer nor others.
+ const chosen=c=>validateOutline(outline(),{req,evidence,catalog,settled:{...settled,chosen:c}});assert.equal(chosen(2).story.theories.length,2);assert.throws(()=>chosen(3),/Tell exactly 3 of the settled theories/);
 }));
 test('a stopped job keeps its finished chapters and asks only for the missing one',()=>sandbox(async work=>{
  const w=writer({fail:n=>n==='narration-3'});await assert.rejects(write(work,w.ask),/allowance used up/);
@@ -123,7 +124,7 @@ test('a theory that is not labelled on screen goes back to the writer',()=>sandb
   return answer;
  };
  const d=await write(work,ask);validateDraft(d,catalog);assert.equal(d.scenes[3].groups[0].beats.at(-1).title,'THEORY 1');
- assert.deepEqual(d.script.story.theories,theories);
+ assert.deepEqual(d.script.story.theories.map(t=>[t.id,t.group,t.quote]),theories.map(t=>[t.id,t.group,t.quote]));
  const bare=structuredClone(d);bare.scenes[4].groups[0].beats.at(-1).title='';assert.throws(()=>validateDraft(bare,catalog),/SC05: Put the word THEORY/);
 }));
 test('a repair that breaks a scene is dropped; an open timing question waits for the voice',async()=>{
@@ -150,7 +151,7 @@ test('a correction holds only the changed groups',()=>{
  assert.throws(()=>mergeGroups(own,[{id:'SC02',groups:[{id:'G02',beats:[3]}]}]),/not listed/);
 });
 test('the editor may smooth the text but not add a number or lose a key sentence',()=>{
- const groups=ids.map(group),citable=new Set(['N1']),edit=(id,en)=>applyEdit(groups,{groups:[{id,en,vi:'Câu đã sửa'}],story:{cues:[]}},{outline:outline(),req,citable});
+ const groups=ids.map(group),citable=new Set(['N1']),edit=(id,en)=>applyEdit(groups,{groups:[{id,en,vi:'Câu đã sửa'}],story:{cues:[]}},{outline:validateOutline(outline(),{req,evidence,catalog,settled}),req,citable});
  const smooth=narration('G03').replace('Then the first clerk','So the first clerk');assert.equal(edit('G03',smooth).groups[2].en,smooth);
  assert.throws(()=>edit('G03',smooth+' It took 47 days.'),/new number/);
  assert.throws(()=>edit('G07',narration('G03')),/quote the narration in G07/);

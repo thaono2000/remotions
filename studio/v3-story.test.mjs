@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {validateStory,validateTheories,validateNewStory,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
+import {validateStory,validateTheories,validateNewStory,settleTheories,theoryBrief,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
 import {chapters,publicDescription} from './v3-export.mjs';
 import {reviewBoard} from './v3-director.mjs';
 import {compileMotion} from './v3-motion.mjs';
@@ -72,21 +72,34 @@ for(const [change,message] of [
 ])assert.throws(()=>stays(change),message);
 stays(s=>{s.groups[2].en='We wait. Free advice.'},{claims,minutes:.75,ending:false});
 assert.throws(()=>stays(()=>{},{claims,minutes:8}),/2 to 3 theories/);
-// A new script also shows the producer five weighed theories and ten openings, in Vietnamese.
+// The theories are settled before the script. It says where each is told and in which
+// words; the idea, its clues and its reasoning stay the ones the producer reads.
+const settled={found:['The street needs open shops','B','C','D','E'].map((theory,i)=>({name:'Tên ý',theory,vi:'Con phố cần cửa hàng sáng đèn',clues:['CLAIM-1','CLAIM-2','CLAIM-3'].map(claim=>({claim,vi:'Dữ kiện '+claim.at(-1)})),why:'Suy luận '+(i+1),doubt:'Chưa ai xác nhận',sign:'Sẽ thấy đèn sáng',surprise:9-i,strength:8}))};
+const written=(change=()=>{})=>{const s=open().story;s.theories=[{id:'T1',from:'C1',group:'G1',quote:s.theories[0].quote,clues:[{claim:'CLAIM-1',group:'G1'},{claim:'CLAIM-2',group:'G1'}],doubt:s.theories[0].doubt,theory:'Something the writer made up'}];change(s.theories);return s};
+const filled=settleTheories(written(),settled,.75);
+assert.deepEqual(filled.theories,[{id:'T1',group:'G1',quote:open().story.theories[0].quote,clues:[{claim:'CLAIM-1',group:'G1',vi:'Dữ kiện 1'},{claim:'CLAIM-2',group:'G1',vi:'Dữ kiện 2'}],doubt:open().story.theories[0].doubt,theory:'The street needs open shops',vi:'Con phố cần cửa hàng sáng đèn'}]);
+assert.deepEqual(filled.candidates.map(c=>[c.why,c.claims.length,c.used]),[['Suy luận 1',3,'T1'],['Suy luận 2',3,null],['Suy luận 3',3,null],['Suy luận 4',3,null],['Suy luận 5',3,null]]);
+validateTheories({...open(),story:filled},{claims,minutes:.75});
+const second={id:'T2',from:'C2',group:'G1',quote:'x',clues:[{claim:'CLAIM-1',group:'G1'}]};
+for(const [change,message,list=settled,minutes=.75] of [
+ [t=>{t.pop()},/names in from the settled theory/],[t=>{delete t[0].from},/names in from/],[t=>{t[0].from='C6'},/C1 to C5/],[t=>{t.push({...t[0],id:'T2'})},/each at most once/],
+ [t=>{t[0].from='C2'},/from the top of the list without a gap: C1$/],[t=>{t[0].clues[0].claim='CLAIM-8'},/T1 may use only the clues of C1: CLAIM-1, CLAIM-2, CLAIM-3/],
+ [()=>{},/Tell 2 to 3 of the settled theories/,settled,5],[t=>{t.push(second)},/T1 must speak every clue of C1/,settled,5],
+ [()=>{},/Tell exactly 2 of the settled theories/,{...settled,chosen:2}]
+])assert.throws(()=>settleTheories(written(change),list,minutes),message);
+assert.match(theoryBrief({minutes:12},settled),/Tell the first 2 to 4 of them: C1, C2 or more of the list without a gap.*Speak every clue of each theory you tell/s);
+assert.match(theoryBrief({minutes:.75},{...settled,chosen:1}),/The producer chose C1\. Tell exactly this one.*Speak at least two of the clues/s);
+for(const rules of [pilotWriting,longWriting])assert.doesNotMatch(rules,/candidates|five theories/);
+// A new script also shows the producer ten openings, in Vietnamese.
 const weighed=()=>({titleVi:'Ai trả tiền cho cửa hàng miễn phí?',story:{...open().story,
  openings:Array.from({length:10},(_,i)=>({line:'Who pays for shop number '+i+'?',vi:'Ai trả tiền cho cửa hàng?',score:9-i/2,reason:'Câu hỏi chưa có lời đáp'})),
  candidates:[[8,8,'T1'],[7,8],[9,6],[5,9],[1,10]].map(([surprise,strength,used=null],i)=>({theory:'Idea number '+(i+1),vi:'Một cách giải thích',claims:['CLAIM-1','CLAIM-2'],surprise,strength,reason:'Hai manh mối khớp nhau',used}))}});
-const shown=(change=()=>{})=>{const d=weighed();change(d,d.story.candidates);validateNewStory(d,{claims})};
-shown();shown((d,c)=>{c[2].strength=7;delete c[2].used});
+const shown=(change=()=>{})=>{const d=weighed();change(d);validateNewStory(d)};
+shown();
 for(const [change,message] of [
  [d=>{delete d.titleVi},/Add titleVi beside title/],
  [d=>{d.story.openings[2].vi=''},/Opening 3 needs line/],
- [(d,c)=>{c.pop()},/exactly five theories/],
- [(d,c)=>{c[1].claims=['CLAIM-1','CLAIM-9']},/Candidate 2 names a claim that is not in the ledger: CLAIM-9/],
- [(d,c)=>{c[0].used=null},/Exactly one candidate needs used: T1/],
- [(d,c)=>{c[3].used='T2'},/Candidate 4 needs used: null or the ID of a theory of this episode, not T2/],
- [(d,c)=>{c[2].strength=8},/higher total than a used one: Idea number 3/],
- [(d,c)=>{c[4].reason='One claim already says it'},/every vi and reason of story.openings and story.candidates in Vietnamese/]
+ [d=>{d.story.openings[4].reason='Nobody knows'},/every vi and reason of story.openings in Vietnamese/]
 ])assert.throws(()=>shown(change),message);
 const plan={duration:1350,scenes:[
  {from:0,audio:[{id:'G0',from:0,duration:450},{id:'G1',from:450,duration:450}],beats:[{title:'Intro'}]},
@@ -152,6 +165,10 @@ const retold=(change,metadata)=>applyRevision(ranked,{explanation:'Change',...(m
 const same=retold({});assert.deepEqual([same.titleVi,same.script.story.openings,same.script.story.candidates],[ranked.titleVi,ranked.script.story.openings,ranked.script.story.candidates]);
 const turned=retold({theories:[{...guess.script.story.theories[0],theory:'The landlord wants company'}]}).script.story;assert.deepEqual(turned.candidates.map(c=>c.used),Array(5).fill(null));assert.equal(turned.candidates.length,5);
 assert.deepEqual(retold({candidates:[]}).script.story.candidates,[]);
+// A revision that names an idea again keeps the reasoning it does not repeat.
+const reasoned={...ranked,script:{...ranked.script,story:{...ranked.script.story,candidates:ranked.script.story.candidates.map(c=>({...c,why:'Vì sao'}))}}};
+const renamed=applyRevision(reasoned,{explanation:'Change',story:{...guess.script.story,candidates:[{theory:'Idea number 1',vi:'Câu mới',used:'T1'},{theory:'Another idea',vi:'Ý khác'}]}},catalog,claims).draft.script.story.candidates;
+assert.deepEqual(renamed.map(c=>[c.vi,c.why]),[['Câu mới','Vì sao'],['Ý khác',undefined]]);
 assert.equal('titleVi' in retold({},{title:'Who pays?'}),false);assert.equal(retold({},{title:'Who pays?',titleVi:'Ai phải trả?'}).titleVi,'Ai phải trả?');assert.equal(retold({},{summary:'Tóm tắt'}).titleVi,'Ai trả tiền?');
 const patch={explanation:'Change motif',groups:[{id:'G2',en:'We wait. Free coffee.'}],visualGroups:[draft.scenes[0].groups[2]]};
 assert.throws(()=>applyRevision(draft,patch,catalog),/excerpt/);

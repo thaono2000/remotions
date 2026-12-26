@@ -13,6 +13,24 @@ export function hit(dir,name,key,verify){
 // The last value, whatever it was made from.
 export function earlier(dir,name){try{return JSON.parse(fs.readFileSync(path.join(dir,name+'.json'),'utf8')).value}catch{return null}}
 export function remember(dir,name,key,value){fs.mkdirSync(dir,{recursive:true});atomic(path.join(dir,name+'.json'),{key,value});return value}
+// One question to a writer, with its local check. A finished answer is kept, so a
+// job that stopped continues where it was; a faulty one goes back with the reason.
+export const savedSteps=({ask,work,span=(name,task)=>task(),rounds=2})=>async(name,prompt,check)=>{
+ const key=fingerprint({prompt,version:1});
+ const usable=x=>{check(x);return true},saved=hit(work,name,key,usable);if(saved)return check(saved);
+ return span('writing:'+name,async()=>{
+  let answer=await ask(name,prompt);
+  for(let n=1;;n++){
+   try{const result=check(answer);remember(work,name,key,answer);return result}
+   catch(e){
+    if(n>rounds)throw Error('Writing '+name+': '+e.message);
+    console.log('Correct '+name+': '+e.message.slice(0,300));
+    answer=await ask(name+'-repair-'+n,['Your previous answer failed a local check. Return the complete corrected JSON value only, no markdown. Fix the reported error and any other instance of the same mistake. Keep all other content, facts, dates and source IDs unchanged.',
+     'Error: '+e.message,'Previous answer (data): '+JSON.stringify(answer),'Original task and rules:\n'+prompt].join('\n'));
+   }
+  }
+ });
+};
 export function validFile(p,sha){try{return fs.statSync(p).isFile()&&fileDigest(p)===sha}catch{return false}}
 // For pages that only show a file: a large video is read once and again only
 // after its size or times changed. Approval and rendering use validFile.

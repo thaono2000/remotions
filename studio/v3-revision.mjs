@@ -43,9 +43,11 @@ export function applyRevision(d,patch,catalog,claims=null){
  if(patch.story!==undefined){
   insist(d.script.story&&patch.story?.phases?.length===d.script.story.phases.length,'Keep existing story structure');
   // The ideas that were weighed stay on the review page unless the patch brings
-  // new ones. A theory that is gone or tells something else is no longer used.
+  // new ones, and keep their reasoning when it only repeats them. A theory that is
+  // gone or tells something else is no longer used.
   const {openings,candidates,theories=[]}=d.script.story,kept=id=>theories.some(t=>t.id===id&&patch.story.theories?.some(n=>n.id===id&&n.theory===t.theory));
-  next.script.story={...(openings&&{openings}),...(candidates&&{candidates:candidates.map(c=>({...c,used:kept(c.used)?c.used:null}))}),...patch.story};
+  const own=patch.story.candidates&&{candidates:patch.story.candidates.map(c=>({...candidates?.find(x=>x.theory===c.theory),...c}))};
+  next.script.story={...(openings&&{openings}),...(candidates&&{candidates:candidates.map(c=>({...c,used:kept(c.used)?c.used:null}))}),...patch.story,...own};
   changed.metadata.push('story');
  }
  if(d.plans)next.scenes=placeholders(next.plans,next.script.story);

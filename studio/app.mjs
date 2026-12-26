@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {safeId,validateScript,insist} from './core.mjs';
 import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
+import {pickTheories} from './v3-theories.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
 import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
@@ -300,6 +301,13 @@ const server=http.createServer(async(req,res)=>{
       insist(s&&d.request.engineVersion===3&&!s.approved&&!d.approved&&!d.review&&!d.output,'Tập này không có kịch bản đang chờ duyệt. Mở lại trang để xem trạng thái mới.');
       insist(s.key===b.key,'Kịch bản đã thay đổi. Mở lại trang, đọc bản mới rồi duyệt.');insist(b.confirmed===true,'Cần xác nhận đã đọc kịch bản');
       return json(res,202,{id:b.id,job:startJob(b.id+' · Approve script',[path.join(STUDIO,'factory.mjs'),'approve-script',b.id,s.key])});
+    }
+    // Other ideas from the same facts, or the script again around the chosen ones.
+    if(p==='/api/factory/theories'||p==='/api/factory/rewrite'){
+      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id),again=p.endsWith('/rewrite');
+      insist(d.request.engineVersion===3&&d.scriptReview&&!d.scriptReview.approved&&!d.approved&&!d.review&&!d.output&&d.draftHash===b.draftHash,'Kịch bản đã thay đổi hoặc đã được duyệt. Mở lại trang để xem bản mới.');
+      if(again)pickTheories(d.theories??{found:[],earlier:[]},b.picks,d.request.minutes);
+      return json(res,202,{id:b.id,job:startJob(b.id+(again?' · Rewrite around chosen theories':' · Other theories'),[path.join(STUDIO,'factory.mjs'),again?'rewrite':'theories',b.id,JSON.stringify({draftHash:b.draftHash,...(again&&{picks:b.picks})})],{light:true})});
     }
     if(p==='/api/factory/produce'){
       insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&!d.output,'Use V3 review package');const r=currentReview(b.id);

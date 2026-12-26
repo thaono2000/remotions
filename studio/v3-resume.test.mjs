@@ -75,24 +75,36 @@ else{
  const verified={sources:[source('N1','https://a.example/x'),source('N2','https://b.example/x')],claims:[{text:'The clerk says the paper is worth more than the box',kind:'fact',sourceIds:['N1']},{text:'The stamp was ordered in May',kind:'fact',sourceIds:['N1','N2']}],lessons:[],coverage:['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(platform=>({platform,status:platform==='News'?'indexed':'unavailable',note:'Fixture'}))};
  saveStock(box,{request:{keyword},collectedAt:Date.now(),packets:{news:none,social:none,channels:none},verified});
  const vi='Một câu tiếng Việt để duyệt',claims=['CLAIM-1','CLAIM-2'],cast=[{role:'host',assets:['host_idle','host_surprised']},{role:'nora',assets:['nora_idle','nora_worried','nora_glad']}];
- const script=(theory,quote)=>({title:'Fixture',titleVi:vi,period:'2026',summary:vi,description:'Fixture',thumbnailConcept:'Box',assets:[],
+ // The theories come before the script and belong to the evidence.
+ const ideas=(...names)=>({theories:names.map((theory,i)=>({name:'Tên của ý '+theory,theory,vi,clues:claims.map(claim=>({claim,vi})),why:vi,doubt:vi,sign:vi,surprise:9-i,strength:8}))}),clean={faults:[]},same={repeats:[]};
+ const script=quote=>({title:'Fixture',titleVi:vi,period:'2026',summary:vi,description:'Fixture',thumbnailConcept:'Box',assets:[],
   script:{story:{role:'nora',goal:'send a box',phases:[['hook','G01'],['explanation','G02'],['payoff','G03']].map(([kind,group])=>({kind,group,title:'Part'})),setup:{group:'G02',quote:'the paper needs a suitcase'},decision:{group:'G03',quote:'Nora keeps the box'},payoff:{group:'G03',quote:'the suitcase was the cargo'},cues:[],
-   theories:[{id:'T1',theory,vi,group:'G02',quote,clues:claims.map(claim=>({claim,group:'G02',vi})),doubt:{group:'G02',quote:'nobody has shown it',vi}}],
-   openings:Array.from({length:10},(_,i)=>({line:'Line '+i,vi,score:9-i/2,reason:vi})),candidates:[theory,'B','C','D','E'].map((theory,i)=>({theory,vi,claims,surprise:9-i,strength:8,reason:vi,used:i?null:'T1'}))},
+   theories:[{id:'T1',from:'C1',group:'G02',quote,clues:claims.map(claim=>({claim,group:'G02'})),doubt:{group:'G02',quote:'nobody has shown it',vi}}],
+   openings:Array.from({length:10},(_,i)=>({line:'Line '+i,vi,score:9-i/2,reason:vi}))},
    groups:[['G01',"What—WHAT?! Who signs for one box? Alright, let's cure that brain rot."],['G02','See, the paper needs a suitcase, and '+quote+', but nobody has shown it.'],['G03','So Nora keeps the box, because the suitcase was the cargo. Who signs next?']].map(([id,en])=>({id,en,vi,direction:'Calm',sourceIds:['N1']}))},
   scenes:[{id:'SC01',groups:['G01'],backgrounds:['bg_1'],cast,props:['box'],staging:'Nora stares at a box'},{id:'SC02',groups:['G02','G03'],backgrounds:['bg_2'],cast,props:['box'],staging:'The box stays'}]});
  const {factoryDetail}=await import(pathToFileURL(at('studio/factory.mjs'))),episode=(...p)=>at('studio/projects',id,'factory',...p),drawn=()=>fs.existsSync(episode('candidates.json'));
  const run=(...args)=>{const r=spawnSync(process.execPath,[at('studio/factory.mjs'),...args],{cwd:box,encoding:'utf8',env:{...process.env,STUDIO_BUNX:'true'}});return {ok:r.status===0,said:r.stdout+r.stderr,...factoryDetail(id)}};
- queue([script('The paper is worth more than the box','maybe the paper is the cargo'),{repeats:[{id:'T1',of:'CLAIM-1',quote:'the paper is worth more than the box',vi}]},script('The stamp came first','maybe the stamp came before the box'),{repeats:[]}]);
+ queue([ideas('The stamp came first','B','C','D','E'),clean,script('maybe the paper is worth more than the box'),{repeats:[{id:'T1',of:'CLAIM-1',quote:'the paper is worth more than the box',vi}]},script('maybe the stamp came before the box'),same]);
  const first=run('start',id,JSON.stringify({keyword,minutes:.75}));
  assert.equal(first.status.stage,'SCRIPT_READY',first.said);assert.equal(first.ok,true);assert.equal(first.timings.at(-1).result,'SCRIPT_READY');
- // The theory that only repeated a claim was replaced before anybody read it.
- assert.equal(left(),0);assert.equal(first.draft.script.story.theories[0].theory,'The stamp came first');assert.equal(first.scriptReview.approved,false);assert.deepEqual(first.scriptReview.repeats,[]);assert.equal(first.evidence.claims.length,2);
+ // The words that only repeated a claim were replaced before anybody read them.
+ assert.equal(left(),0);assert.match(first.draft.script.groups[1].en,/maybe the stamp came before/);const told=x=>x.draft.script.story.theories.map(t=>t.theory),list=x=>[x.theories.found,x.theories.earlier].map(l=>l.map(t=>t.theory).join(''));
+ assert.deepEqual(told(first),['The stamp came first']);assert.deepEqual(list(first),['The stamp came firstBCDE','']);assert.deepEqual(first.theories.choose,[1,2]);assert.equal(first.scriptReview.approved,false);assert.deepEqual(first.scriptReview.repeats,[]);assert.equal(first.evidence.claims.length,2);
  const again=run('resume',id);assert.equal(again.status.stage,'SCRIPT_READY',again.said);assert.deepEqual(again.scriptReview,first.scriptReview,'waiting needs no new answer');
  const wrong=run('approve-script',id,'0'.repeat(64));assert.equal(wrong.ok,false);assert.equal(wrong.status.stage,'SCRIPT_READY');assert.equal(wrong.scriptReview.approved,false);
+ // Other ideas from the same facts leave the script as it is, and never repeat one.
+ const ask=(cmd,value)=>run(cmd,id,JSON.stringify(value));queue([ideas('F','G','H','I','J'),clean]);
+ const other=ask('theories',{draftHash:first.draftHash});assert.equal(other.status.stage,'SCRIPT_READY',other.said);assert.equal(left(),0);assert.deepEqual(list(other),['FGHIJ','The stamp came firstBCDE']);assert.deepEqual([other.draftHash,other.scriptReview],[first.draftHash,first.scriptReview]);
+ for(const [cmd,value] of [['theories',{draftHash:'0'}],['rewrite',{draftHash:'0',picks:[1]}],['rewrite',{draftHash:first.draftHash,picks:[]}],['rewrite',{draftHash:first.draftHash,picks:[12]}]]){const no=ask(cmd,value);assert.equal(no.ok,false);assert.deepEqual([no.status.stage,no.draftHash,list(no)],['SCRIPT_READY',first.draftHash,list(other)],'a refused request changes nothing')}
+ // The chosen one moves to the front and is the only one told; the old script stays in the history.
+ queue([script('maybe the box is only the label'),same]);
+ const chosen=ask('rewrite',{draftHash:first.draftHash,picks:[6]});assert.equal(chosen.status.stage,'SCRIPT_READY',chosen.said);assert.equal(left(),0);assert.deepEqual(told(chosen),['B']);assert.deepEqual(list(chosen),['BFGHI','JThe stamp came firstCDE']);
+ assert.notEqual(chosen.scriptReview.key,first.scriptReview.key);assert.equal(chosen.evidence.claims.length,2);const [past]=fs.readdirSync(episode('revision-history'));assert.deepEqual(told({draft:JSON.parse(fs.readFileSync(episode('revision-history',past,'draft.json')))}),['The stamp came first']);
  assert.equal(drawn(),false);assert.equal(recordings(),0);
  // Now it goes on until the voice, which the stand-in does not record.
- const on=run('approve-script',id,first.scriptReview.key);assert.equal(on.scriptReview.approved,true,on.said);assert.equal(on.status.stage,'BLOCKED');assert.equal(drawn(),true,on.said);assert.equal(recordings(),1,on.said);
+ const on=run('approve-script',id,chosen.scriptReview.key);assert.equal(on.scriptReview.approved,true,on.said);assert.equal(on.status.stage,'BLOCKED');assert.equal(drawn(),true,on.said);assert.equal(recordings(),1,on.said);
+ for(const cmd of ['theories','rewrite'])assert.equal(ask(cmd,{draftHash:on.draftHash,picks:[1]}).ok,false,'an approved script is not replaced');
  const revised=group=>{queue([{explanation:'Fixture',groups:[group]}]);return run('revise',id,JSON.stringify({feedback:'Fixture',draftHash:factoryDetail(id).draftHash}))};
  const calmer=revised({id:'G02',direction:'Calmer'});assert.equal(calmer.scriptReview.approved,true,calmer.said);assert.equal(recordings(),2,'a delivery note keeps the approval');
  const reworded=revised({id:'G02',vi:vi+' lần nữa'});assert.equal(reworded.status.stage,'SCRIPT_READY',reworded.said);assert.equal(reworded.scriptReview.approved,false);assert.equal(recordings(),2);

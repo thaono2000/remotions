@@ -65,13 +65,20 @@ const box=fs.mkdtempSync(path.join(os.tmpdir(),'board-')),put=(p,v='{}',at)=>{
 try{
  const at=(stage,more={})=>({...d,...more,status:{stage,updatedAt:new Date(5e12).toISOString()}});
  const step=(x,p)=>stepProgress(box,x,p,['engine']);
- assert.equal(step(at('WRITING')),null);
+ const writing=()=>step(at('WRITING',{draft:null}));
+ assert.equal(writing(),null);
+ // The theories come before the first line of the script.
+ put('factory/writing/theories.json');assert.deepEqual(writing(),{percent:2,label:'Đang suy luận giả thuyết từ các dữ kiện'});
+ put('factory/theories.json');assert.deepEqual(writing(),{percent:6,label:'Đã có 5 giả thuyết · đang lên dàn ý'});
  put('factory/writing/parts.json',{value:{total:10}});put('factory/writing/outline.json');
- assert.deepEqual(step(at('WRITING')),{percent:9,label:'Đã viết 0/4 chương'});
+ assert.deepEqual(writing(),{percent:9,label:'Đã viết 0/4 chương'});
  for(const n of [1,2,3,4])put('factory/writing/narration-'+n+'.json');
- assert.equal(step(at('WRITING')).label,'Đủ 4 chương · đang ghép cho liền mạch');
+ assert.equal(writing().label,'Đủ 4 chương · đang ghép cho liền mạch');
  put('factory/writing/edit.json');put('factory/writing/scenes-1.json');put('factory/writing/scenes-1-checked.json');
- assert.deepEqual(step(at('WRITING')),{percent:63,label:'Đã phân cảnh 1/4 phần'});
+ assert.deepEqual(writing(),{percent:63,label:'Đã phân cảnh 1/4 phần'});
+ // The chapters of the finished script say nothing about a search for other theories.
+ const beside=message=>step({...d,status:{stage:'WRITING',message,updatedAt:d.status?.updatedAt}});
+ assert.deepEqual(beside('Work out other theories from the same facts'),{percent:null,label:'Đang tìm 5 giả thuyết khác'});assert.equal(beside('Compare the theories with their sources'),null);
  assert.equal(step(at('RESEARCH')).percent,0);
  put('factory/research-v3/news.json');put('factory/research-v3/social.json');
  assert.deepEqual(step(at('RESEARCH')),{percent:50,label:'Đã tìm 2/3 nhóm nguồn'});

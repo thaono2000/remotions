@@ -102,11 +102,12 @@ export function postedVideo(episode,videos=[]){
 // The Studio's own confirm box. The safe answer holds the focus; Escape or a
 // click outside means no. run() works while the box is open, so a refusal is
 // read where the question was asked.
-export function askDialog({title,name='',image='',tag=null,rows=[],warning='',yes,no='Giữ lại',busy='Đang xử lý…',run}){
+const signs={bin:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',pen:'M4 20l1-4L16 5l3 3L8 19z M13.5 7.5l3 3'};
+export function askDialog({title,name='',image='',tag=null,rows=[],warning='',yes,no='Giữ lại',busy='Đang xử lý…',icon='bin',run}){
  const dialog=document.createElement('dialog');
- dialog.className='ask';
+ dialog.className='ask'+(icon==='bin'?'':' calm');
  dialog.setAttribute('aria-labelledby','ask-title');
- dialog.innerHTML=`<div class="ask-box"><div class="ask-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5"/></svg></span><h2 id="ask-title">${h(title)}</h2></div>
+ dialog.innerHTML=`<div class="ask-box"><div class="ask-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${signs[icon]}"/></svg></span><h2 id="ask-title">${h(title)}</h2></div>
   ${name?`<div class="ask-item">${image?`<div class="thumb"><img alt="" src="${h(image)}"></div>`:''}<div><h3>${h(name)}</h3>${tag?`<span class="tag ${h(tag.key)}">${h(tag.label)}</span>`:''}</div></div>`:''}
   <dl>${rows.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>
   ${warning?`<p class="ask-warning">${h(warning)}</p>`:''}<p class="ask-error" role="alert" hidden></p>

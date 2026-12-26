@@ -167,21 +167,34 @@ button.danger:hover:not(:disabled){border-color:var(--rose)}
 
 /* The script in Vietnamese, read before anything is made */
 .script-title{margin:12px 0 4px;font-size:25px;line-height:1.35}
+button+#episode-board{margin-left:8px}
 .script h3{margin:26px 0 10px;color:var(--sky);font-size:13px}
-.script article,.ideas article{display:grid;gap:20px;padding:16px 0;border-top:1px solid var(--line)}
-.script article{grid-template-columns:100px minmax(0,3fr) minmax(0,2fr)}
+.script article{display:grid;gap:20px;padding:16px 0;border-top:1px solid var(--line);grid-template-columns:100px minmax(0,3fr) minmax(0,2fr)}
 .script article p{margin:0;font-size:17px;line-height:1.7}
 .script article [lang=en]{font-size:14px;line-height:1.6;color:var(--muted)}
 .script article .tag{display:block;width:fit-content;margin-top:6px}
-.ideas article{grid-template-columns:minmax(0,1fr) auto}
-.ideas article p{margin:6px 0 0}
-.ideas article>div:last-child{min-width:172px}
-.ideas article :is(.tag,button){margin-top:10px}
+.script summary{font-size:19px}
 .script-rewrite{margin-top:26px}
 @media(max-width:800px){
- .script article,.ideas article{grid-template-columns:minmax(0,1fr);gap:8px}
+ .script article{grid-template-columns:minmax(0,1fr);gap:8px}
  .script article .tag{display:inline-block;margin:0 0 0 8px}
 }
+
+/* A theory and the chain it was inferred from */
+.idea{padding:22px 0;border-top:1px solid var(--line)}
+.idea-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 16px;margin-bottom:10px}
+.idea-head>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.idea .check{margin:0;color:var(--text);cursor:pointer}
+.idea .check input{width:18px;height:18px;margin:0;accent-color:var(--gold)}
+.idea h3{font-size:20px;line-height:1.35;margin:0 0 4px}
+.idea .claim{font-size:18px;line-height:1.55;color:#ffe1aa;margin:0 0 6px}
+.chain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 34px;margin-top:16px}
+.chain h4{margin:0 0 6px;color:var(--sky);font-size:13px}
+.chain p{margin:0 0 14px}
+.chain ol{margin:0;padding-left:20px}
+.chain li{margin-bottom:10px}
+.ideas>.actions{margin:20px 0 6px}
+@media(max-width:800px){.chain{grid-template-columns:minmax(0,1fr)}}
 
 /* The Studio's confirm box */
 body:has(dialog.ask[open]){overflow:hidden}
@@ -193,6 +206,8 @@ body:has(dialog.ask[open]){overflow:hidden}
 .ask-head{display:flex;align-items:center;gap:13px;margin-bottom:18px}
 .ask-head h2{margin:0;font-size:20px}
 .ask-head span{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px;background:#41272b;color:var(--rose)}
+.ask.calm .ask-head span{background:#3b3320;color:var(--gold)}
+.ask.calm .ask-yes{background:var(--gold);border-color:var(--gold)}
 .ask-head svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .ask-item{display:flex;align-items:center;gap:16px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#0c1a25}
 .ask-item .thumb{flex:0 0 140px}

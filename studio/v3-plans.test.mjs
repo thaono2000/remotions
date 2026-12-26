@@ -57,10 +57,10 @@ test('a wish about a scene becomes a note for its director; the script stays',()
 // ---- a long episode ----
 const phases=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'],ids=phases.map((_,i)=>'G0'+(i+1)),opening='Who signs for one small box?';
 const quotes={setup:{group:'G02',quote:'the paper needs its own suitcase'},decision:{group:'G07',quote:'Nora keeps the box at home'},payoff:{group:'G08',quote:'the suitcase was the cargo all along'}};
-const theories=[theory('G04','maybe the paper is the real cargo','nobody has shown that paper'),{...theory('G05','what if the clerk gains from waiting','the clerk is paid the same'),id:'T2'}];
-const candidates=[[8,8,'T1'],[8,7,'T2'],[7,7],[6,5],[1,9]].map(([surprise,strength,used=null],i)=>({theory:'Idea number '+(i+1),vi:'Một cách giải thích',claims:['CLAIM-1','CLAIM-2'],surprise,strength,reason:'Hai manh mối khớp nhau',used}));
+const theories=[{...theory('G04','maybe the paper is the real cargo','nobody has shown that paper'),from:'C1'},{...theory('G05','what if the clerk gains from waiting','the clerk is paid the same'),id:'T2',from:'C2'}];
+const settled={found:Array.from({length:5},(_,i)=>({name:'Tên ý',theory:'Idea number '+(i+1),vi:'Một cách giải thích',clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,vi:'Manh mối thứ nhất'})),why:'Hai manh mối khớp nhau',doubt:'Chưa khớp',sign:'Sẽ thấy',surprise:9-i,strength:8}))};
 const outline=()=>({title:'Fixture',titleVi:'Ai ký cho cái hộp?',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
- story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories,candidates,cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
+ story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories,cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
  groups:ids.map((id,i)=>({id,words:i<3?90:106,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
  assets:[{id:'bg_unused',category:'background',referenceId:'bg_1',prompt:'An empty hall'},{id:'box_open',category:'prop',referenceId:'box',prompt:'The same box, open'}],
  scenes:ids.map((id,i)=>({id:'SC0'+(i+1),groups:[id],backgrounds:[rooms[i%5]],cast,props:i?['box','box_open']:['box'],staging:'A room'}))});
@@ -69,12 +69,11 @@ test('a long episode is planned and written without beats, and orders only pictu
  const work=fs.mkdtempSync(path.join(os.tmpdir(),'plans-')),calls=[];
  const ask=async(name,prompt)=>{calls.push([name,prompt]);
   if(name==='outline')return outline();
-  if(name.startsWith('theory-check'))return {repeats:[]};
   if(name.startsWith('narration'))return {groups:/^Write the narration of groups ([^.]*) only/m.exec(prompt)[1].split(', ').map(id=>({id,en:narration(id),vi:'Lời đọc tiếng Việt',direction:'Calm',sourceIds:['N1']}))};
   assert.equal(name,'edit');return {groups:[],story:{cues:[]}}};
  try{
-  const long={...req,minutes:5},d=await writeByChapters({req:long,evidence,catalog,describe:l=>l.map(a=>({id:a.id})),ask,work,policy:'',artRules:'',sceneRules:'',stage:true});
-  assert.deepEqual(calls.map(c=>c[0]).filter(n=>!n.startsWith('theory-check')).sort(),['edit','narration-1','narration-2','narration-3','narration-4','outline']);
+  const long={...req,minutes:5},d=await writeByChapters({req:long,evidence,settled,catalog,describe:l=>l.map(a=>({id:a.id})),ask,work,policy:'',artRules:'',sceneRules:'',stage:true});
+  assert.deepEqual(calls.map(c=>c[0]).sort(),['edit','narration-1','narration-2','narration-3','narration-4','outline']);
   assert.match(calls[0][1],/STAGES\. The video works like a small theatre play/);assert.match(calls.find(c=>c[0]==='narration-2')[1],/sentences that can be acted out/);
   assert.deepEqual(d.assets.map(a=>a.id),['box_open']);assert.deepEqual(d.plans,outline().scenes);validatePlan(validateDraft(d,catalog),long,catalog);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(work,'parts.json'),'utf8')).value,{total:6});

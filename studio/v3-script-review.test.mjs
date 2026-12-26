@@ -26,7 +26,7 @@ test('an approval holds for the words, not for the delivery or the pictures',()=
 }));
 test('a theory counts as repeated only with the exact words of its source',()=>sandbox(async work=>{
  const {script}=draft(),first=reader([repeat]);assert.deepEqual(await checkTheories(script,claims,{ask:first.ask,work}),[repeat]);
- const [{prompt}]=first.calls;assert.match(prompt,/"before":"It opens in five years\. Donors hope waiting makes families care\."/);assert.match(prompt,/"id":"C1","theory":"The date was chosen first"/);assert.match(prompt,/"id":"CLAIM-2","text":"The shares/);
+ const [{prompt}]=first.calls;assert.match(prompt,/"before":"It opens in five years\. Donors hope waiting makes families care\."/);assert.doesNotMatch(prompt,/The date was chosen first/);assert.match(prompt,/"id":"CLAIM-2","text":"The shares/);
  const second=reader();assert.deepEqual(await checkTheories(script,claims,{ask:second.ask,work}),[repeat]);assert.equal(second.calls.length,0,'the same script is not read twice');
 }));
 test('a wrong quote is corrected once; without a usable answer the script goes on unchecked',async()=>{
@@ -42,14 +42,17 @@ test('a script goes back while a theory of the episode only repeats a source, tw
   const notes=[],result=await withOwnTheories(draft(),{claims,work,ask:reader(...answers).ask,again:async(_,note,round)=>{notes.push(note);return draft('A bolder idea, attempt '+round)}});
   return [result.script.story.theories[0].theory,notes];
  });
- const first=draft().script.story.theories[0].theory,candidate={...repeat,id:'C1'};
- for(const clean of [[],[candidate]])assert.deepEqual(await run(clean),[first,[]],'only a theory of the episode sends it back');
- const [once,notes]=await run([repeat,candidate],[]);assert.equal(once,'A bolder idea, attempt 1');assert.equal(notes.length,1);assert.match(notes[0],/"id":"T1","of":"CLAIM-1".*"id":"C1"/);
+ assert.deepEqual(await run([]),[draft().script.story.theories[0].theory,[]]);
+ const [once,notes]=await run([repeat],[]);assert.equal(once,'A bolder idea, attempt 1');assert.equal(notes.length,1);assert.match(notes[0],/"id":"T1","of":"CLAIM-1".*change the words, not the idea/);
  const [twice,all]=await run([repeat],[repeat],[repeat]);assert.equal(twice,'A bolder idea, attempt 2');assert.equal(all.length,2);
  // A new version that fails its own checks must not cost the script that passed.
  await sandbox(async work=>{const d=draft();assert.equal(await withOwnTheories(d,{claims,work,ask:reader([repeat]).ask,again:async()=>{throw Error('Writing outline: too long')}}),d)});
 });
 test('what is left of the check is shown only beside the script it was made for',()=>sandbox(async f=>{
  const d=draft(),request={scriptApproval:true},{ask}=reader([repeat]);await noteTheories(f,d,claims,{ask,work:path.join(f,'writing')});
- assert.deepEqual(scriptReview(f,request,d).repeats,[repeat]);d.script.groups[1].vi='Bản khác';assert.equal(scriptReview(f,request,d).repeats,null);
+ assert.deepEqual(scriptReview(f,request,d).repeats,[repeat]);
+ // The allowance runs out during the next comparison.
+ const failing={ask:reader(new Error('used up')).ask,work:path.join(f,'other')};await noteTheories(f,d,claims,failing);assert.deepEqual(scriptReview(f,request,d).repeats,[repeat]);
+ d.script.groups[1].vi='Bản khác';assert.equal(scriptReview(f,request,d).repeats,null);
+ await noteTheories(f,d,claims,{...failing,ask:reader(new Error('used up')).ask});assert.equal(scriptReview(f,request,d).repeats,null,'nothing was ever found in these words');
 }));

@@ -40,12 +40,14 @@ Neither provider uses an API key, and Factory does not fall back to a paid API. 
 
 ## Approving the script
 
-A new episode stops at `SCRIPT_READY` once its script has passed every check. The dashboard then shows the whole script in Vietnamese. Below it stand the theory of the episode with its clues and sources, a warning when a second reader found that a source already says it, and the five theories that were weighed. **Dùng giả thuyết này** only fills in a request for you to read and send. Nothing is drawn, spoken or rendered before you approve it, so a change at this point costs only AI calls for the text.
+A new episode stops at `SCRIPT_READY` once its script has passed every check. The dashboard then opens with the [five theories](#open-episodes-and-their-theories) in Vietnamese. Each card names the clues with their sources, the reasoning that joins them, what does not fit and what would show it. The ones the script tells are ticked, with the minute and the spoken sentence. The full text is folded below, right above the approval. Nothing is drawn, spoken or rendered before you approve it, so a change at this point costs only AI calls for the text.
 
 | You | What happens |
 | --- | --- |
 | Approve | The dashboard runs `node studio/factory.mjs approve-script AUTO-V3-… <key>` and the episode goes on with artwork and voice. The key is the fingerprint of the words you were shown. If they have changed since, it is refused and the episode keeps waiting |
-| Ask for a change | A targeted revision, as at any other time. The episode stops here again with the new text |
+| Choose other theories | `node studio/factory.mjs rewrite AUTO-V3-… '{"draftHash":"…","picks":[0,2]}'`: the script is written again around exactly these, from the same evidence, and stops here again. The old draft and its writing steps move to `factory/revision-history/` |
+| **Tìm 5 giả thuyết khác** | `node studio/factory.mjs theories AUTO-V3-… '{"draftHash":"…"}'`: five new ones from the same evidence, asked to repeat none of those already shown. The script stays as it is; the earlier ones stay on the page and can still be chosen |
+| Ask for a change of words | A targeted revision, as at any other time. The episode stops here again with the new text |
 | Resume without approving | The episode stops here again and writes nothing new |
 
 The approval is kept in `factory/script-approval.json` and covers the title, the narration in both languages and the theories. If a later revision changes any of them, the episode waits for you again. Delivery notes, scenes and pictures can change without a new approval. Approving the script does not replace the review of the finished video. Episodes started before this step existed have no `scriptApproval` in `factory/request.json` and never stop here.
@@ -254,6 +256,8 @@ A freshness check does not extend the three days, and a source that no claim cit
 
 An episode of five minutes or more is written in parts by `studio/v3-chapters.mjs`. A shorter one keeps one writing call.
 
+The [theories](#open-episodes-and-their-theories) are settled before the first of these steps.
+
 1. **Outline:** one call fixes the title, story, key sentences, facts and length of each group, plus the places, cast and new pictures of each scene. The plan needs at least 95% of the words that fill the ordered minutes at Ryan's measured pace, 167 words a minute, and tells the first theory within the first quarter.
 2. **Chapters:** up to four calls write the narration at the same time, each from the full outline.
 3. **Joining:** one call reads the whole narration and smooths links, repetition and tone. It returns only changed groups. It may not add a number, lose a key sentence, or cut the text below 95% of the ordered length.
@@ -287,26 +291,36 @@ Text that only explains the work, such as source notes and reasons, has no pract
 
 ## Open episodes and their theories
 
-A new episode does not hand down a verdict. It tells verified facts as facts and offers labelled theories that follow from them: one or two in a 45-second pilot, two or three from five minutes, two to four from twelve. The last sentence leaves a question to the viewer. The writer returns the theories in `script.story.theories`:
+A new episode does not hand down a verdict. It tells verified facts as facts and offers labelled theories that follow from them: one or two in a 45-second pilot, two or three from five minutes, two to four from twelve. The last sentence leaves a question to the viewer. They are found first, by `studio/v3-theories.mjs`, and only then does anybody write.
+
+**Finding them.** One call does nothing but reason over the evidence ledger. A theory here answers a question that the public story leaves open about something that has already happened: why now, why this number, who needed it. A forecast, an if-then calculation or a summary does not count. The call returns five, best first, each with
+
+- three or four clues, which are ledger claims from at least two publishers, at least one of them a fact or context,
+- the reasoning from the clues to the theory, the strongest ordinary explanation, and what we would see if it were right,
+- two scores from 1 to 10: `surprise`, how far it goes beyond what a source or the official explanation already says, and `strength`, how well its clues carry it together.
+
+`checkFound()` refuses an answer that breaks one of these rules or is not in Vietnamese. A second reader then looks for clear faults: a claim that already says it, a mere forecast, a sentence that would fit any company, a missing step, a broken limit. It must quote the words. The finder then corrects a clue or sentence that says too much, and replaces an idea that has no way out, at most twice. No idea of a search is thrown away: the best five without a fault come first, and the others stand below them with their weak spot, so you can still choose one. If this reading fails, the five stay and the page says that nobody checked them.
+
+The five are kept in `factory/theories.json`, together with a fingerprint of the claims they were worked out from and the other ideas found so far (`earlier`). A resumed job uses them again.
+
+**Telling them.** The writer tells them from the top of the list, or exactly the ones you chose. It decides where and in which words, and returns that in `script.story.theories`; `settleTheories()` fills in the idea, its meaning and the clue texts from the list, whatever the writer returned for them:
 
 ```json
-{"id": "T1", "theory": "…", "vi": "…", "group": "G05", "quote": "exact spoken sentence",
- "clues": [{"claim": "CLAIM-3", "group": "G05", "vi": "…"}, {"claim": "CLAIM-8", "group": "G06", "vi": "…"}],
+{"id": "T1", "from": "C1", "group": "G05", "quote": "exact spoken sentence",
+ "clues": [{"claim": "CLAIM-3", "group": "G05"}, {"claim": "CLAIM-8", "group": "G06"}],
  "doubt": {"group": "G06", "quote": "exact spoken words", "vi": "…"}}
 ```
 
-`CLAIM-3` is the third entry of `claims` in `factory/evidence.json`. `validateTheories()` in `studio/v3-story.mjs` refuses a script before any voice or picture exists when a theory
+`C1` is the first theory of the list and `CLAIM-3` the third entry of `claims` in `factory/evidence.json`. From five minutes a script speaks every clue of each theory it tells. `validateTheories()` in `studio/v3-story.mjs` refuses a script before any voice or picture exists when a theory
 
 - is not presented with a word such as *theory*, *maybe*, *could* or *what if*,
 - has fewer than two different claims as clues, or none that is a confirmed fact,
 - names a claim that is not in the ledger, or a clue whose group does not cite the source of that claim,
 - comes without a spoken doubt,
 
-or when the last group does not end with a question. A beat title in the group of a theory must contain the word THEORY. These checks prove where a clue comes from. They cannot prove that an inference is good, so the Factory panel lists every theory in Vietnamese with its clues, sources and doubt for your review.
+or when the last group does not end with a question. A beat title in the group of a theory must contain the word THEORY. These checks prove where a clue comes from. They cannot prove that an inference is good, so the page shows the whole chain to you. All five stay in `script.story.candidates` with their reasoning; `used` holds the ID of the theory that tells it, or `null`.
 
-**Five candidates.** Before it writes a line, the writer drafts five theories and scores each twice from 1 to 10: `surprise`, how far it goes beyond what a single source already says, and `strength`, how well its clues support it. The episode tells the best by total. All five stay in `script.story.candidates` with their meaning and the reason in Vietnamese; `used` holds the ID of the theory that tells it, or `null`. `validateNewStory()` refuses a new script that does not list exactly five, that names a claim outside the ledger, or that leaves out a candidate with a higher total than one it tells.
-
-**Comparison with the sources.** A second reader then checks the theories in a call of its own (`studio/v3-script-review.mjs`). It reports a theory when one claim, or the words spoken right before it, already state the same idea, and it must quote those words exactly. While a theory of the episode is reported, the script goes back to the writer, at most twice. What is left is saved in `factory/theory-check.json` for the script page. If the comparison itself fails, the script goes on without it.
+**Comparison with the finished script.** The words of a script can still give a theory away, so a reader compares them once more (`studio/v3-script-review.mjs`). It reports a theory when one claim, or the words spoken right before it, already state the same idea, and it must quote those words exactly. In a 45-second episode the script then goes back to the writer, at most twice, to change the words and not the idea. What is left is saved in `factory/theory-check.json` for the script page. If the comparison itself fails, the script goes on without it.
 
 `limits` in `writingRules()` keeps theories about how a decision, rule, product, market or timing works. They may not accuse a named or identifiable person, company or group beyond what a cited source reports, target anyone for a protected trait, or concern medicine, vaccines, a rigged vote or a staged tragedy. On war, death, disaster, abuse and the safety of children only explanations raised by a cited source are used. YouTube removes content that targets someone through a harmful conspiracy theory ([harassment policy](https://support.google.com/youtube/answer/2802268?hl=en)) and conspiratorial claims about protected groups ([hate speech policy](https://support.google.com/youtube/answer/2801939?hl=en)). The second page wants the context in the video itself, which is why the label is spoken and shown.
 

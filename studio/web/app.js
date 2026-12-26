@@ -381,25 +381,43 @@ async function productionBoard(preferred,topic=null,created=null){
 const hasTheories=draft=>Array.isArray(draft?.script?.story?.theories)&&draft.script.story.theories.length>0;
 // Inferred from the news, not reported by it. Each theory therefore stands next
 // to the checked claims it rests on, their sources and the fact against it.
-function theoryPanel(theories,ledger,repeats){
- const text=x=>typeof x==='string'?x.trim():'',items=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==='object'):[];
- const sources=new Map(items(ledger?.sources).map(s=>[s.id,s]));
- const spoken=x=>text(x?.quote)?'<small class="original">“'+esc(text(x.quote))+'”'+(text(x.group)?' · '+esc(text(x.group)):'')+'</small>':'';
- const link=s=>{const name=text(s.publisher)||text(s.title)||text(s.id),url=text(s.url);return /^https:\/\//i.test(url)?ext(url,name):esc(name)};
+const said=x=>typeof x==='string'?x.trim():'',listed=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==='object'):[];
+// The readers of a theory may name a claim by its number, which says nothing here.
+const remark=(head,text)=>'<p class="overlap"><b>'+head+'</b><br>'+esc(String(text??'').replace(/CLAIM-\d+/g,'một nguồn'))+'</p>';
+const repeated=(repeats,id)=>{const r=repeats?.find(x=>x.id===id);return r?remark(r.of==='before'?'Câu ngay trước đã nói ý này':'Một nguồn đã nói sẵn ý này',r.vi):''};
+const scores=t=>Number.isFinite(t.surprise)?'<small>Bất ngờ '+esc(t.surprise)+'/10 · Manh mối '+esc(t.strength)+'/10</small>':'';
+// The idea first, then the chain that leads to it: the clues with their sources,
+// the reasoning, what speaks against it and what would show it.
+function theoryCard(t,ledger,head,notes=''){
+ const sources=new Map(listed(ledger?.sources).map(s=>[s.id,s]));
+ const link=s=>{
+  const name=said(s.publisher)||said(s.title)||said(s.id),url=said(s.url),day=/^(\d{4})-(\d\d)-(\d\d)$/.exec(said(s.publicationDate));
+  return (/^https:\/\//i.test(url)?ext(url,name):esc(name))+(day?' '+Number(day[3])+'/'+Number(day[2])+'/'+day[1]:'');
+ };
  const clue=c=>{
   // CLAIM-3 is the third claim of the ledger.
-  const claim=ledger?.claims?.[/^CLAIM-(\d+)$/.exec(text(c.claim))?.[1]-1],from=(Array.isArray(claim?.sourceIds)?claim.sourceIds:[]).map(id=>sources.get(id)).filter(Boolean).map(link).join(' · ');
-  return '<li>'+esc(text(c.vi)||text(claim?.text)||'—')+(claim?.kind==='attributed-claim'?' <span class="tag">phát biểu của một bên</span>':'')+
-   '<br><small>'+(text(c.group)?esc(text(c.group))+' · ':'')+(from?'Nguồn: '+from:ledger?'Chưa tìm thấy nguồn':'Nguồn sẽ hiện ở bản chờ duyệt')+'</small></li>';
+  const claim=ledger?.claims?.[/^CLAIM-(\d+)$/.exec(said(c.claim))?.[1]-1],from=(Array.isArray(claim?.sourceIds)?claim.sourceIds:[]).map(id=>sources.get(id)).filter(Boolean).map(link).join(' · ');
+  return '<li>'+esc(said(c.vi)||said(claim?.text)||'—')+(claim?.kind==='attributed-claim'?' <span class="tag">phát biểu của một bên</span>':'')+'<br><small>'+(from?'Nguồn: '+from:ledger?'Chưa tìm thấy nguồn':'Nguồn sẽ hiện ở bản chờ duyệt')+'</small></li>';
  };
- const blocks=items(theories).map(t=>'<article class="daily-item"><h3>'+esc(text(t.vi)||text(t.theory)||'Chưa có phần tiếng Việt')+'</h3>'+spoken(t)+repeated(repeats,t.id)+
-  '<h4>Dựa trên</h4>'+(items(t.clues).length?'<ol>'+items(t.clues).map(clue).join('')+'</ol>':'<p>Chưa nêu dấu hiệu nào.</p>')+
-  '<h4>Điều chưa khớp</h4><p>'+esc(text(t.doubt?.vi)||'Chưa nêu.')+spoken(t.doubt)+'</p></article>').join('');
- return blocks?'<div class="panel" id="factory-theories">'+title('Giả thuyết trong video','Đây là giả thuyết suy ra từ tin thật, không phải kết luận. Kiểm tra từng giả thuyết trước khi duyệt.')+(repeats===null?'<p class="overlap">Studio chưa so được các giả thuyết với nguồn. Bạn xem kỹ phần này.</p>':'')+'<div class="daily-grid expanded">'+blocks+'</div></div>':'';
+ const idea=said(t.vi)||said(t.theory)||'Chưa có phần tiếng Việt',part=(label,text)=>text?'<h4>'+label+'</h4><p>'+esc(text)+'</p>':'';
+ return '<article class="idea"><div class="idea-head">'+head+scores(t)+'</div>'+(said(t.name)?'<h3>'+esc(t.name)+'</h3><p class="claim">'+esc(idea)+'</p>':'<h3 class="claim">'+esc(idea)+'</h3>')+notes+
+  '<div class="chain"><div><h4>Suy ra từ</h4>'+(listed(t.clues).length?'<ol>'+listed(t.clues).map(clue).join('')+'</ol>':'<p>Chưa nêu dấu hiệu nào.</p>')+'</div>'+
+  '<div>'+part('Suy luận',said(t.why)||said(t.reason))+part('Điều chưa khớp',said(t.doubt)||said(t.doubt?.vi)||'Chưa nêu.')+part('Nếu đúng sẽ thấy',said(t.sign))+'</div></div></article>';
 }
-// A second reader compares each theory with the sources and the words before it.
-// It may name a claim by its number, which says nothing to the reader of the page.
-const repeated=(repeats,id)=>{const r=repeats?.find(x=>x.id===id);return r?'<p class="overlap"><b>'+(r.of==='before'?'Câu ngay trước đã nói ý này':'Một nguồn đã nói sẵn ý này')+'</b><br>'+esc(String(r.vi??'').replace(/CLAIM-\d+/g,'một nguồn'))+'</p>':''};
+// What a script tells, with the reasoning that is kept beside its candidates.
+const toldTheories=story=>listed(story?.theories).map(t=>({...listed(story.candidates).find(c=>c.used===t.id),...t}));
+function spokenAt(groups,t,seconds){
+ const at=listed(groups).findIndex(g=>g.id===t.group);if(at<0||!seconds)return '';
+ const count=x=>x.split(/\s+/).filter(Boolean).length,sum=list=>list.reduce((n,g)=>n+count(g.en),0);
+ return ', khoảng phút '+clock(seconds*(sum(groups.slice(0,at))+count(groups[at].en.slice(0,Math.max(0,groups[at].en.indexOf(t.quote)))))/sum(groups));
+}
+const toldNote=(t,repeats)=>(said(t.quote)?'<small class="original" lang="en">“'+esc(said(t.quote))+'”</small>':'')+repeated(repeats,t.id);
+const toldCards=(draft,ledger,repeats,seconds)=>toldTheories(draft?.script?.story).map(t=>theoryCard(t,ledger,'<span class="tag theory">Đang kể'+esc(spokenAt(draft.script.groups,t,seconds))+'</span>',toldNote(t,repeats))).join('');
+// Beside a finished video, or while the script is still being written.
+function theoryPanel(draft,ledger,found){
+ const cards=toldCards(draft,ledger,undefined,0)||(!draft&&found?found.found.map((t,i)=>theoryCard(t,ledger,'<span class="tag">Ý '+(i+1)+'</span>')).join(''):'');
+ return cards?'<div class="panel" id="factory-theories">'+title(draft?'Giả thuyết trong video':'Giả thuyết Studio vừa suy ra',draft?'Đây là giả thuyết suy ra từ tin thật, không phải kết luận. Kiểm tra từng giả thuyết trước khi duyệt.':'Studio đang viết kịch bản quanh các ý đầu danh sách. Viết xong, bạn vẫn đổi được.')+cards+'</div>':'';
+}
 const openingList=list=>(Array.isArray(list)?list:[]).map(o=>'<li><b>'+esc(o?.score)+'/10</b> · '+esc(o?.vi||o?.line)+(o?.vi?'<small class="original">'+esc(o.line)+'</small>':'<br>')+'<small>'+esc(o?.reason)+'</small></li>').join('');
 // The stop between writing and making: the whole episode in Vietnamese, then one
 // decision. The English beside it is what Ryan will say.
@@ -412,33 +430,69 @@ function scriptPage(d){
  for(const id of d.lastRevision?.changed?.groups??[])mark(id,'Vừa sửa','new');
  const parts=new Map((story?.phases??[]).map(p=>[p.group,partNames[p.kind]]));
  const lines=groups.map(g=>(parts.get(g.id)?'<h3>'+parts.get(g.id)+'</h3>':'')+'<article><div><small>'+esc(g.id)+'</small>'+[...marks.get(g.id)??[]].map(([label,key])=>'<span class="tag '+key+'">'+label+'</span>').join('')+'</div><p>'+esc(g.vi)+'</p><p lang="en">'+esc(g.en)+'</p></article>').join('');
- const ideas=(story?.candidates??[]).map((c,i)=>'<article><div><h3>'+(i+1)+'. '+esc(c.vi)+'</h3><small class="original">'+esc(c.theory)+'</small><p>'+esc(c.reason)+'</p>'+repeated(w.repeats,'C'+(i+1))+'</div><div><p>Bất ngờ <strong>'+esc(c.surprise)+'/10</strong></p><p>Manh mối <strong>'+esc(c.strength)+'/10</strong></p>'+(c.used?'<span class="tag theory">Đang dùng</span>':'<button type="button" data-idea="'+i+'">Dùng giả thuyết này</button>')+'</div></article>').join('');
- const openings=openingList(story?.openings);
+ const openings=openingList(story?.openings),told=toldTheories(story);
  return '<section class="panel"><span class="tag script">Chờ bạn duyệt kịch bản</span><h2 class="script-title">'+esc(draft.titleVi||draft.title)+'</h2>'+(draft.titleVi?'<small class="original">'+esc(draft.title)+'</small>':'')+
-  '<p>Khoảng '+esc(duration(w.seconds))+' · '+esc(w.words)+' từ tiếng Anh · '+(w.pictures?esc(w.pictures)+' hình mới cần vẽ':'không cần vẽ hình mới')+'</p><p class="muted">Studio đã viết xong và đang chờ bạn. Chưa vẽ hình, đọc giọng hay dựng video.</p><button type="button" id="script-down">Tới phần duyệt</button> </section>'+
-  '<section class="panel script">'+title('Kịch bản tiếng Việt','Dòng tiếng Anh chữ nhỏ là câu Ryan sẽ đọc.')+lines+'</section>'+
-  theoryPanel(story?.theories,d.evidence,w.repeats)+
-  (ideas?'<section class="panel ideas">'+title(story.candidates.length+' giả thuyết đã cân nhắc','Bất ngờ: ý đi xa hơn điều nguồn đã nói. Manh mối: các dữ kiện đỡ được ý đó tới đâu.')+ideas+(openings?'<details><summary>Các câu mở đầu đã cân nhắc</summary><ol>'+openings+'</ol></details>':'')+'</section>':'')+
+  '<p>Khoảng '+esc(duration(w.seconds))+' · '+esc(w.words)+' từ tiếng Anh · '+(w.pictures?esc(w.pictures)+' hình mới cần vẽ':'không cần vẽ hình mới')+'</p><p class="muted">Chưa vẽ hình, đọc giọng hay dựng video. Bạn xem các giả thuyết là đủ để quyết định, phần chữ đầy đủ gập ở dưới.</p><button type="button" id="script-down">Tới phần duyệt</button></section>'+
+  theoryChoice(d,off)+
+  '<details class="panel script"><summary>Đọc toàn bộ kịch bản · '+groups.length+' đoạn</summary><p class="muted">Dòng tiếng Anh chữ nhỏ là câu Ryan sẽ đọc.</p>'+lines+(openings?'<h3>Các câu mở đầu đã cân nhắc</h3><ol>'+openings+'</ol>':'')+'</details>'+
   '<section class="panel" id="script-decision">'+title('Duyệt kịch bản','Duyệt xong, Studio '+(w.pictures?'vẽ '+w.pictures+' hình mới, ':'')+'đọc giọng Ryan và dựng video 1080p. Video xong vẫn chờ bạn xem lại.')+
+  (told.length?'<p>Kịch bản này kể '+told.length+' giả thuyết:</p><ol>'+told.map(t=>'<li>'+esc(said(t.name)||said(t.vi)||said(t.theory))+'</li>').join('')+'</ol>'+(w.repeats===null?'<p class="overlap">Studio chưa so được '+told.length+' giả thuyết này với nguồn. Bạn xem kỹ trước khi duyệt.</p>':''):'')+
   '<button type="button" class="primary" id="script-approve" '+off+'>Duyệt kịch bản, bắt đầu vẽ hình và đọc giọng</button>'+(off?' <small>Đang có tác vụ chạy. Đợi xong rồi duyệt.</small>':'')+'<p class="ask-error" id="script-error" role="alert" hidden></p>'+
-  '<h3 class="script-rewrite">Muốn đổi chỗ nào?</h3><p class="muted">Studio chỉ viết lại phần bạn nêu rồi dừng cho bạn đọc lại. Bước này chưa vẽ hình hay đọc giọng.</p>'+(d.lastRevision?'<p>Lần sửa gần nhất: '+esc(d.lastRevision.explanation)+'</p>':'')+
+  '<h3 class="script-rewrite">Muốn sửa câu chữ?</h3><p class="muted">Studio chỉ viết lại phần bạn nêu rồi dừng cho bạn đọc lại. Bước này chưa vẽ hình hay đọc giọng.</p>'+(d.lastRevision?'<p>Lần sửa gần nhất: '+esc(d.lastRevision.explanation)+'</p>':'')+
   '<form id="factory-revision" class="form"><label>Yêu cầu viết lại<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Câu mở đầu mạnh hơn, bớt một câu đùa ở G03, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+off+'>Viết lại theo yêu cầu</button></form></section>';
 }
+// The theories decide whether an episode is worth making, so they come first. The
+// boxes count through the five, then through those of earlier searches.
+function theoryChoice(d,off){
+ const {draft,scriptReview:w,theories:list,evidence}=d,told=toldTheories(draft.script.story),own=new Map(told.map(t=>[t.theory,t]));
+ const now=toldCards(draft,evidence,w.repeats,w.seconds);
+ // An older dashboard process knows neither the list nor the two commands.
+ const more=list===undefined?'':'<button type="button" id="theory-more" '+off+'>'+(list?'Tìm 5 giả thuyết khác':'Tìm 5 giả thuyết sâu hơn')+'</button>';
+ const tail='<p class="ask-error" id="theory-error" role="alert" hidden></p>';
+ const head=(n,text)=>'<section class="panel ideas" id="factory-theories">'+title(n+' giả thuyết và nơi suy ra',text);
+ if(!list)return now||more?head(told.length,'Mỗi ý ghép từ các tin có nguồn, chưa ai chứng minh. Bấm tên nguồn để kiểm tra.')+now+(more?'<div class="actions">'+more+'<small>Studio suy luận lại từ các nguồn đã có. Kịch bản giữ nguyên cho tới khi bạn chọn.</small></div>'+tail:'')+'</section>':'';
+ const card=(t,i)=>{
+  const mine=own.get(t.theory),name=said(t.name)||said(t.vi);
+  return theoryCard(t,evidence,'<div><label class="check"><input type="checkbox" data-pick="'+i+'" data-name="'+esc(name)+'" aria-label="Chọn để kể: '+esc(name)+'" '+(mine?'checked':'')+' '+off+'>Chọn để kể</label>'+(mine?'<span class="tag theory">Đang kể'+esc(spokenAt(draft.script.groups,mine,w.seconds))+'</span>':'')+'</div>',(mine?toldNote(mine,w.repeats):'')+(t.fault?remark('Chỗ yếu của ý này',t.fault):''));
+ };
+ const all=[...list.found,...list.earlier],known=new Set(all.map(t=>t.theory)),others=told.filter(t=>!known.has(t.theory)),[least,most]=list.choose,five=list.found.length;
+ return head(five,'Mỗi ý ghép từ các tin có nguồn, chưa ai chứng minh. Chọn '+least+' đến '+most+' ý cho tập này; bấm tên nguồn để kiểm tra.')+
+  (list.checked===false?'<p class="overlap">Studio chưa soát lại được danh sách này. Bạn xem kỹ phần suy luận.</p>':'')+
+  list.found.map(card).join('')+
+  '<div class="actions"><button type="button" class="primary" id="theory-rewrite" disabled>Viết lại kịch bản</button>'+more+'</div><p class="muted" id="theory-hint" aria-live="polite"></p>'+tail+
+  (list.earlier.length?'<details><summary>'+list.earlier.length+' giả thuyết khác đã tìm ra</summary>'+list.earlier.map((t,i)=>card(t,five+i)).join('')+'</details>':'')+
+  (others.length?'<details><summary>Kịch bản hiện tại đang kể '+others.length+' giả thuyết khác</summary>'+toldCards({script:{groups:draft.script.groups,story:{theories:draft.script.story.theories.filter(t=>!known.has(t.theory)),candidates:draft.script.story.candidates}}},evidence,w.repeats,w.seconds)+'</details>':'')+'</section>';
+}
 function bindScript(d){
- const refused=m=>{const box=$('script-error');box.textContent=m;box.hidden=!m};
+ const tell=id=>m=>{const box=$(id);box.textContent=m;box.hidden=!m},refused=tell('script-error'),wrong=tell('theory-error');
+ const start=async(url,value)=>{const x=await post(url,{id:d.id,...value});watchJob(x.job.id)};
  bind('script-down',()=>$('script-decision').scrollIntoView({block:'start'}));
  bind('script-approve',async e=>{
   const button=e.currentTarget;refused('');button.disabled=true;
-  try{const x=await post('/api/factory/approve-script',{id:d.id,key:d.scriptReview.key,confirmed:true});watchJob(x.job.id)}
+  try{await start('/api/factory/approve-script',{key:d.scriptReview.key,confirmed:true})}
   catch(err){button.disabled=false;throw err}
   await productionBoard(d.id);
  },refused);
- // Fills in the request only; the user reads it and sends it.
- document.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{
-  const i=Number(b.dataset.idea),field=$('factory-revision').elements.feedback,start='Đổi giả thuyết chính sang ';
-  field.value=[...field.value.split('\n').filter(x=>x.trim()&&!x.startsWith(start)),start+'giả thuyết số '+(i+1)+': “'+d.draft.script.story.candidates[i].vi+'” Viết lại manh mối, điều chưa khớp, câu mở đầu và câu hỏi cuối cho khớp.'].join('\n');
-  field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
- });
+ bind('theory-more',async e=>{
+  const button=e.currentTarget;wrong('');button.disabled=true;
+  try{await start('/api/factory/theories',{draftHash:d.draftHash})}
+  catch(err){button.disabled=false;throw err}
+  await productionBoard(d.id);
+ },wrong);
+ const again=$('theory-rewrite'),boxes=[...document.querySelectorAll('[data-pick]')];
+ if(!again)return refused;
+ const [least,most]=d.theories.choose,chosen=()=>boxes.filter(b=>b.checked);
+ const update=()=>{
+  const n=chosen().length,same=n>0&&boxes.every(b=>b.checked===b.defaultChecked);
+  again.disabled=isRunning()||same||n<least||n>most;
+  again.textContent=n?'Viết lại kịch bản với '+n+' giả thuyết đã chọn':'Viết lại kịch bản';
+  $('theory-hint').textContent=isRunning()?'Đang có tác vụ chạy. Đợi xong rồi chọn.':same?'Kịch bản đang kể đúng các ý này. Đổi lựa chọn nếu muốn viết lại.':!n?'Kịch bản hiện tại kể các ý khác. Chọn '+least+' đến '+most+' ý ở trên để Studio viết lại.':n<least?'Chọn thêm '+(least-n)+' ý nữa.':n>most?'Bỏ bớt '+(n-most)+' ý; tập này kể nhiều nhất '+most+'.':'Studio viết lại từ các nguồn đã có rồi dừng cho bạn duyệt. Chưa vẽ hình hay đọc giọng.';
+ };
+ boxes.forEach(b=>b.onchange=update);update();
+ bind('theory-rewrite',()=>askDialog({title:'Viết lại kịch bản?',name:d.draft.titleVi||d.draft.title,
+  rows:[['Sẽ kể',chosen().map(b=>b.dataset.name).join(' · ')],['Bản hiện tại','Bị thay bằng bản mới'],['Sau đó','Dừng lại cho bạn duyệt']],
+  yes:'Viết lại',no:'Giữ bản này',busy:'Đang bắt đầu…',icon:'pen',
+  run:async()=>{await start('/api/factory/rewrite',{draftHash:d.draftHash,picks:chosen().map(b=>Number(b.dataset.pick))});await productionBoard(d.id)}}),wrong);
  return refused;
 }
 function factoryPage(){
@@ -474,12 +528,12 @@ function factoryPage(){
  }
  const refused=waiting?bindScript(d):notice;
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});watchJob(x.job.id);await productionBoard(d.id)});
- if(d.timings?.length)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
+ if(d.timings?.length&&!waiting)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
  const story=draft?.script?.story;
  // The ledger is part of a review; a draft without one carries it beside itself.
- if(!waiting)area.insertAdjacentHTML('beforeend',theoryPanel(story?.theories,r?.evidence??d.evidence));
+ if(!waiting)area.insertAdjacentHTML('beforeend',theoryPanel(draft,r?.evidence??d.evidence,d.theories));
  if(!waiting&&story&&Array.isArray(story.phases)){
   const time=t=>t==null?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
   const report=qa?.story;
@@ -495,7 +549,7 @@ function factoryPage(){
  if(qa?.story?.warnings?.length){
   area.insertAdjacentHTML('beforeend','<div class="panel"><h3>Gợi ý trước khi duyệt</h3><ul>'+qa.story.warnings.map(w=>'<li>'+esc(w.at)+'s · '+esc(w.message)+'</li>').join('')+'</ul></div>');
  }
- if(qa){
+ if(qa&&!(waiting&&!qa.blocking)){
   const findings=(qa.issues??[]).map(x=>'<li><strong>'+esc(x.scene)+' · '+esc(x.beat)+' · '+esc(x.at)+'s</strong> — '+esc(x.message)+'</li>').join('');
   const label=qa.blocking?'Cần sửa trước khi render':qa.stage==='storyboard'?'Đã kiểm tra '+qa.shotCount+' cảnh nhỏ':'Đang kiểm tra';
   const excerpts=[['Mở bài',qa.hook],[hasTheories(draft)?'Điều đã rõ, điều còn mở':'Câu trả lời',qa.answer]].filter(([,v])=>v).map(([name,v])=>'<p><b>'+name+' · '+esc(v.group)+'</b><br>'+esc(v.quote)+'</p>').join('');
@@ -506,7 +560,7 @@ function factoryPage(){
    '<small>Đánh giá dựa trên kịch bản, thời điểm lời đọc và bố cục dự kiến. Hãy kiểm tra lại bản xem trước.</small></div>');
  }
  if(d.request.engineVersion!==3)area.insertAdjacentHTML('beforeend','<div class="panel">Tập này làm bằng bản V2. Mở nhánh V2 để làm tiếp; V3 không ghi đè lên nó.</div>');
- if(draft){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Nghiên cứu và nguồn</h2><p>'+esc(draft.summary)+'</p>'+draft.coverage.map(c=>'<div class="fixed">'+esc(c.platform)+'<strong>'+esc(c.status)+'</strong></div><small>'+esc(c.note)+'</small>').join('')+'<h3>Nguồn đã dùng</h3>'+draft.sources.map(s=>'<p>'+ext(s.url,s.title)+'<br><small>'+esc(s.id)+' · '+esc(s.publisher)+(s.originDomain&&s.originDomain!==s.publisherDomain?' · Tin gốc '+esc(s.originDomain):'')+' · Đăng '+esc(s.publicationDate||'—')+' · Sự kiện '+esc(s.eventDate)+' · '+esc(s.verification?.status)+' · '+esc(s.note)+'</small></p>').join('')+'<h3>Bài học từ kênh khác</h3>'+draft.lessons.map(l=>'<p>'+esc(l.lesson)+'<br><small>'+esc(l.limit)+'</small></p>').join('')+'</div><div class="panel">'+(waiting?'':'<h2>Kịch bản Việt – Anh</h2>'+draft.script.groups.map(g=>'<details><summary>'+esc(g.id)+' — '+esc(g.en.slice(0,90))+'</summary><div class="row"><p>'+esc(g.vi)+'</p><p>'+esc(g.en)+'</p></div><small>'+esc(g.direction)+' · Nguồn: '+g.sourceIds.map(id=>{const a=draft.sources.find(s=>s.id===id);return a?ext(a.url,id+' · '+a.publisher):esc(id)}).join(', ')+'</small></details>').join(''))+'<h3>Tiêu đề, mô tả, ý tưởng thumbnail</h3><p>'+esc(draft.title)+(d.draft?.titleVi?'<span class="vi">'+esc(d.draft.titleVi)+'</span>':'')+'</p><p>'+esc(draft.description)+'</p><p>'+esc(draft.thumbnailConcept)+'</p></div>')}
+ if(draft){area.insertAdjacentHTML('beforeend',(waiting?'<details class="panel script"><summary>Nghiên cứu và '+draft.sources.length+' nguồn</summary>':'<div class="panel"><h2>Nghiên cứu và nguồn</h2>')+'<p>'+esc(draft.summary)+'</p>'+draft.coverage.map(c=>'<div class="fixed">'+esc(c.platform)+'<strong>'+esc(c.status)+'</strong></div><small>'+esc(c.note)+'</small>').join('')+'<h3>Nguồn đã dùng</h3>'+draft.sources.map(s=>'<p>'+ext(s.url,s.title)+'<br><small>'+esc(s.id)+' · '+esc(s.publisher)+(s.originDomain&&s.originDomain!==s.publisherDomain?' · Tin gốc '+esc(s.originDomain):'')+' · Đăng '+esc(s.publicationDate||'—')+' · Sự kiện '+esc(s.eventDate)+' · '+esc(s.verification?.status)+' · '+esc(s.note)+'</small></p>').join('')+'<h3>Bài học từ kênh khác</h3>'+draft.lessons.map(l=>'<p>'+esc(l.lesson)+'<br><small>'+esc(l.limit)+'</small></p>').join('')+(waiting?'</details>':'</div>')+'<div class="panel">'+(waiting?'':'<h2>Kịch bản Việt – Anh</h2>'+draft.script.groups.map(g=>'<details><summary>'+esc(g.id)+' — '+esc(g.en.slice(0,90))+'</summary><div class="row"><p>'+esc(g.vi)+'</p><p>'+esc(g.en)+'</p></div><small>'+esc(g.direction)+' · Nguồn: '+g.sourceIds.map(id=>{const a=draft.sources.find(s=>s.id===id);return a?ext(a.url,id+' · '+a.publisher):esc(id)}).join(', ')+'</small></details>').join(''))+'<h3>Tiêu đề, mô tả, ý tưởng thumbnail</h3><p>'+esc(draft.title)+(d.draft?.titleVi?'<span class="vi">'+esc(d.draft.titleVi)+'</span>':'')+'</p><p>'+esc(draft.description)+'</p><p>'+esc(draft.thumbnailConcept)+'</p></div>')}
  if(r){
   const motion=r.motionReport; if(motion)area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Kiểm tra chuyển động</h2><div class="fixed">Hành động có ý nghĩa <strong>'+esc(motion.semanticActions)+'</strong></div><div class="fixed">Số nhịp hình <strong>'+esc(motion.beatCount)+'</strong></div><div class="fixed">Đứng yên lâu nhất <strong>'+esc((motion.maxStaticFrames/30).toFixed(2))+'s</strong></div><p class="muted">Số liệu theo kế hoạch dựng và kiểm tra giải mã. Hãy xem video để đánh giá phần nghệ thuật.</p><details><summary>Số liệu lời đọc và hình đã render</summary><pre>'+esc(JSON.stringify({speech:r.speechQA,render:r.renderQA},null,2))+'</pre></details></div>');
   const warnings=(motion?.beats??[]).flatMap(b=>(b.layoutWarnings??[]).map(message=>b.scene+' / '+b.beat+' — '+message));

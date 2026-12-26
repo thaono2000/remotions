@@ -7,7 +7,7 @@ const SWAP_MAX_GB=20,DISK_MIN_GB=10;
 const out=(cmd,args)=>{const r=spawnSync(cmd,args,{encoding:'utf8',timeout:3000,maxBuffer:16*2**20});return r.status===0?r.stdout:''};
 const RUNNING=[
  ['ComfyUI',/python\S* (\S*\/)?main\.py .*--listen/],
- ['V3 Factory',/node\S* (\S*\/)?factory\.mjs (start|resume|revise)\b/],
+ ['V3 Factory',/node\S* (\S*\/)?factory\.mjs (resume|revise|approve-script)\b/],
  ['thu giọng Ryan',/\/voice\.py\b|studio\/\.venv\/bin\/python/],
  ['Whisper',/factory-align\.py/],
  ['render video',/remotion\S* render\b|\/v3-paint\.mjs/]
@@ -15,8 +15,8 @@ const RUNNING=[
 // Free memory (%) a job needs to start, or null when it is light.
 export function memoryNeed([script='',cmd='']=[],config={}){
  const name=script.split('/').at(-1);
- // Approving copies the finished video and renders nothing.
- if(name==='factory.mjs')return cmd==='produce'?null:config.imageProvider==='gpt'?45:50;
+ // A new episode stops at its script, and producing copies the finished video.
+ if(name==='factory.mjs')return ['start','produce'].includes(cmd)?null:config.imageProvider==='gpt'?45:50;
  if(name==='smoke.mjs')return 20;
  if(name==='cli.mjs')return cmd==='voice'?50:['stills','beats','scene','preview','final'].includes(cmd)?20:null;
  return null;

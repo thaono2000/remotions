@@ -34,10 +34,18 @@ export function applyRevision(d,patch,catalog,claims=null){
   insist(own.category!=='character-cutout'||who(own.referenceId)!==own.identity||who(referenceId)===own.identity,'A pose needs a picture of the same person as its reference: '+a.id);
   Object.assign(own,{prompt,referenceId});changed.assets.push(a.id)}
  for(const a of patch.addAssets??[]){insist(!assetMap.has(a.id)&&!catalog.some(x=>x.id===a.id),'New asset ID collides');next.assets.push(a);assetMap.set(a.id,a);changed.assets.push(a.id)}
- if(patch.metadata){only(patch.metadata,['title','summary','description','thumbnailConcept']);for(const [k,v] of Object.entries(patch.metadata)){next[k]=v;changed.metadata.push(k)}}
+ if(patch.metadata){
+  only(patch.metadata,['title','titleVi','summary','description','thumbnailConcept']);for(const [k,v] of Object.entries(patch.metadata)){next[k]=v;changed.metadata.push(k)}
+  const own=patch.metadata.titleVi;insist(own===undefined||typeof own==='string'&&own.trim()&&own.length<=300,'titleVi is the title in one Vietnamese line');
+  // The old meaning would describe another title.
+  if(own===undefined&&next.title!==d.title)delete next.titleVi;
+ }
  if(patch.story!==undefined){
   insist(d.script.story&&patch.story?.phases?.length===d.script.story.phases.length,'Keep existing story structure');
-  next.script.story=patch.story;
+  // The ideas that were weighed stay on the review page unless the patch brings
+  // new ones. A theory that is gone or tells something else is no longer used.
+  const {openings,candidates,theories=[]}=d.script.story,kept=id=>theories.some(t=>t.id===id&&patch.story.theories?.some(n=>n.id===id&&n.theory===t.theory));
+  next.script.story={...(openings&&{openings}),...(candidates&&{candidates:candidates.map(c=>({...c,used:kept(c.used)?c.used:null}))}),...patch.story};
   changed.metadata.push('story');
  }
  if(d.plans)next.scenes=placeholders(next.plans,next.script.story);

@@ -130,8 +130,8 @@ nav button>span{width:1.1em;text-align:center}
 .danger{color:var(--rose);background:transparent}
 button.danger:hover:not(:disabled){border-color:var(--rose)}
 .disk{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
-.tag.review,.tag.publish{display:inline-block;color:var(--gold);border-color:#7d6637}
-.tag.running{color:var(--sky);border-color:#356380}
+.tag:is(.script,.review,.publish,.theory){display:inline-block;color:var(--gold);border-color:#7d6637}
+.tag:is(.running,.new){color:var(--sky);border-color:#356380}
 .tag.stopped{color:var(--rose);border-color:#7d4640}
 .tag.posted{color:var(--green);border-color:#2f6d5c}
 .why{margin:8px 0 0;color:var(--rose);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -164,6 +164,24 @@ button.danger:hover:not(:disabled){border-color:var(--rose)}
 .overlap,.ask-warning{margin:10px 0;padding:10px 12px;border:1px solid #7d6637;border-left:3px solid var(--gold);border-radius:6px;background:#2b2618;color:#ffe1aa;font-size:14px}
 .overlap p{margin:4px 0}
 .overlap small{color:#d9c79b}
+
+/* The script in Vietnamese, read before anything is made */
+.script-title{margin:12px 0 4px;font-size:25px;line-height:1.35}
+.script h3{margin:26px 0 10px;color:var(--sky);font-size:13px}
+.script article,.ideas article{display:grid;gap:20px;padding:16px 0;border-top:1px solid var(--line)}
+.script article{grid-template-columns:100px minmax(0,3fr) minmax(0,2fr)}
+.script article p{margin:0;font-size:17px;line-height:1.7}
+.script article [lang=en]{font-size:14px;line-height:1.6;color:var(--muted)}
+.script article .tag{display:block;width:fit-content;margin-top:6px}
+.ideas article{grid-template-columns:minmax(0,1fr) auto}
+.ideas article p{margin:6px 0 0}
+.ideas article>div:last-child{min-width:172px}
+.ideas article :is(.tag,button){margin-top:10px}
+.script-rewrite{margin-top:26px}
+@media(max-width:800px){
+ .script article,.ideas article{grid-template-columns:minmax(0,1fr);gap:8px}
+ .script article .tag{display:inline-block;margin:0 0 0 8px}
+}
 
 /* The Studio's confirm box */
 body:has(dialog.ask[open]){overflow:hidden}

@@ -6,7 +6,7 @@ import {safeId} from './core.mjs';
 
 // Wall-clock record of each run. It is a report for people: no check reads it,
 // it is not part of the review, and a failure to write it never stops a job.
-const fileOf=folder=>path.join(folder,'timings.json'),ended=['REVIEW_READY','COMPLETED','BLOCKED'];
+const fileOf=folder=>path.join(folder,'timings.json'),ended=['SCRIPT_READY','REVIEW_READY','COMPLETED','BLOCKED'];
 export function readTimings(folder){
  try{const x=JSON.parse(fs.readFileSync(fileOf(folder),'utf8'));return Array.isArray(x.runs)?x.runs:[]}catch{return []}
 }

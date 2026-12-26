@@ -18,9 +18,10 @@ const phases=['hook','conflict','setup','explanation','escalation','twist','payo
 const quotes={setup:{group:'G02',quote:'the paper needs its own suitcase'},decision:{group:'G07',quote:'Nora keeps the box at home'},payoff:{group:'G08',quote:'the suitcase was the cargo all along'}};
 const theory=(id,group,quote,doubt)=>({id,theory:'The paper matters more than the box',vi:'Giấy tờ quan trọng hơn cái hộp',group,quote,clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,group,vi:'Manh mối thứ nhất'})),doubt:{group,quote:doubt,vi:'Điều này chưa khớp'}});
 const theories=[theory('T1','G04','maybe the paper is the real cargo','nobody has shown that paper'),theory('T2','G05','what if the clerk gains from waiting','the clerk is paid the same')];
-const outline=()=>({title:'Fixture',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
- story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories:structuredClone(theories),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,score:9-i/2,reason:'Lý do'}))},
- groups:ids.map(id=>({id,words:90,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
+const candidates=()=>[[8,8,'T1'],[8,7,'T2'],[7,7],[6,5],[1,9]].map(([surprise,strength,used=null],i)=>({theory:'Idea number '+(i+1),vi:'Một cách giải thích',claims:['CLAIM-1','CLAIM-2'],surprise,strength,reason:'Hai manh mối khớp nhau',used}));
+const outline=()=>({title:'Fixture',titleVi:'Ai ký cho cái hộp?',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
+ story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories:structuredClone(theories),candidates:candidates(),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
+ groups:ids.map((id,i)=>({id,words:i<3?90:106,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
  assets:[{id:'bg_unused',category:'background',referenceId:'bg_room_1',prompt:'An empty hall'}],
  scenes:ids.map((id,i)=>({id:'SC0'+(i+1),groups:[id],backgrounds:[places[i],places[i+1]],cast:[{role:'host',assets:['host_idle']},{role:'nora',assets:['nora_idle']}],props:[],staging:'A room'}))});
 // Six numbered sentences of about fifteen words; every beat gets one of them.
@@ -42,7 +43,8 @@ const beats=(id,[a,b])=>{
 };
 const scene=s=>({id:s.id,groups:s.groups.map(id=>({id,beats:beats(id,s.backgrounds)}))});
 const asked=prompt=>[...outline().scenes].filter(s=>new RegExp('^Direct the scenes [^.]*\\b'+s.id+'\\b','m').test(prompt));
-function writer({slow=false,fail=()=>false}={}){
+// repeats: what the second reader answers, reading after reading.
+function writer({slow=false,fail=()=>false,repeats=[]}={}){
  const calls=[],state={active:0,peak:0};
  return {calls,state,ask:async(name,prompt)=>{
   calls.push(name);state.active++;state.peak=Math.max(state.peak,state.active);
@@ -50,6 +52,7 @@ function writer({slow=false,fail=()=>false}={}){
    if(slow)await new Promise(r=>setTimeout(r,5));
    if(fail(name))throw Error('allowance used up');
    if(name==='outline')return outline();
+   if(name.startsWith('theory-check'))return {repeats:repeats.shift()??[]};
    if(name.startsWith('narration'))return {groups:/^Write the narration of groups ([^.]*) only/m.exec(prompt)[1].split(', ').map(group)};
    if(name==='edit')return {groups:[],story:{cues:[{group:'G02',quote:'the paper needs',sound:'paper rustle'}]}};
    return {scenes:asked(prompt).map(scene)};
@@ -57,6 +60,7 @@ function writer({slow=false,fail=()=>false}={}){
  }};
 }
 const write=(work,ask,extra={})=>writeByChapters({req,evidence,catalog,describe:l=>l.map(a=>({id:a.id})),project,measure,ask,work,policy:'',artRules:'',sceneRules:'',...extra});
+const steps=calls=>calls.map(n=>n.replace(/^(theory-check)-[0-9a-f]{12}$/,'$1'));
 const sandbox=async fn=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'chapters-'));try{await fn(dir)}finally{fs.rmSync(dir,{recursive:true,force:true})}};
 
 test('scenes are split into balanced, consecutive parts',()=>{
@@ -68,20 +72,32 @@ test('an outline must settle the key sentences, places, cast and length',()=>{
  const check=change=>{const o=outline();change(o);return validateOutline(o,{req,evidence,catalog})};
  check(()=>{});
  assert.throws(()=>check(o=>{o.groups[3].words=20}),/words of G04/);
- assert.throws(()=>check(o=>{for(const g of o.groups)g.words=60}),/5 minutes need about 800/);
+ assert.throws(()=>check(o=>{for(const g of o.groups)g.words=60}),/5 minutes need about 835/);
+ assert.throws(()=>check(o=>{o.groups[0].words=o.groups[1].words=100}),/first theory comes after 290 words; tell it within the first 280/);
  assert.throws(()=>check(o=>{o.scenes[1].cast.pop()}),/Show nora in the scene of G02/);
  assert.throws(()=>check(o=>{for(const s of o.scenes)s.backgrounds=['bg_room_1']}),/different backgrounds/);
  assert.throws(()=>check(o=>{o.groups[2].sourceIds=['N9']}),/usable source ID in G03/);
  assert.throws(()=>check(o=>{o.scenes.reverse()}),/every group once, in order/);
  assert.throws(()=>check(o=>{delete o.story.theories}),/2 to 3 theories/);
+ assert.throws(()=>check(o=>{delete o.titleVi}),/Add titleVi/);assert.throws(()=>check(o=>{o.story.candidates[4].strength=16}),/Candidate 5 needs surprise and strength/);
  assert.throws(()=>check(o=>{o.story.theories[1].clues[0].claim='CLAIM-3'}),/G05 speaks CLAIM-3 and must cite one of its sources: N2/);
 });
 test('chapters and scenes are written at the same time and joined into one valid draft',()=>sandbox(async work=>{
  const w=writer({slow:true}),d=await write(work,w.ask);
  validateDraft(d,catalog);
- assert.deepEqual(w.calls.filter(n=>!/^(narration|scenes)/.test(n)),['outline','edit']);assert.equal(w.calls.length,10);assert.equal(w.state.peak,4);
+ assert.deepEqual(steps(w.calls).filter(n=>!/^(narration|scenes)/.test(n)),['outline','theory-check','edit']);assert.equal(w.calls.length,11);assert.equal(w.state.peak,4);
+ assert.equal(d.titleVi,'Ai ký cho cái hộp?');assert.deepEqual(d.script.story.candidates,candidates());
  assert.deepEqual(d.script.groups.map(g=>g.id),ids);assert.deepEqual(d.scenes.map(s=>s.id),outline().scenes.map(s=>s.id));
  assert.deepEqual(d.assets,[],'a picture no scene uses is not drawn');assert.equal(d.script.story.cues.length,1);
+ const again=writer();assert.deepEqual(await write(work,again.ask),d);assert.deepEqual(again.calls,[]);
+}));
+test('an outline whose theory only repeats a source is planned again before any chapter',()=>sandbox(async work=>{
+ const w=writer({repeats:[[{id:'T1',of:'CLAIM-2',quote:'A date nobody explains',vi:'Nguồn đã nói đúng ý này'}]]}),prompts={},bolder=outline();bolder.story.theories[0].theory='The clerk plans the wait';
+ const d=await write(work,async(name,prompt)=>{prompts[name]=prompt;if(name!=='outline-theories-1')return w.ask(name,prompt);w.calls.push(name);return bolder});
+ assert.deepEqual(steps(w.calls).slice(0,5),['outline','theory-check','outline-theories-1','theory-check','narration-1']);assert.equal(d.script.story.theories[0].theory,'The clerk plans the wait');
+ assert.match(prompts['outline-theories-1'],/"id":"T1","of":"CLAIM-2".*\n.*\nYour previous outline \(data\): \{"title":"Fixture"/);
+ // The ideas that lost are for the producer; nobody who writes a chapter sees them.
+ for(const name of ['narration-1','edit','scenes-1']){assert.match(prompts[name],/The clerk plans the wait/);assert.doesNotMatch(prompts[name],/Idea number/)}
  const again=writer();assert.deepEqual(await write(work,again.ask),d);assert.deepEqual(again.calls,[]);
 }));
 test('a stopped job keeps its finished chapters and asks only for the missing one',()=>sandbox(async work=>{
@@ -140,6 +156,7 @@ test('the editor may smooth the text but not add a number or lose a key sentence
  assert.throws(()=>edit('G07',narration('G03')),/quote the narration in G07/);
  assert.throws(()=>edit('G01',narration('G02')),/signature/);
  assert.throws(()=>edit('G03',smooth+' '+smooth),/changes the length/);
+ assert.throws(()=>edit('G03',narration('G03').split('. ').slice(0,3).join('. ')+'.'),/changes the length.*keep at least 782/);
  assert.throws(()=>edit('G04',narration('G04').replace('maybe the paper is','the paper is')),/Theory T1 must quote/);
  assert.throws(()=>edit('G08',narration('G08').replace('So who signs for the next box?','Nobody signs for the next box.')),/open question to the viewer/);
 });

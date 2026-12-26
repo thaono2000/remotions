@@ -15,7 +15,7 @@ try{
  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;try{const r=await fetch(base,{signal:AbortSignal.timeout(500)});if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert.ok(ready,'Dashboard failed to start: '+log);
  const response=await fetch(base);assert.match(await response.text(),/Remotion Simplified Studio/);
- const js=await (await fetch(base+'/app.js')).text();assert.match(js,/const tabs=\['Factory','Trending','Channel'\]/);assert.doesNotMatch(js,/Kho hình|\/api\/image|state\.gallery/);assert.match(js,/Giả thuyết trong video/);assert.match(js,/The theories are labelled as theories, not established facts\./);assert.match(js,/Tìm theo từ khóa/);assert.match(js,/mountBreakouts/);assert.match(js,/Dựng bản nháp/);assert.match(js,/Duyệt video này/);assert.match(js,/Sửa theo yêu cầu/);
+ const js=await (await fetch(base+'/app.js')).text();assert.match(js,/const tabs=\['Factory','Trending','Channel'\]/);assert.doesNotMatch(js,/Kho hình|\/api\/image|state\.gallery/);assert.match(js,/Giả thuyết trong video/);assert.match(js,/The theories are labelled as theories, not established facts\./);assert.match(js,/Tìm theo từ khóa/);assert.match(js,/mountBreakouts/);assert.match(js,/Viết kịch bản/);assert.match(js,/Đọc và duyệt/);assert.match(js,/\/api\/factory\/approve-script/);assert.match(js,/Duyệt video này/);assert.match(js,/Sửa theo yêu cầu/);
  const state=await (await fetch(base+'/api/state')).json();assert.ok(!('gallery' in state));assert.ok(state.token);
  const factory=await (await fetch(base+'/api/factory')).json();assert.ok(Array.isArray(factory.episodes));assert.equal(typeof factory.worker.running,'boolean');assert.equal(typeof factory.configuration.includedCodexQuota,'boolean');
  for(const e of factory.episodes)assert.ok('title' in e&&'thumbnail' in e&&typeof e.approved==='boolean');
@@ -24,6 +24,8 @@ try{
  const disk=await (await fetch(base+'/api/storage')).json();assert.deepEqual(Object.keys(disk.episodes).sort(),factory.episodes.map(e=>e.id).sort());
  // Neither an unknown episode nor a missing confirmation may remove anything.
  for(const b of [{id:'AUTO-V3-none',confirmed:true},{id:factory.episodes[0]?.id}]){const r=await fetch(base+'/api/factory/delete',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify(b)});assert.equal(r.status,400)}
+ // A script is approved only with the key of the words that were shown.
+ for(const id of ['AUTO-V3-none',...factory.episodes.map(e=>e.id)]){const r=await fetch(base+'/api/factory/approve-script',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({id,key:'other words',confirmed:true})});assert.equal(r.status,400)}
  assert.deepEqual(Object.keys(factory.models),['research','script','artwork','director']);assert.equal(typeof factory.modelsLocked,'boolean');
  // Refused before anything is written: this test uses the real configuration.
  const models=await fetch(base+'/api/factory/models',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({step:'script',value:'claude:unknown'})});

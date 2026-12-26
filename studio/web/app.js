@@ -9,17 +9,18 @@ let research=null,trendQuery='',channel=null,publishing='',disk=null;
 const tabs=['Factory','Trending','Channel'];
 const labels={Factory:'Sản xuất',Trending:'Đề tài',Channel:'Kênh'};
 const icons={Factory:'✦',Trending:'↗',Channel:'▶'};
-const stageNames={CREATED:'Chuẩn bị',PREFLIGHT:'Kiểm tra máy',RESEARCH:'Tìm và kiểm chứng nguồn',WRITING:'Viết kịch bản',SCRIPT_REPAIR:'Sửa kịch bản',ASSETS_AND_VOICE:'Vẽ hình và đọc giọng',VOICE_REPAIR:'Đọc lại câu cuối',ALIGNMENT:'Khớp lời',ALIGNMENT_REPAIR:'Sửa cảnh',DIRECTOR_QA:'Soát nội dung',REVIEW_RENDER:'Dựng video 1080p',RENDER_REPAIR:'Sửa và dựng lại',REVIEW_READY:'Chờ duyệt',REVISING:'Lên phương án sửa',PRODUCING:'Đóng gói video',COMPLETED:'Đã xuất 1080p',BLOCKED:'Bị dừng'};
+const stageNames={CREATED:'Chuẩn bị',PREFLIGHT:'Kiểm tra máy',RESEARCH:'Tìm và kiểm chứng nguồn',WRITING:'Viết kịch bản',SCRIPT_REPAIR:'Sửa kịch bản',SCRIPT_READY:'Chờ duyệt kịch bản',ASSETS_AND_VOICE:'Vẽ hình và đọc giọng',VOICE_REPAIR:'Đọc lại câu cuối',ALIGNMENT:'Khớp lời',ALIGNMENT_REPAIR:'Sửa cảnh',DIRECTOR_QA:'Soát nội dung',REVIEW_RENDER:'Dựng video 1080p',RENDER_REPAIR:'Sửa và dựng lại',REVIEW_READY:'Chờ duyệt',REVISING:'Lên phương án sửa',PRODUCING:'Đóng gói video',COMPLETED:'Đã xuất 1080p',BLOCKED:'Bị dừng'};
 const localTime=t=>new Date(t).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
 const clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
+const duration=s=>s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây';
 function notice(msg){$('notice').textContent=msg;$('notice').hidden=!msg}
 async function get(url){const r=await fetch(url),v=await r.json();if(!r.ok)throw Error(v.error||r.statusText);return v}
 async function post(url,value){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token},body:JSON.stringify(value)});
   const v=await r.json();if(!r.ok)throw Error(v.error||r.statusText);return v;
 }
-function bind(id,fn){const e=$(id);if(e)e.addEventListener('click',async event=>{try{await fn(event)}catch(err){notice(err.message)}})}
-function form(id,fn){$(id).addEventListener('submit',async e=>{e.preventDefault();try{await fn(e)}catch(err){notice(err.message)}})}
+function bind(id,fn,refused=notice){const e=$(id);if(e)e.addEventListener('click',async event=>{try{await fn(event)}catch(err){refused(err.message)}})}
+function form(id,fn,refused=notice){$(id).addEventListener('submit',async e=>{e.preventDefault();try{await fn(e)}catch(err){refused(err.message)}})}
 const isRunning=()=>state?.jobs.some(j=>j.status==='running')||factoryState?.worker?.running===true;
 function buttonsDisabled(){return isRunning()?'disabled':''}
 function nav(){
@@ -62,13 +63,14 @@ function episodeState(e){
  const stage=e.status.stage,busy=factoryState?.worker?.running&&factoryState.worker.id===e.id||state?.jobs.some(j=>j.status==='running'&&j.episode===e.id);
  if(busy)return {key:'running',label:'Đang dựng · '+(stageNames[stage]??stage),action:'Theo dõi'};
  if(stage==='COMPLETED')return posted(e)?{key:'posted',label:'Đã đăng',action:'Xem gói đăng'}:{key:'publish',label:'Đã xuất 1080p · chờ đăng',action:'Chuẩn bị đăng'};
+ if(stage==='SCRIPT_READY')return {key:'script',label:'Chờ bạn duyệt kịch bản',action:'Đọc và duyệt'};
  if(stage==='REVIEW_READY'&&!e.approved)return {key:'review',label:'Chờ bạn duyệt',action:'Xem và duyệt'};
  return {key:'stopped',label:stage==='BLOCKED'?'Bị dừng':'Dừng giữa chừng ở bước '+(stageNames[stage]??stage),action:e.approved?'Xem lỗi':'Xem và chạy tiếp'};
 }
 function openEpisode(id){
  const e=factoryState.episodes.find(x=>x.id===id),key=episodeState(e).key;
  if(key==='publish'||key==='posted'){publishing=id;return navigate('Channel').then(()=>scrollTo(0,0))}
- return key==='stopped'&&e.approved||e.request.engineVersion!==3?showDetail(id):productionBoard(id);
+ return key==='script'||key==='stopped'&&e.approved||e.request.engineVersion!==3?showDetail(id):productionBoard(id);
 }
 async function showDetail(id){factorySelected=id;await navigate('Factory');$('factory-detail').scrollIntoView({block:'start'})}
 const space=b=>b>=1e9?(b/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+'\u00a0GB':Math.max(1,Math.round(b/1e6))+'\u00a0MB';
@@ -95,14 +97,14 @@ async function cleanDisk(){
   yes:'Xóa '+total,no:'Để sau',busy:'Đang dọn…',
   run:async()=>{const r=await post('/api/storage/clean',{confirmed:true});await navigate('Factory');notice('Đã dọn '+space(r.bytes)+'.')}});
 }
-const urgent=s=>['review','publish','stopped'].includes(s.key);
+const urgent=s=>['script','review','publish','stopped'].includes(s.key);
 function waitingText(){
  const keys=factoryState.episodes.map(e=>episodeState(e).key);
- return [['running','tập đang dựng'],['stopped','tập bị dừng'],['review','tập chờ bạn duyệt'],['publish','tập chờ đăng']].map(([k,l])=>[keys.filter(x=>x===k).length,l]).filter(([n])=>n).map(([n,l])=>n+' '+l).join(' · ')||'Không có việc nào đang chờ. Chọn đề tài để làm tập mới.';
+ return [['running','tập đang dựng'],['stopped','tập bị dừng'],['script','tập chờ bạn duyệt kịch bản'],['review','tập chờ bạn duyệt'],['publish','tập chờ đăng']].map(([k,l])=>[keys.filter(x=>x===k).length,l]).filter(([n])=>n).map(([n,l])=>n+' '+l).join(' · ')||'Không có việc nào đang chờ. Chọn đề tài để làm tập mới.';
 }
 function episodeList(){
  const sizes=Object.values(disk?.episodes??{}),bytes=sizes.reduce((n,d)=>n+d.bytes,0),old=sizes.reduce((n,d)=>n+d.leftover,0);
- const order=['running','stopped','review','publish','posted'],rows=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
+ const order=['running','stopped','script','review','publish','posted'],rows=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
  return '<section class="panel" id="todo"><div class="episode"><div><h2>Việc cần làm</h2><p class="muted" id="factory-live">'+esc(waitingText())+'</p></div><button id="open-board">Phòng sản xuất</button></div>'+
   rows.map(({e,s})=>'<article class="episode-card"><div class="thumb">'+(e.thumbnail?'<img loading="lazy" alt="" src="'+esc(factoryUrl(e.id,{path:e.thumbnail}))+'">':'<span>'+icons.Factory+'</span>')+(e.seconds?'<small>'+clock(e.seconds)+'</small>':'')+'</div>'+
    '<div class="about"><h3>'+esc(e.title||e.request.keyword)+'</h3><span class="tag '+s.key+'" data-state="'+esc(e.id)+'">'+esc(s.label)+'</span> <small>'+esc(localTime(e.status.updatedAt))+(disk?.episodes[e.id]?' · '+space(disk.episodes[e.id].bytes):'')+'</small>'+(s.key==='stopped'?'<p class="why">'+esc(e.status.stage==='BLOCKED'?stopReason(e.status.message,e.status.updatedAt).said:e.status.message)+'</p>':'')+'</div>'+
@@ -159,10 +161,9 @@ function bindAhead(){
  },5000);
 }
 function timingPanel(runs){
- const time=s=>s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây';
- return '<div class="panel"><h2>Thời gian từng bước</h2>'+runs.slice().reverse().map((r,i)=>'<details '+(i?'':'open')+'><summary>'+esc(new Date(r.startedAt).toLocaleString('vi-VN'))+' · '+esc(r.command)+' · '+esc(r.result??'đang chạy')+' · '+esc(time(r.seconds))+'</summary>'+
-  r.stages.map(s=>'<div class="fixed">'+esc(stageNames[s.name]??s.name)+' <strong>'+esc(time(s.seconds))+' · '+s.share+'%</strong></div>').join('')+
-  (r.tasks.length?'<small>Việc con, có thể chạy cùng lúc: '+r.tasks.map(t=>esc(t.name)+' '+esc(time(t.seconds))).join(' · ')+'</small>':'')+'</details>').join('')+'</div>';
+ return '<div class="panel"><h2>Thời gian từng bước</h2>'+runs.slice().reverse().map((r,i)=>'<details '+(i?'':'open')+'><summary>'+esc(new Date(r.startedAt).toLocaleString('vi-VN'))+' · '+esc(r.command)+' · '+esc(r.result?stageNames[r.result]??r.result:'Đang chạy')+' · '+esc(duration(r.seconds))+'</summary>'+
+  r.stages.map(s=>'<div class="fixed">'+esc(stageNames[s.name]??s.name)+' <strong>'+esc(duration(s.seconds))+' · '+s.share+'%</strong></div>').join('')+
+  (r.tasks.length?'<small>Việc con, có thể chạy cùng lúc: '+r.tasks.map(t=>esc(t.name)+' '+esc(duration(t.seconds))).join(' · ')+'</small>':'')+'</details>').join('')+'</div>';
 }
 // Must match topicKeyword in render-board.mjs, so research done ahead is found again.
 const topicKeyword=t=>[t.title,t.period].filter(Boolean).join(' — ').slice(0,300);
@@ -380,7 +381,7 @@ async function productionBoard(preferred,topic=null,created=null){
 const hasTheories=draft=>Array.isArray(draft?.script?.story?.theories)&&draft.script.story.theories.length>0;
 // Inferred from the news, not reported by it. Each theory therefore stands next
 // to the checked claims it rests on, their sources and the fact against it.
-function theoryPanel(theories,ledger){
+function theoryPanel(theories,ledger,repeats){
  const text=x=>typeof x==='string'?x.trim():'',items=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==='object'):[];
  const sources=new Map(items(ledger?.sources).map(s=>[s.id,s]));
  const spoken=x=>text(x?.quote)?'<small class="original">“'+esc(text(x.quote))+'”'+(text(x.group)?' · '+esc(text(x.group)):'')+'</small>':'';
@@ -391,14 +392,58 @@ function theoryPanel(theories,ledger){
   return '<li>'+esc(text(c.vi)||text(claim?.text)||'—')+(claim?.kind==='attributed-claim'?' <span class="tag">phát biểu của một bên</span>':'')+
    '<br><small>'+(text(c.group)?esc(text(c.group))+' · ':'')+(from?'Nguồn: '+from:ledger?'Chưa tìm thấy nguồn':'Nguồn sẽ hiện ở bản chờ duyệt')+'</small></li>';
  };
- const blocks=items(theories).map(t=>'<article class="daily-item"><h3>'+esc(text(t.vi)||text(t.theory)||'Chưa có phần tiếng Việt')+'</h3>'+spoken(t)+
+ const blocks=items(theories).map(t=>'<article class="daily-item"><h3>'+esc(text(t.vi)||text(t.theory)||'Chưa có phần tiếng Việt')+'</h3>'+spoken(t)+repeated(repeats,t.id)+
   '<h4>Dựa trên</h4>'+(items(t.clues).length?'<ol>'+items(t.clues).map(clue).join('')+'</ol>':'<p>Chưa nêu dấu hiệu nào.</p>')+
   '<h4>Điều chưa khớp</h4><p>'+esc(text(t.doubt?.vi)||'Chưa nêu.')+spoken(t.doubt)+'</p></article>').join('');
- return blocks?'<div class="panel" id="factory-theories">'+title('Giả thuyết trong video','Đây là giả thuyết suy ra từ tin thật, không phải kết luận. Kiểm tra từng giả thuyết trước khi duyệt.')+'<div class="daily-grid expanded">'+blocks+'</div></div>':'';
+ return blocks?'<div class="panel" id="factory-theories">'+title('Giả thuyết trong video','Đây là giả thuyết suy ra từ tin thật, không phải kết luận. Kiểm tra từng giả thuyết trước khi duyệt.')+(repeats===null?'<p class="overlap">Studio chưa so được các giả thuyết với nguồn. Bạn xem kỹ phần này.</p>':'')+'<div class="daily-grid expanded">'+blocks+'</div></div>':'';
+}
+// A second reader compares each theory with the sources and the words before it.
+// It may name a claim by its number, which says nothing to the reader of the page.
+const repeated=(repeats,id)=>{const r=repeats?.find(x=>x.id===id);return r?'<p class="overlap"><b>'+(r.of==='before'?'Câu ngay trước đã nói ý này':'Một nguồn đã nói sẵn ý này')+'</b><br>'+esc(String(r.vi??'').replace(/CLAIM-\d+/g,'một nguồn'))+'</p>':''};
+const openingList=list=>(Array.isArray(list)?list:[]).map(o=>'<li><b>'+esc(o?.score)+'/10</b> · '+esc(o?.vi||o?.line)+(o?.vi?'<small class="original">'+esc(o.line)+'</small>':'<br>')+'<small>'+esc(o?.reason)+'</small></li>').join('');
+// The stop between writing and making: the whole episode in Vietnamese, then one
+// decision. The English beside it is what Ryan will say.
+const waitsForScript=d=>d.status.stage==='SCRIPT_READY'&&d.scriptReview?.approved===false;
+const partNames={hook:'Mở đầu',conflict:'Nút thắt',setup:'Bối cảnh',explanation:'Giải thích',escalation:'Đẩy cao',twist:'Đảo chiều',payoff:'Kết quả',outro:'Câu kết'};
+function scriptPage(d){
+ const {draft,scriptReview:w}=d,{groups,story}=draft.script,off=buttonsDisabled(),marks=new Map();
+ const mark=(id,label,key='')=>{const own=marks.get(id)??new Map();marks.set(id,own.set(label,key))};
+ for(const t of story?.theories??[]){mark(t.group,'Giả thuyết','theory');for(const c of t.clues??[])mark(c.group,'Manh mối');mark(t.doubt?.group,'Điều chưa khớp')}
+ for(const id of d.lastRevision?.changed?.groups??[])mark(id,'Vừa sửa','new');
+ const parts=new Map((story?.phases??[]).map(p=>[p.group,partNames[p.kind]]));
+ const lines=groups.map(g=>(parts.get(g.id)?'<h3>'+parts.get(g.id)+'</h3>':'')+'<article><div><small>'+esc(g.id)+'</small>'+[...marks.get(g.id)??[]].map(([label,key])=>'<span class="tag '+key+'">'+label+'</span>').join('')+'</div><p>'+esc(g.vi)+'</p><p lang="en">'+esc(g.en)+'</p></article>').join('');
+ const ideas=(story?.candidates??[]).map((c,i)=>'<article><div><h3>'+(i+1)+'. '+esc(c.vi)+'</h3><small class="original">'+esc(c.theory)+'</small><p>'+esc(c.reason)+'</p>'+repeated(w.repeats,'C'+(i+1))+'</div><div><p>Bất ngờ <strong>'+esc(c.surprise)+'/10</strong></p><p>Manh mối <strong>'+esc(c.strength)+'/10</strong></p>'+(c.used?'<span class="tag theory">Đang dùng</span>':'<button type="button" data-idea="'+i+'">Dùng giả thuyết này</button>')+'</div></article>').join('');
+ const openings=openingList(story?.openings);
+ return '<section class="panel"><span class="tag script">Chờ bạn duyệt kịch bản</span><h2 class="script-title">'+esc(draft.titleVi||draft.title)+'</h2>'+(draft.titleVi?'<small class="original">'+esc(draft.title)+'</small>':'')+
+  '<p>Khoảng '+esc(duration(w.seconds))+' · '+esc(w.words)+' từ tiếng Anh · '+(w.pictures?esc(w.pictures)+' hình mới cần vẽ':'không cần vẽ hình mới')+'</p><p class="muted">Studio đã viết xong và đang chờ bạn. Chưa vẽ hình, đọc giọng hay dựng video.</p><button type="button" id="script-down">Tới phần duyệt</button> </section>'+
+  '<section class="panel script">'+title('Kịch bản tiếng Việt','Dòng tiếng Anh chữ nhỏ là câu Ryan sẽ đọc.')+lines+'</section>'+
+  theoryPanel(story?.theories,d.evidence,w.repeats)+
+  (ideas?'<section class="panel ideas">'+title(story.candidates.length+' giả thuyết đã cân nhắc','Bất ngờ: ý đi xa hơn điều nguồn đã nói. Manh mối: các dữ kiện đỡ được ý đó tới đâu.')+ideas+(openings?'<details><summary>Các câu mở đầu đã cân nhắc</summary><ol>'+openings+'</ol></details>':'')+'</section>':'')+
+  '<section class="panel" id="script-decision">'+title('Duyệt kịch bản','Duyệt xong, Studio '+(w.pictures?'vẽ '+w.pictures+' hình mới, ':'')+'đọc giọng Ryan và dựng video 1080p. Video xong vẫn chờ bạn xem lại.')+
+  '<button type="button" class="primary" id="script-approve" '+off+'>Duyệt kịch bản, bắt đầu vẽ hình và đọc giọng</button>'+(off?' <small>Đang có tác vụ chạy. Đợi xong rồi duyệt.</small>':'')+'<p class="ask-error" id="script-error" role="alert" hidden></p>'+
+  '<h3 class="script-rewrite">Muốn đổi chỗ nào?</h3><p class="muted">Studio chỉ viết lại phần bạn nêu rồi dừng cho bạn đọc lại. Bước này chưa vẽ hình hay đọc giọng.</p>'+(d.lastRevision?'<p>Lần sửa gần nhất: '+esc(d.lastRevision.explanation)+'</p>':'')+
+  '<form id="factory-revision" class="form"><label>Yêu cầu viết lại<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Câu mở đầu mạnh hơn, bớt một câu đùa ở G03, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+off+'>Viết lại theo yêu cầu</button></form></section>';
+}
+function bindScript(d){
+ const refused=m=>{const box=$('script-error');box.textContent=m;box.hidden=!m};
+ bind('script-down',()=>$('script-decision').scrollIntoView({block:'start'}));
+ bind('script-approve',async e=>{
+  const button=e.currentTarget;refused('');button.disabled=true;
+  try{const x=await post('/api/factory/approve-script',{id:d.id,key:d.scriptReview.key,confirmed:true});watchJob(x.job.id)}
+  catch(err){button.disabled=false;throw err}
+  await productionBoard(d.id);
+ },refused);
+ // Fills in the request only; the user reads it and sends it.
+ document.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{
+  const i=Number(b.dataset.idea),field=$('factory-revision').elements.feedback,start='Đổi giả thuyết chính sang ';
+  field.value=[...field.value.split('\n').filter(x=>x.trim()&&!x.startsWith(start)),start+'giả thuyết số '+(i+1)+': “'+d.draft.script.story.candidates[i].vi+'” Viết lại manh mối, điều chưa khớp, câu mở đầu và câu hỏi cuối cho khớp.'].join('\n');
+  field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
+ });
+ return refused;
 }
 function factoryPage(){
  factoryState??={episodes:[],configuration:{}};const stateF=factoryState,d=factoryEpisode,r=d?.review,c=stateF.configuration;
- $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản, vẽ hình, đọc giọng Ryan và dựng bản nháp. Bản nháp là video 1080p hoàn chỉnh; bạn duyệt xong là có gói đăng.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit" '+buttonsDisabled()+'>Dựng bản nháp</button></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
+ $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản rồi dừng để bạn đọc và duyệt bản tiếng Việt. Bạn duyệt xong, Studio mới vẽ hình, đọc giọng Ryan và dựng video 1080p để bạn xem lần cuối.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit" '+buttonsDisabled()+'>Viết kịch bản</button></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
  backendPanel(c,stateF.models)+'<div id="factory-detail"></div>';
  $('factory-form').elements.keyword.onchange=async e=>{
   const title=e.target.value.trim(),list=title?await compareTopic(title).catch(()=>[]):[];
@@ -421,27 +466,28 @@ function factoryPage(){
  if(stateF.episodes.some(e=>episodeState(e).key==='publish'))checkChannel(3600000);
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>Promise.resolve(openEpisode(b.dataset.open)).catch(e=>notice(e.message)));
  if(!d)return;
- const area=$('factory-detail'),s=d.status,why=s.stage==='BLOCKED'?stopReason(s.message,s.updatedAt):null;
- area.innerHTML='<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(why?.said??s.message)+'</p>'+(why&&why.said!==s.message?'<details><summary>Nội dung lỗi đầy đủ</summary><pre>'+esc(s.message)+'</pre></details>':'')+'<small>'+esc(localTime(s.updatedAt))+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Chạy tiếp</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
+ const area=$('factory-detail'),s=d.status,waiting=waitsForScript(d),why=s.stage==='BLOCKED'?stopReason(s.message,s.updatedAt):null;
+ area.innerHTML=waiting?scriptPage(d):'<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(why?.said??s.message)+'</p>'+(why&&why.said!==s.message?'<details><summary>Nội dung lỗi đầy đủ</summary><pre>'+esc(s.message)+'</pre></details>':'')+'<small>'+esc(localTime(s.updatedAt))+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Chạy tiếp</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
  if(d.request.engineVersion===3){
   area.firstElementChild.insertAdjacentHTML('beforeend','<button id="episode-board">Theo dõi tập này</button>');
   bind('episode-board',()=>productionBoard(d.id));
  }
+ const refused=waiting?bindScript(d):notice;
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});watchJob(x.job.id);await productionBoard(d.id)});
  if(d.timings?.length)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
  const story=draft?.script?.story;
  // The ledger is part of a review; a draft without one carries it beside itself.
- area.insertAdjacentHTML('beforeend',theoryPanel(story?.theories,r?.evidence??d.evidence));
- if(story&&Array.isArray(story.phases)){
+ if(!waiting)area.insertAdjacentHTML('beforeend',theoryPanel(story?.theories,r?.evidence??d.evidence));
+ if(!waiting&&story&&Array.isArray(story.phases)){
   const time=t=>t==null?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
   const report=qa?.story;
   const phases=(report?.phases??story.phases).map(p=>'<li><b>'+esc(p.from==null?p.group:time(p.from/30))+'</b> · '+esc(p.title)+' <small>'+esc(p.kind)+'</small></li>').join('');
   const arc=[['Gài tình huống',story.setup],['Quyết định',story.decision],['Nhắc lại câu đùa',story.payoff]]
    .map(([label,item])=>'<p><strong>'+label+' · '+esc(item?.group)+'</strong><br>'+esc(item?.quote)+'</p>').join('');
   const cues=(report?.cues??story.cues??[]).map(c=>'<li>'+esc(c.group)+' · '+esc(c.at==null?'Chưa đo':c.at+'s')+' · '+esc(c.sound)+' — '+esc(c.quote)+'</li>').join('');
-  const openings=(Array.isArray(story.openings)?story.openings:[]).map(o=>'<li><b>'+esc(o?.score)+'/10</b> · '+esc(o?.line)+'<br><small>'+esc(o?.reason)+'</small></li>').join('');
+  const openings=openingList(story.openings);
   area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Mạch chuyện và diễn xuất</h2><p><strong>'+esc(story.role)+'</strong> · '+esc(story.goal)+'</p><ol>'+phases+'</ol>'+arc+
    (openings?'<details><summary>Các câu mở đầu đã cân nhắc</summary><ol>'+openings+'</ol></details>':'')+
    (cues?'<details><summary>Gợi ý âm thanh chưa phối</summary><ul>'+cues+'</ul></details>':'')+'</div>');
@@ -460,7 +506,7 @@ function factoryPage(){
    '<small>Đánh giá dựa trên kịch bản, thời điểm lời đọc và bố cục dự kiến. Hãy kiểm tra lại bản xem trước.</small></div>');
  }
  if(d.request.engineVersion!==3)area.insertAdjacentHTML('beforeend','<div class="panel">Tập này làm bằng bản V2. Mở nhánh V2 để làm tiếp; V3 không ghi đè lên nó.</div>');
- if(draft){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Nghiên cứu và nguồn</h2><p>'+esc(draft.summary)+'</p>'+draft.coverage.map(c=>'<div class="fixed">'+esc(c.platform)+'<strong>'+esc(c.status)+'</strong></div><small>'+esc(c.note)+'</small>').join('')+'<h3>Nguồn đã dùng</h3>'+draft.sources.map(s=>'<p>'+ext(s.url,s.title)+'<br><small>'+esc(s.id)+' · '+esc(s.publisher)+(s.originDomain&&s.originDomain!==s.publisherDomain?' · Tin gốc '+esc(s.originDomain):'')+' · Đăng '+esc(s.publicationDate||'—')+' · Sự kiện '+esc(s.eventDate)+' · '+esc(s.verification?.status)+' · '+esc(s.note)+'</small></p>').join('')+'<h3>Bài học từ kênh khác</h3>'+draft.lessons.map(l=>'<p>'+esc(l.lesson)+'<br><small>'+esc(l.limit)+'</small></p>').join('')+'</div><div class="panel"><h2>Kịch bản Việt – Anh</h2>'+draft.script.groups.map(g=>'<details><summary>'+esc(g.id)+' — '+esc(g.en.slice(0,90))+'</summary><div class="row"><p>'+esc(g.vi)+'</p><p>'+esc(g.en)+'</p></div><small>'+esc(g.direction)+' · Nguồn: '+g.sourceIds.map(id=>{const a=draft.sources.find(s=>s.id===id);return a?ext(a.url,id+' · '+a.publisher):esc(id)}).join(', ')+'</small></details>').join('')+'<h3>Tiêu đề, mô tả, ý tưởng thumbnail</h3><p>'+esc(draft.title)+'</p><p>'+esc(draft.description)+'</p><p>'+esc(draft.thumbnailConcept)+'</p></div>')}
+ if(draft){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Nghiên cứu và nguồn</h2><p>'+esc(draft.summary)+'</p>'+draft.coverage.map(c=>'<div class="fixed">'+esc(c.platform)+'<strong>'+esc(c.status)+'</strong></div><small>'+esc(c.note)+'</small>').join('')+'<h3>Nguồn đã dùng</h3>'+draft.sources.map(s=>'<p>'+ext(s.url,s.title)+'<br><small>'+esc(s.id)+' · '+esc(s.publisher)+(s.originDomain&&s.originDomain!==s.publisherDomain?' · Tin gốc '+esc(s.originDomain):'')+' · Đăng '+esc(s.publicationDate||'—')+' · Sự kiện '+esc(s.eventDate)+' · '+esc(s.verification?.status)+' · '+esc(s.note)+'</small></p>').join('')+'<h3>Bài học từ kênh khác</h3>'+draft.lessons.map(l=>'<p>'+esc(l.lesson)+'<br><small>'+esc(l.limit)+'</small></p>').join('')+'</div><div class="panel">'+(waiting?'':'<h2>Kịch bản Việt – Anh</h2>'+draft.script.groups.map(g=>'<details><summary>'+esc(g.id)+' — '+esc(g.en.slice(0,90))+'</summary><div class="row"><p>'+esc(g.vi)+'</p><p>'+esc(g.en)+'</p></div><small>'+esc(g.direction)+' · Nguồn: '+g.sourceIds.map(id=>{const a=draft.sources.find(s=>s.id===id);return a?ext(a.url,id+' · '+a.publisher):esc(id)}).join(', ')+'</small></details>').join(''))+'<h3>Tiêu đề, mô tả, ý tưởng thumbnail</h3><p>'+esc(draft.title)+(d.draft?.titleVi?'<span class="vi">'+esc(d.draft.titleVi)+'</span>':'')+'</p><p>'+esc(draft.description)+'</p><p>'+esc(draft.thumbnailConcept)+'</p></div>')}
  if(r){
   const motion=r.motionReport; if(motion)area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Kiểm tra chuyển động</h2><div class="fixed">Hành động có ý nghĩa <strong>'+esc(motion.semanticActions)+'</strong></div><div class="fixed">Số nhịp hình <strong>'+esc(motion.beatCount)+'</strong></div><div class="fixed">Đứng yên lâu nhất <strong>'+esc((motion.maxStaticFrames/30).toFixed(2))+'s</strong></div><p class="muted">Số liệu theo kế hoạch dựng và kiểm tra giải mã. Hãy xem video để đánh giá phần nghệ thuật.</p><details><summary>Số liệu lời đọc và hình đã render</summary><pre>'+esc(JSON.stringify({speech:r.speechQA,render:r.renderQA},null,2))+'</pre></details></div>');
   const warnings=(motion?.beats??[]).flatMap(b=>(b.layoutWarnings??[]).map(message=>b.scene+' / '+b.beat+' — '+message));
@@ -470,7 +516,8 @@ function factoryPage(){
   bind('see-theories',()=>$('factory-theories')?.scrollIntoView({block:'start'}));
   form('factory-approval',async e=>{const x=await post('/api/factory/produce',{id:d.id,fingerprint:r.fingerprint,confirmed:new FormData(e.currentTarget).has('confirmed')});watchJob(x.job.id);await productionBoard(d.id)});
  }
- if(d.draft&&d.request.engineVersion===3&&!d.approved){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Yêu cầu sửa có chọn lọc</h2><p class="muted">Chỉ thay đổi nội dung bạn yêu cầu; giữ lại hình, giọng và cảnh không đổi.</p>'+(d.lastRevision?'<p>Đã sửa: '+esc(d.lastRevision.explanation)+'</p>':'')+'<form id="factory-revision" class="form"><label>Yêu cầu<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Ryan nhấn mạnh câu mở đầu hơn, Host phản ứng đúng lúc, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+buttonsDisabled()+'>Sửa theo yêu cầu</button></form></div>');form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});watchJob(x.job.id);await productionBoard(d.id)});}
+ if(!waiting&&d.draft&&d.request.engineVersion===3&&!d.approved)area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Yêu cầu sửa có chọn lọc</h2><p class="muted">Chỉ thay đổi nội dung bạn yêu cầu; giữ lại hình, giọng và cảnh không đổi.</p>'+(d.lastRevision?'<p>Đã sửa: '+esc(d.lastRevision.explanation)+'</p>':'')+'<form id="factory-revision" class="form"><label>Yêu cầu<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Ryan nhấn mạnh câu mở đầu hơn, Host phản ứng đúng lúc, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+buttonsDisabled()+'>Sửa theo yêu cầu</button></form></div>');
+ if($('factory-revision'))form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});watchJob(x.job.id);await productionBoard(d.id)},refused);
  if(d.output){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Video hoàn chỉnh</h2><p>'+esc(d.output.technical)+'</p><p class="muted">'+esc(d.output.creative)+'</p>'+d.output.files.map(x=>factoryMedia(d.id,x)).join('')+'</div>')}
 }
 

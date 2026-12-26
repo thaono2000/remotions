@@ -7,7 +7,7 @@ const text=(s,max)=>{insist(typeof s==='string'&&s.trim(),'Missing text');insist
 export function request(b){
  const dailyBrief=b.dailyBrief?validateBrief(b.dailyBrief):null;
  insist(!dailyBrief||dailyBrief.title.trim()===b.keyword.trim(),'Daily brief keyword mismatch');
- return {engineVersion:3,...(dailyBrief?{dailyBrief}:{}),...(b.preferredPublisher?{preferredPublisher:preferredDomain(b.preferredPublisher)}:{}),keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS};
+ return {engineVersion:3,...(dailyBrief?{dailyBrief}:{}),...(b.preferredPublisher?{preferredPublisher:preferredDomain(b.preferredPublisher)}:{}),keyword:text(b.keyword,300),minutes:[.75,5,8,12,15,20].includes(Number(b.minutes))?Number(b.minutes):5,humor:['light','balanced','high'].includes(b.humor)?b.humor:'balanced',language:'English',reviewLanguage:'Vietnamese',voice:'Ryan',format:'16:9',market:'US',platforms:PLATFORMS,scriptApproval:true};
 }
 // Shared by the whole draft and by the parts of one that is written in chapters.
 export function knownAssets(requested,catalog){

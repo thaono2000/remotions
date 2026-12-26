@@ -13,7 +13,7 @@ const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'
 const steps=[
  ['Khởi tạo','Kiểm tra môi trường',['CREATED','PREFLIGHT']],
  ['Nghiên cứu','Tìm và đối chiếu nguồn',['RESEARCH']],
- ['Kịch bản','Lời kể và phân cảnh',['WRITING','SCRIPT_REPAIR','REVISING']],
+ ['Kịch bản','Lời kể và phân cảnh',['WRITING','SCRIPT_REPAIR','REVISING','SCRIPT_READY']],
  ['Hình ảnh & giọng','Minh họa và giọng Ryan',['ASSETS_AND_VOICE','VOICE_REPAIR']],
  ['Khớp lời','Đo thời điểm phát âm',['ALIGNMENT']],
  ['Đạo diễn & QA','Kiểm tra storyboard',['DIRECTOR_QA','ALIGNMENT_REPAIR']],
@@ -161,7 +161,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const vi=topic.vi??{};
   pick.replaceChildren(new Option(vi.title||topic.title||'Tập mới từ Đề tài','new'));
   pick.disabled=true;
-  q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Chọn cấu hình để tạo bản nháp. Bản nháp là video 1080p để bạn xem và duyệt.</div>';
+  q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Studio viết kịch bản rồi dừng để bạn duyệt bản tiếng Việt. Sau đó mới vẽ hình, đọc giọng và dựng video 1080p.</div>';
   q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked);
   if(q('.rb-launch'))return;
   const refs=(topic.articles||[]).filter(a=>/^https:\/\//i.test(a.url));
@@ -177,8 +177,8 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    <div class="rb-line"><label>Thời lượng<select name="minutes">${[.75,5,8,12,15,20].map(n=>`<option value="${n}" ${n===5?'selected':''}>${n===.75?'45 giây':n+' phút'}</option>`).join('')}</select></label>
    <label>Mức hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light" ${topic.serious?'selected':''}>Nhẹ</option><option value="high">Cao</option></select></label></div>
    <small>Ryan · Tiếng Anh · 16:9 · Duyệt bằng tiếng Việt</small>
-   <button class="rb-gold" type="submit">Bắt đầu dựng bản nháp →</button>
-   <small>Factory sẽ kiểm tra nguồn, viết kịch bản và dựng video 1080p. Bước này dùng cấu hình AI của bạn.</small></form>`;
+   <button class="rb-gold" type="submit">Bắt đầu viết kịch bản →</button>
+   <small>Factory tìm nguồn, viết kịch bản rồi dừng để bạn đọc và duyệt. Bước này dùng hạn mức AI của bạn.</small></form>`;
   const form=q('.rb-launch'),button=form.querySelector('button');
   const compare=async title=>{
    const list=title&&overlap?await overlap(title).catch(()=>[]):[]; // An older dashboard has no comparison.
@@ -204,7 +204,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     q('.rb-graph').replaceChildren();
     q('.rb-inspect').textContent='Đang kết nối Factory…';
     update();
-   }catch(err){button.disabled=false;button.textContent='Bắt đầu dựng bản nháp →';warn(err.message)}
+   }catch(err){button.disabled=false;button.textContent='Bắt đầu viết kịch bản →';warn(err.message)}
   };
  }
  const memory=new Map();
@@ -218,8 +218,10 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  }
  function pipeline(){
   const d=data,current=stageIndex(d),done=d.stage==='COMPLETED'&&d.final;
+  // The two stops at which the user decides: the script and the finished video.
+  const words=!d.error&&d.stage==='SCRIPT_READY',hold=words||current===7;
   const at=d.scenes.find(s=>s.media==='rendering');
-  const running=d.active&&!d.error&&!done&&current!==7;
+  const running=d.active&&!d.error&&!done&&!hold;
   const percent=running&&d.progress?d.progress.percent:null;
   const seen=d.scenes.filter(x=>mark(x)==='seen').length;
   const total=d.scenes.length;
@@ -229,10 +231,10 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    d.modelsLocked?'Đang có tác vụ khác chạy, đợi xong rồi bấm Chạy tiếp.':
    why.limited&&!why.back?'Đợi có lại rồi bấm Chạy tiếp'+(why.other&&current>0?', hoặc đổi bước này sang model '+why.other+' để chạy ngay.':'.'):
    'Bấm Chạy tiếp để làm tiếp từ đây, phần đã xong được giữ nguyên.');
-  const state=d.error?'Bị chặn':done?'Đã xuất':current===7?'Chờ duyệt':d.active?'Đang chạy'+(percent!=null?' · '+percent+'%':''):'Đã dừng';
+  const state=d.error?'Bị chặn':done?'Đã xuất':hold?'Chờ duyệt':d.active?'Đang chạy'+(percent!=null?' · '+percent+'%':''):'Đã dừng';
   q('.rb-heading').innerHTML=`<div class="rb-line"><h3>Tiến độ sản xuất</h3><span class="rb-state ${d.error?'fail':d.active?'run':done?'done':'hold'}">${state}</span>
   <small>${elapsed!=null?'Thời gian chạy '+clock(elapsed)+' · ':''}${h(d.updated?.slice(0,10))}</small></div>
-  <div class="rb-caption">${h(stopped||d.error||[steps[current]?.[0]||d.stage,at?'Lệnh dựng gần nhất · '+at.id:current===7?'Kiểm tra các cảnh trước khi xuất bản chính thức':d.message].join(' · '))}</div>`;
+  <div class="rb-caption">${h(stopped||d.error||[steps[current]?.[0]||d.stage,at?'Lệnh dựng gần nhất · '+at.id:current===7?'Kiểm tra các cảnh trước khi xuất bản chính thức':words?'Đọc bản tiếng Việt rồi duyệt. Chưa vẽ hình hay đọc giọng.':d.message].join(' · '))}</div>`;
   if(running){
    const step='Bước '+(current+1)+'/'+steps.length;
    q('.rb-heading').insertAdjacentHTML('beforeend',`<div class="rb-progress">${percent!=null?`<progress aria-label="Tiến độ của bước đang chạy" max="100" value="${percent}"></progress><b>${percent}%</b>`:''}<small>${h((current<0?'':step+' · ')+(d.progress?.label||'Đang xử lý · bước này không đếm được %'))}</small></div>`);
@@ -242,7 +244,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    q('.rb-heading').insertAdjacentHTML('beforeend',`<div class="rb-progress"><progress aria-label="${label}" max="${total}" value="${count}"></progress><small>${label} ${count}/${total} cảnh</small></div>`);
   }
   q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>{
-   const flag=done||i<current?'done':i===current?d.error?'fail':current===7?'hold':d.active?'run':'stop':'idle';
+   const flag=done||i<current?'done':i===current?d.error?'fail':hold?'hold':d.active?'run':'stop':'idle';
    const stamp=d.stages?.findLast(x=>steps[i][2].includes(x.stage));
    const since=stamp?new Date(stamp.at).toLocaleTimeString('vi-VN'):null;
    const meta=[null,d.sources.length?d.sources.length+' nguồn':null,d.scenes.length?d.scenes.length+' cảnh':null,null,null,d.qa?.shotCount?d.qa.shotCount+' góc máy':null,
@@ -267,7 +269,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const canEdit=!data.active&&!data.approved&&data.draftHash;
   const go=!!resume&&resumable(data)&&(data.stage==='BLOCKED'||!data.modelsLocked);
   q('.rb-actions').innerHTML=(n&&canEdit?`<button data-do="revise">Soạn yêu cầu sửa (${n})</button>`:'')+
-   `<button data-do="review" class="${go?'':'rb-gold'}">${data.final?'Mở gói đăng':data.review?'Xem toàn tập & duyệt':'Mở chi tiết'}${go?'':' →'}</button>`+
+   `<button data-do="review" class="${go?'':'rb-gold'}">${data.final?'Mở gói đăng':data.review?'Xem toàn tập & duyệt':data.stage==='SCRIPT_READY'?'Đọc và duyệt kịch bản':'Mở chi tiết'}${go?'':' →'}</button>`+
    (go?`<button data-do="resume" class="rb-gold" ${data.modelsLocked?'disabled title="Đang có tác vụ khác chạy"':''}>Chạy tiếp →</button>`:'');
  }
  function lines(s){
@@ -338,6 +340,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     step=sceneId?null:Math.max(0,stageIndex(d));last='';
    }
    if(follow&&!sceneId)step=Math.max(0,stageIndex(d));
+   if(d.stage==='SCRIPT_READY'&&data?.stage!==d.stage)tab=1; // Open on the script when it is the thing to read.
    const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.models,d.modelsLocked,d.scenes.map(s=>[s.id,s.media])]);
    data=d;
    if(last!==signature){last=signature;draw()}

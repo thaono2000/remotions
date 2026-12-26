@@ -32,7 +32,7 @@ export function recordStages(stages,chunk,now=Date.now()){
  const lines=chunk.split(/\r?\n/);
  const tail=lines.pop();
  for(const line of lines){
-  const stage=/^(CREATED|PREFLIGHT|RESEARCH|WRITING|SCRIPT_REPAIR|ASSETS_AND_VOICE|VOICE_REPAIR|ALIGNMENT|DIRECTOR_QA|ALIGNMENT_REPAIR|REVIEW_RENDER|RENDER_REPAIR|REVIEW_READY|REVISING|PRODUCING|COMPLETED|BLOCKED): /.exec(line)?.[1];
+  const stage=/^(CREATED|PREFLIGHT|RESEARCH|WRITING|SCRIPT_REPAIR|SCRIPT_READY|ASSETS_AND_VOICE|VOICE_REPAIR|ALIGNMENT|DIRECTOR_QA|ALIGNMENT_REPAIR|REVIEW_RENDER|RENDER_REPAIR|REVIEW_READY|REVISING|PRODUCING|COMPLETED|BLOCKED): /.exec(line)?.[1];
   if(stage)stages.push({stage,at:now});
  }
  return tail.slice(-2048);
@@ -49,7 +49,7 @@ export function boardSnapshot(d,worker,job,plan){
   const still=r?.media.find(x=>x.label==='Actual scene '+s.id);
   const issues=(qa?.issues??[]).filter(x=>x.scene===s.id).map(x=>x.message);
   for(const b of r?.motionReport?.beats??[])if(b.scene===s.id)issues.push(...b.layoutWarnings??[]);
-  return {id:s.id,title:timed?.beats?.[0]?.title||first?.title||first?.meaning||s.id,
+  return {id:s.id,title:timed?.beats?.[0]?.title||first?.title||first?.meaning?.split(/(?<=[.!?])\s/)[0].slice(0,90)||s.id,
    start:timed?timed.from/plan.fps:null,end:timed?(timed.from+timed.duration)/plan.fps:null,
    groups:s.groups.map(g=>script.get(g.id)).filter(Boolean),issues,
    beats:(timed?.beats??s.groups.flatMap(g=>g.beats)).map(b=>b.meaning).filter(Boolean),

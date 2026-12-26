@@ -136,9 +136,11 @@ async function body(req){
   let data='';for await(const chunk of req){data+=chunk.toString();insist(Buffer.byteLength(data)<=2*1024*1024,'Request too large')}
   return JSON.parse(data);
 }
-function startJob(label,args,onSuccess=null){
+// Until its script is approved an episode is only searched and written, which needs no free memory.
+const onlyWrites=d=>d.request.scriptApproval===true&&!d.scriptReview?.approved;
+function startJob(label,args,{onSuccess=null,light=false}={}){
   insist(!active&&!factoryWorker().running,'Another local job is running');
-  requireMemory(args,localConfig(ROOT));
+  if(!light)requireMemory(args,localConfig(ROOT));
   const job={id:crypto.randomBytes(8).toString('hex'),label,status:'running',log:'',started:new Date().toISOString()};
   if(args[0]===path.join(STUDIO,'factory.mjs'))job.episode=args[2];
   jobs=[job,...jobs].slice(0,20);active=job;
@@ -286,12 +288,18 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/api/factory/resume'){
       insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);
       insist(d.request.engineVersion===3&&!d.approved&&!d.review&&!d.output,'Review exists; use Approve & Produce');
-      return json(res,202,{id:b.id,job:startJob(b.id+' · Resume',[path.join(STUDIO,'factory.mjs'),'resume',b.id])});
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Resume',[path.join(STUDIO,'factory.mjs'),'resume',b.id],{light:onlyWrites(d)})});
     }
     if(p==='/api/factory/revise'){
       insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);
       insist(d.request.engineVersion===3&&!d.approved&&d.draftHash===b.draftHash,'Draft changed, approved or legacy; refresh');insist(typeof b.feedback==='string'&&b.feedback.trim()&&b.feedback.length<=3000,'Specific feedback required');
-      return json(res,202,{id:b.id,job:startJob(b.id+' · Targeted revision',[path.join(STUDIO,'factory.mjs'),'revise',b.id,JSON.stringify({feedback:b.feedback,draftHash:b.draftHash})])});
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Targeted revision',[path.join(STUDIO,'factory.mjs'),'revise',b.id,JSON.stringify({feedback:b.feedback,draftHash:b.draftHash})],{light:onlyWrites(d)})});
+    }
+    if(p==='/api/factory/approve-script'){
+      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id),s=d.scriptReview;
+      insist(s&&d.request.engineVersion===3&&!s.approved&&!d.approved&&!d.review&&!d.output,'Tập này không có kịch bản đang chờ duyệt. Mở lại trang để xem trạng thái mới.');
+      insist(s.key===b.key,'Kịch bản đã thay đổi. Mở lại trang, đọc bản mới rồi duyệt.');insist(b.confirmed===true,'Cần xác nhận đã đọc kịch bản');
+      return json(res,202,{id:b.id,job:startJob(b.id+' · Approve script',[path.join(STUDIO,'factory.mjs'),'approve-script',b.id,s.key])});
     }
     if(p==='/api/factory/produce'){
       insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&!d.output,'Use V3 review package');const r=currentReview(b.id);
@@ -347,13 +355,13 @@ const server=http.createServer(async(req,res)=>{
       const c=normalizeConfig(b);insist(!fs.existsSync(path.join(PROJECTS,c.id)),'Episode already exists');
       let brief=null;
       if(b.researchTopicId){const r=loadResearch(),t=r.topics.find(t=>t.id===b.researchTopicId);insist(t,'Research topic not found');brief=makeBrief(t,r.studies.filter(s=>(b.studyIds??[]).includes(s.id)));}
-      const job=startJob('Create '+c.id,[path.join(STUDIO,'cli.mjs'),'new',c.id,c.topic,c.period],()=>{
+      const job=startJob('Create '+c.id,[path.join(STUDIO,'cli.mjs'),'new',c.id,c.topic,c.period],{onSuccess:()=>{
         const dir=episodeDir(c.id),file=path.join(dir,'project.json'),project=read(file);
         atomicJson(file,{...project,productionBrief:{...c,...(brief?{research:brief.research,hook:brief.hook,thumbnail:brief.thumbnail}:{})}});
         const notes=path.join(dir,'research.md');
         if(c.content||brief)fs.appendFileSync(notes,'\n## Draft content / ý tưởng\n\n'+c.content+'\n'+(brief?'\n## Research evidence and reference lessons\n\n'+JSON.stringify(brief.research,null,2)+'\n':''));
         if(brief)atomicJson(path.join(dir,'research-brief.json'),{...brief,topic:c.topic,period:c.period,content:c.content});
-      });return json(res,202,job);
+      }});return json(res,202,job);
     }
     if(p==='/api/save'){
       const dir=requireEditable(b.id);

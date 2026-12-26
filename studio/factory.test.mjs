@@ -4,6 +4,7 @@ import {replaceTokens} from './factory-providers.mjs';
 import {resolveAsset} from './core.mjs';
 assert.equal(request({keyword:'test',minutes:8}).minutes,8);
 assert.throws(()=>request({keyword:''}));
+assert.equal(request({keyword:'test',minutes:8,scriptApproval:false}).scriptApproval,true,'no caller can skip the approval of the script');
 assert.deepEqual(speechAnchors([{phrase:'',id:'a'},{phrase:'New rates',id:'b'}],[{word:'Hello',start:0},{word:'New',start:2},{word:'rates',start:2.4}],5),[{id:'a',at:0},{id:'b',at:2}]);
 assert.throws(()=>speechAnchors([{phrase:''},{phrase:'missing'}],[{word:'Hello',start:0}],4));
 assert.throws(()=>approveReview('a'.repeat(64),'b'.repeat(64),true));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {validateStory,validateTheories,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
+import {validateStory,validateTheories,validateNewStory,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
 import {chapters,publicDescription} from './v3-export.mjs';
 import {reviewBoard} from './v3-director.mjs';
 import {compileMotion} from './v3-motion.mjs';
@@ -42,11 +42,12 @@ validateStory(script,.75);
 assert.match(storyInstructions({minutes:.75,humor:'high'}),/hook, explanation, payoff/);
 const pilotWriting=writingInstructions({minutes:.75}),longWriting=writingInstructions({minutes:5});
 for(const rules of [pilotWriting,longWriting])assert.match(rules,/signature is fixed.*What—WHAT\?!.*Alright, let's cure that brain rot\./);
-assert.match(pilotWriting,/10 different candidates/);assert.match(pilotWriting,/every 3 seconds/);
+assert.match(pilotWriting,/10 different versions/);assert.match(pilotWriting,/every 3 seconds/);
 assert.match(pilotWriting,/back into the opening puzzle line/);assert.doesNotMatch(longWriting,/replay feels continuous/);
 // Every episode stays open: labelled theories on verified clues, and a last question.
 for(const rules of [pilotWriting,longWriting]){assert.match(rules,/never hands down a verdict/);assert.match(rules,/Limits of a theory/);assert.match(rules,/open question to the viewer, with a question mark/);assert.doesNotMatch(rules,/only answers it|completes the answer/)}
 assert.match(pilotWriting,/one theory, or two/);assert.match(longWriting,/2 to 3 theories/);
+assert.match(pilotWriting,/within the first 35 words/);assert.doesNotMatch(longWriting,/within the first 35 words/);
 const claims=[{text:'The rent is waived for a year',kind:'fact',sourceIds:['S1']},{text:'Nobody says why',kind:'uncertainty',sourceIds:['S2','S1']},{text:'A rival calls it a trap',kind:'attributed-claim',sourceIds:['S2']}];
 const open=()=>({groups:[
  {id:'G0',en:"What—WHAT?! Why pay? Alright, let's cure that brain rot.",sourceIds:['S1']},
@@ -71,6 +72,22 @@ for(const [change,message] of [
 ])assert.throws(()=>stays(change),message);
 stays(s=>{s.groups[2].en='We wait. Free advice.'},{claims,minutes:.75,ending:false});
 assert.throws(()=>stays(()=>{},{claims,minutes:8}),/2 to 3 theories/);
+// A new script also shows the producer five weighed theories and ten openings, in Vietnamese.
+const weighed=()=>({titleVi:'Ai trả tiền cho cửa hàng miễn phí?',story:{...open().story,
+ openings:Array.from({length:10},(_,i)=>({line:'Who pays for shop number '+i+'?',vi:'Ai trả tiền cho cửa hàng?',score:9-i/2,reason:'Câu hỏi chưa có lời đáp'})),
+ candidates:[[8,8,'T1'],[7,8],[9,6],[5,9],[1,10]].map(([surprise,strength,used=null],i)=>({theory:'Idea number '+(i+1),vi:'Một cách giải thích',claims:['CLAIM-1','CLAIM-2'],surprise,strength,reason:'Hai manh mối khớp nhau',used}))}});
+const shown=(change=()=>{})=>{const d=weighed();change(d,d.story.candidates);validateNewStory(d,{claims})};
+shown();shown((d,c)=>{c[2].strength=7;delete c[2].used});
+for(const [change,message] of [
+ [d=>{delete d.titleVi},/Add titleVi beside title/],
+ [d=>{d.story.openings[2].vi=''},/Opening 3 needs line/],
+ [(d,c)=>{c.pop()},/exactly five theories/],
+ [(d,c)=>{c[1].claims=['CLAIM-1','CLAIM-9']},/Candidate 2 names a claim that is not in the ledger: CLAIM-9/],
+ [(d,c)=>{c[0].used=null},/Exactly one candidate needs used: T1/],
+ [(d,c)=>{c[3].used='T2'},/Candidate 4 needs used: null or the ID of a theory of this episode, not T2/],
+ [(d,c)=>{c[2].strength=8},/higher total than a used one: Idea number 3/],
+ [(d,c)=>{c[4].reason='One claim already says it'},/every vi and reason of story.openings and story.candidates in Vietnamese/]
+])assert.throws(()=>shown(change),message);
 const plan={duration:1350,scenes:[
  {from:0,audio:[{id:'G0',from:0,duration:450},{id:'G1',from:450,duration:450}],beats:[{title:'Intro'}]},
  {from:900,audio:[{id:'G2',from:0,duration:450}],beats:[{title:'End'}]}
@@ -128,6 +145,14 @@ assert.equal(edit(guess.script.story.theories).draft.title,'Who pays?');
 assert.match(publicDescription(guess),/^Example\n\n.*labelled as theories, not established facts\.$/s);assert.equal(publicDescription(draft),'Example');
 assert.throws(()=>edit(undefined),/needs 1 to 4 theories/);
 assert.throws(()=>edit([{...guess.script.story.theories[0],clues:[{claim:'CLAIM-1',group:'G1',vi:'Miễn tiền thuê'},{claim:'CLAIM-7',group:'G1',vi:'Không có thật'}]}]),/not in the ledger/);
+// The weighed ideas stay beside a changed story. A theory that tells something else
+// is no longer the used one, and an old Vietnamese title never sits under a new title.
+const ranked={...guess,titleVi:'Ai trả tiền?',script:{...guess.script,story:{...guess.script.story,openings:weighed().story.openings,candidates:weighed().story.candidates}}};
+const retold=(change,metadata)=>applyRevision(ranked,{explanation:'Change',...(metadata&&{metadata}),story:{...guess.script.story,goal:'Keep a shop',...change}},catalog,claims).draft;
+const same=retold({});assert.deepEqual([same.titleVi,same.script.story.openings,same.script.story.candidates],[ranked.titleVi,ranked.script.story.openings,ranked.script.story.candidates]);
+const turned=retold({theories:[{...guess.script.story.theories[0],theory:'The landlord wants company'}]}).script.story;assert.deepEqual(turned.candidates.map(c=>c.used),Array(5).fill(null));assert.equal(turned.candidates.length,5);
+assert.deepEqual(retold({candidates:[]}).script.story.candidates,[]);
+assert.equal('titleVi' in retold({},{title:'Who pays?'}),false);assert.equal(retold({},{title:'Who pays?',titleVi:'Ai phải trả?'}).titleVi,'Ai phải trả?');assert.equal(retold({},{summary:'Tóm tắt'}).titleVi,'Ai trả tiền?');
 const patch={explanation:'Change motif',groups:[{id:'G2',en:'We wait. Free coffee.'}],visualGroups:[draft.scenes[0].groups[2]]};
 assert.throws(()=>applyRevision(draft,patch,catalog),/excerpt/);
 const revised=applyRevision(draft,{...patch,story:{...story,payoff:{group:'G2',quote:'Free coffee'}}},catalog);

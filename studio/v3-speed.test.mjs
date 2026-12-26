@@ -110,6 +110,8 @@ test('timings add up repeated stages and keep overlapping tasks apart',async()=>
  assert.equal(s.seconds,100);assert.deepEqual(s.stages.map(x=>[x.name,x.seconds]),[['RESEARCH',60],['DIRECTOR_QA',20],['ALIGNMENT_REPAIR',20]]);
  assert.equal(s.tasks[0].name,'voice');assert.equal(s.result,'REVIEW_READY');
  await assert.rejects(timed(f,'x',async()=>{throw Error('kept')}),/kept/);
+ beginRun(f,'start',0);markStage(f,'WRITING',0);markStage(f,'SCRIPT_READY',5000);markStage(f,'ASSETS_AND_VOICE',900000);
+ const stop=summarize(readTimings(f)[1]);assert.equal(stop.result,'SCRIPT_READY');assert.equal(stop.seconds,5,'the time the script waits for the user is not counted');
 });
 test('a resumed job keeps the change it found, and old packets are collected again',async()=>{
  const r=root(),now=Date.now(),f=episode(r);await first(r,now);

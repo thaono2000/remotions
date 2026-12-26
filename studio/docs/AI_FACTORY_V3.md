@@ -3,7 +3,7 @@
 V3 has been on `main` since 25 December 2026, and changes are made there. Do not modify or reset legacy WWI or the approved Host PNGs. No claim of local E2E success until tested on the Mac.
 
 ## One workflow
-Start node studio/app.mjs, open 127.0.0.1:4317, enter keyword and select 45-second pilot or desired duration. **Dựng bản nháp** schedules three evidence tasks, one separate corroboration pass and a writing pass. AI uses only supplied accepted sources in the script. Direct/indexed/unavailable labels must be honest; source traces do not guarantee full page verification or measured trend rankings. Keep Ryan English and Vietnamese review. No paid fallback.
+Start node studio/app.mjs, open 127.0.0.1:4317, enter keyword and select 45-second pilot or desired duration. **Viết kịch bản** schedules three evidence tasks, one separate corroboration pass and a writing pass. The episode then waits until you have [approved the script](#approving-the-script). AI uses only supplied accepted sources in the script. Direct/indexed/unavailable labels must be honest; source traces do not guarantee full page verification or measured trend rankings. Keep Ryan English and Vietnamese review. No paid fallback.
 
 New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once using AI_FACTORY.md and factory.local.example.json. The local backend still requires actual voice and alignment checkpoints and rights evidence. The audited reference image workflow and the ChatGPT quota confirmation are needed only by the providers that use them, see below. See “Shorter waits” for running local stages together. No automatic model downloads.
 
@@ -37,6 +37,18 @@ Switch while no Factory job is running, then press Refresh status in the dashboa
 New images are capped per draft: 8 for up to 1 minute, 3 more for each started extra minute, at most 20. A 45-second pilot gets 8, 2 minutes 11, and 5 minutes or longer 20.
 
 Neither provider uses an API key, and Factory does not fall back to a paid API. Claude writing uses the claude.ai account's allowance. Codex writing and GPT images use the ChatGPT/Codex allowance. Factory cannot read the remaining allowance or the account's billing settings, so check in the account that paid extra usage is off. `includedCodexQuota` records your own confirmation of that for ChatGPT.
+
+## Approving the script
+
+A new episode stops at `SCRIPT_READY` once its script has passed every check. The dashboard then shows the whole script in Vietnamese. Below it stand the theory of the episode with its clues and sources, a warning when a second reader found that a source already says it, and the five theories that were weighed. **Dùng giả thuyết này** only fills in a request for you to read and send. Nothing is drawn, spoken or rendered before you approve it, so a change at this point costs only AI calls for the text.
+
+| You | What happens |
+| --- | --- |
+| Approve | The dashboard runs `node studio/factory.mjs approve-script AUTO-V3-… <key>` and the episode goes on with artwork and voice. The key is the fingerprint of the words you were shown. If they have changed since, it is refused and the episode keeps waiting |
+| Ask for a change | A targeted revision, as at any other time. The episode stops here again with the new text |
+| Resume without approving | The episode stops here again and writes nothing new |
+
+The approval is kept in `factory/script-approval.json` and covers the title, the narration in both languages and the theories. If a later revision changes any of them, the episode waits for you again. Delivery notes, scenes and pictures can change without a new approval. Approving the script does not replace the review of the finished video. Episodes started before this step existed have no `scriptApproval` in `factory/request.json` and never stop here.
 
 ## Acting on a stage
 
@@ -220,7 +232,7 @@ These settings live in the ignored `studio/factory.local.json`. They change spee
 | `parallelLocalStages` | `"auto"` | Artwork and Ryan together. Auto does this when GPT draws; ComfyUI and the voice model take turns to save memory |
 | `prefetchTopics` | 0 | Daily leads researched ahead while the dashboard is open, at most 3 per edition. Each one uses AI allowance even if no video follows |
 
-**Memory check.** Before the dashboard starts a Factory job, a voice recording or a render, `studio/v3-memory.mjs` looks at this Mac. The job is refused, with the reason on screen, while another heavy job runs (ComfyUI, Factory, Ryan, Whisper or a render), when macOS reports memory pressure, or when free memory is below 50% (Factory with ComfyUI, and voice), 45% (Factory with GPT artwork) or 20% (render only). It also needs 10 GB of free disk. The check runs once, when the button is pressed; it does not stop a job that is already running, and it does not cover commands typed in a terminal.
+**Memory check.** Research and writing use no local model, so a new episode, and any job before its script is approved, starts without this check. Before the dashboard starts any other Factory job, a voice recording or a render, `studio/v3-memory.mjs` looks at this Mac. The job is refused, with the reason on screen, while another heavy job runs (ComfyUI, Factory, Ryan, Whisper or a render), when macOS reports memory pressure, or when free memory is below 50% (Factory with ComfyUI, and voice), 45% (Factory with GPT artwork) or 20% (render only). It also needs 10 GB of free disk. The check runs once, when the button is pressed; it does not stop a job that is already running, and it does not cover commands typed in a terminal.
 
 **Research ahead.** Use “Nghiên cứu trước” on a card in **Đề tài**, or run `node studio/v3-prefetch.mjs "keyword"`. It uses the same prompts, second pass and checks as an episode. Results stay in the ignored `studio/prefetch/`.
 
@@ -236,15 +248,15 @@ A freshness check does not extend the three days, and a source that no claim cit
 
 **Reusable artwork.** Approving a video adds its new pictures to the shared library with a short description for later writers. If two episodes used one name, the first approved picture keeps it.
 
-**Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
+**Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. The time a script waits for your approval is not counted. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
 
 ## Writing by chapters
 
 An episode of five minutes or more is written in parts by `studio/v3-chapters.mjs`. A shorter one keeps one writing call.
 
-1. **Outline:** one call fixes the title, story, key sentences, facts and length of each group, plus the places, cast and new pictures of each scene.
+1. **Outline:** one call fixes the title, story, key sentences, facts and length of each group, plus the places, cast and new pictures of each scene. The plan needs at least 95% of the words that fill the ordered minutes at Ryan's measured pace, 167 words a minute, and tells the first theory within the first quarter.
 2. **Chapters:** up to four calls write the narration at the same time, each from the full outline.
-3. **Joining:** one call reads the whole narration and smooths links, repetition and tone. It returns only changed groups. It may not add a number, lose a key sentence or change a group's length by more than about 15%.
+3. **Joining:** one call reads the whole narration and smooths links, repetition and tone. It returns only changed groups. It may not add a number, lose a key sentence, or cut the text below 95% of the ordered length.
 4. **Scenes:** up to four calls direct the scenes at the same time from the final narration. A staged episode skips this step: its scenes are planned in the outline and directed on the recording.
 
 Each answer is checked and saved in `factory/writing/`. A stopped job continues from there and asks only for what is missing. A new picture that no scene uses is not drawn.
@@ -263,7 +275,7 @@ Only for episodes directed in cuts; a staged episode has no beats before the rec
 
 `writingInstructions()` in `studio/v3-story.mjs` guides every new script:
 
-1. The writer drafts and scores ten opening lines under 12 words, then speaks the strongest. All ten stay in `script.story.openings` and appear in the Factory panel.
+1. The writer drafts and scores ten opening lines under 12 words, then speaks the strongest. All ten stay in `script.story.openings`, with their meaning and the reason for the score in Vietnamese, and appear in the Factory panel.
 2. Each phase does one job, from the strange fact in the hook to the open question in the last sentence.
 3. Sentences are short, spoken and easy to read aloud.
 4. Pictures are planned sentence by sentence, with a change about every 3 seconds in a pilot and every 3 to 5 seconds in a longer video.
@@ -291,6 +303,10 @@ A new episode does not hand down a verdict. It tells verified facts as facts and
 - comes without a spoken doubt,
 
 or when the last group does not end with a question. A beat title in the group of a theory must contain the word THEORY. These checks prove where a clue comes from. They cannot prove that an inference is good, so the Factory panel lists every theory in Vietnamese with its clues, sources and doubt for your review.
+
+**Five candidates.** Before it writes a line, the writer drafts five theories and scores each twice from 1 to 10: `surprise`, how far it goes beyond what a single source already says, and `strength`, how well its clues support it. The episode tells the best by total. All five stay in `script.story.candidates` with their meaning and the reason in Vietnamese; `used` holds the ID of the theory that tells it, or `null`. `validateNewStory()` refuses a new script that does not list exactly five, that names a claim outside the ledger, or that leaves out a candidate with a higher total than one it tells.
+
+**Comparison with the sources.** A second reader then checks the theories in a call of its own (`studio/v3-script-review.mjs`). It reports a theory when one claim, or the words spoken right before it, already state the same idea, and it must quote those words exactly. While a theory of the episode is reported, the script goes back to the writer, at most twice. What is left is saved in `factory/theory-check.json` for the script page. If the comparison itself fails, the script goes on without it.
 
 `limits` in `writingRules()` keeps theories about how a decision, rule, product, market or timing works. They may not accuse a named or identifiable person, company or group beyond what a cited source reports, target anyone for a protected trait, or concern medicine, vaccines, a rigged vote or a staged tragedy. On war, death, disaster, abuse and the safety of children only explanations raised by a cited source are used. YouTube removes content that targets someone through a harmful conspiracy theory ([harassment policy](https://support.google.com/youtube/answer/2802268?hl=en)) and conspiratorial claims about protected groups ([hate speech policy](https://support.google.com/youtube/answer/2801939?hl=en)). The second page wants the context in the video itself, which is why the label is spoken and shown.
 

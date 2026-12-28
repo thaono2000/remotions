@@ -1,0 +1,18 @@
+{
+  "description": "Inject the repository's CodeGraph and Ponytail workflow for each prompt.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/prompt_context.py\"",
+            "statusMessage": "Loading CodeGraph + Ponytail workflow",
+            "timeout": 10,
+            "additionalContextLimit": 500
+          }
+        ]
+      }
+    ]
+  }
+}

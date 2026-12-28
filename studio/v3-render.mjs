@@ -41,6 +41,10 @@ export function saveScene(cache,key,temp,frames){
  fs.renameSync(temp,path.join(cache,key+'.mp4'));
  atomic(path.join(cache,key+'.json'),{key,sha256:digest(path.join(cache,key+'.mp4')),frames});
 }
+// The recorded voice is quiet for YouTube. One steady gain lifts it to about -16 LUFS;
+// the limiter only holds back single peaks and adds no delay, so words stay on their frames.
+// It works at 96 kHz, because at 24 kHz it would miss peaks that lie between two samples.
+export const LOUDNESS='aresample=96000,volume=12dB,alimiter=limit=0.7:level=disabled:attack=3:release=60:latency=1,aresample=24000';
 // There is one video: the draft that is reviewed is the 1080p file to publish.
 export function renderScenes(root,plan,audio,out,record,engine){
  insist(plan.motionVersion===3,'V3 render requires V3 motion plan');validateMotionMedia(plan);
@@ -75,7 +79,7 @@ export function renderScenes(root,plan,audio,out,record,engine){
  const silent=path.join(out,'silent.mp4'),pcm=path.join(out,'narration.pcm'),dest=path.join(out,'episode_1080p.mp4'),temp=dest+'.part.mp4';
  try{run('ffmpeg',['-v','error','-xerror','-y','-f','concat','-safe','1','-i',concat,'-c','copy',silent]);verifyVideo(silent,plan.duration);
   muxNarration(root,plan,audio,pcm);
-  run('ffmpeg',['-v','error','-xerror','-y','-i',silent,'-f','s16le','-ar','24000','-ac','1','-i',pcm,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',temp]);
+  run('ffmpeg',['-v','error','-xerror','-y','-i',silent,'-f','s16le','-ar','24000','-ac','1','-i',pcm,'-map','0:v:0','-map','1:a:0','-c:v','copy','-af',LOUDNESS,'-c:a','aac','-b:a','128k','-movflags','+faststart',temp]);
   verifyVideo(temp,plan.duration,true);run('ffmpeg',['-v','error','-xerror','-i',temp,'-map','0:v:0','-map','0:a:0','-f','null','-']);fs.renameSync(temp,dest);
  }finally{for(const p of [silent,pcm,temp])fs.rmSync(p,{force:true})}
  return [record(dest,'Complete video 1080p')];

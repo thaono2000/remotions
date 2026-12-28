@@ -57,6 +57,7 @@ const box=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'studio-script-st
 try{
  for(const d of ['studio','asset-library','packages/example/src/studio-v3'])fs.mkdirSync(at(d),{recursive:true});
  for(const n of fs.readdirSync(path.join(root,'studio')))if(/\.mjs$/.test(n)&&!/\.test\./.test(n)||['ryan.config.json','news-sources.json'].includes(n))fs.copyFileSync(path.join(root,'studio',n),at('studio',n));
+ fs.mkdirSync(path.dirname(at('studio/web/ai-time.mjs')),{recursive:true});fs.copyFileSync(path.join(root,'studio/web/ai-time.mjs'),at('studio/web/ai-time.mjs'));
  fs.copyFileSync(path.join(root,'packages/example/src/studio-v3/motion.mjs'),at('packages/example/src/studio-v3/motion.mjs'));
  const art=(id,category,more)=>{const file='asset-library/'+id+'.png';fs.writeFileSync(at(file),id);return {id,category,width:1024,height:1024,status:'approved',path:file,sha256:fileDigest(at(file)),...more}};
  const person=(id,identity,pose)=>art(id,'character-cutout',{identity,pose,styleFamily:'M-meme-cutout',alpha:true}),place=id=>art(id,'background',{styleFamily:'P-painterly-environment'});

@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import {spawn,spawnSync} from 'node:child_process';
 import {insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
+import {withBackup} from './ai-limits.mjs';
 export function run(cmd,args,options={}){
  const r=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:64*1024*1024,timeout:options.timeout??3600000,...options});
  insist(!r.error&&r.status===0,cmd+' failed: '+(r.error?.message||String(r.stderr??'').slice(-2500)||r.status));return r.stdout;
@@ -83,7 +84,13 @@ export function stepConfig(c,step){
  next=withEffort(next,step);
  // The Claude CLI only warns about a level it does not know, then ignores it.
  insist(next.agentProvider!=='claude'||next.effort!=='ultra','stepEfforts.'+step+': Claude has no ultra level');
- return next;
+ return c.aiBackup===false?next:{...next,backup:backupFor(next)};
+}
+// The other AI, for as long as the allowance of the chosen one is used up. It
+// thinks at most at the high level, so that it does not empty its own as well.
+function backupFor(c){
+ const {backup,...own}=c,effort=['xhigh','max','ultra'].includes(c.effort)?'high':c.effort;
+ return c.agentProvider==='claude'?{...own,agentProvider:'codex',codexModel:undefined,effort}:{...own,agentProvider:'claude',claudeModel:'claude-opus-5-6',effort};
 }
 // The GPT model that calls Codex's image tool. OpenAI picks the image model itself.
 export function gptImageConfig(c){
@@ -96,7 +103,7 @@ const codexArgs=c=>[...(c.codexModel?['-c','model="'+c.codexModel+'"']:[]),...(c
 const patience=(c,ms)=>['xhigh','max','ultra'].includes(c.effort)?ms*2:ms;
 // `images` are local pictures, [{label,path}], that the model looks at first.
 export function agent(prompt,c,trace,{requireSearch=true,check,images=[]}={}){
- return repairable((text,attempt)=>(c.agentProvider==='claude'?askClaude:askCodex)(text,c,attempt?trace.replace(/\.json$/,'')+'-repair-'+attempt+'.json':trace,requireSearch&&!attempt,images),prompt,check);
+ return repairable((text,attempt)=>withBackup(c,x=>(x.agentProvider==='claude'?askClaude:askCodex)(text,x,attempt?trace.replace(/\.json$/,'')+'-repair-'+attempt+'.json':trace,requireSearch&&!attempt,images)),prompt,check);
 }
 // Claude Code runs on its own claude.ai login. Keys and the variables of a
 // surrounding session are removed, and so are project files, hooks and MCP.

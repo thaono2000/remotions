@@ -252,6 +252,12 @@ A freshness check does not extend the three days, and a source that no claim cit
 
 **Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. The time a script waits for your approval is not counted. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
 
+## Two lanes, a queue and a backup AI
+
+The dashboard runs two jobs side by side: one in the writing lane (`write-start`, `write-resume`, `write-revise`, `write-theories`, `write-rewrite`), which stops at the script, and one in the making lane, which draws, speaks and renders. Each lane has its own lock, `factory-writer.lock` and `factory-worker.lock`. A request that finds its lane taken waits in line (`job-queue.mjs`) and starts when the lane is free and, for the making lane, when there is enough memory. The line lives in the dashboard process: after a restart it is empty and every episode waits where it stood.
+
+When the allowance of Claude or ChatGPT is used up, the text steps ask the other one until it is back (`ai-limits.mjs`), at the High level at most. `aiBackup: false`, or the box under the steps on the production board, switches this off. Pictures have no backup. When no AI is left, the job goes back into the line and continues by itself at the time the message names, or after an hour when it names none. What is known about used-up allowances is in `ai-limits.local.json`; continuing by hand or changing a model clears it.
+
 ## Writing by chapters
 
 An episode of five minutes or more is written in parts by `studio/v3-chapters.mjs`. A shorter one keeps one writing call.

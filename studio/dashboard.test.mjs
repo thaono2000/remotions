@@ -28,7 +28,8 @@ try{
  for(const id of ['AUTO-V3-none',...factory.episodes.map(e=>e.id)]){const r=await fetch(base+'/api/factory/approve-script',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({id,key:'other words',confirmed:true})});assert.equal(r.status,400)}
  // Neither does a request for other theories or a new script, unless it names the draft on the page.
  for(const command of ['theories','rewrite'])for(const id of ['AUTO-V3-none',...factory.episodes.map(e=>e.id)]){const r=await fetch(base+'/api/factory/'+command,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({id,draftHash:'another draft',picks:[0,1]})});assert.equal(r.status,400)}
- assert.deepEqual(Object.keys(factory.models),['research','script','artwork','director']);assert.equal(typeof factory.modelsLocked,'boolean');
+ assert.deepEqual(Object.keys(factory.models),['research','script','artwork','director']);assert.equal(typeof factory.modelsLocked,'boolean');assert.ok(Array.isArray(factory.workers));assert.ok(Array.isArray(factory.limits));assert.equal(typeof factory.backup,'boolean');assert.match(await (await fetch(base+'/ai-time.mjs')).text(),/returnsAt/);
+ const unqueue=await fetch(base+'/api/factory/unqueue',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({job:'none'})});assert.equal(unqueue.status,400);assert.match(await unqueue.text(),/hàng chờ/);
  // Refused before anything is written: this test uses the real configuration.
  const models=await fetch(base+'/api/factory/models',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({step:'script',value:'claude:unknown'})});
  assert.equal(models.status,400);assert.match(await models.text(),/danh sách|Đang có tác vụ/);

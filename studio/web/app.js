@@ -23,12 +23,17 @@ function bind(id,fn,refused=notice){const e=$(id);if(e)e.addEventListener('click
 function form(id,fn,refused=notice){$(id).addEventListener('submit',async e=>{e.preventDefault();try{await fn(e)}catch(err){refused(err.message)}})}
 const isRunning=()=>state?.jobs.some(j=>j.status==='running')||factoryState?.worker?.running===true;
 function buttonsDisabled(){return isRunning()?'disabled':''}
+// Another episode does not stop this one: its job waits in line.
+const jobOf=id=>state?.jobs.find(j=>j.episode===id&&['running','queued'].includes(j.status));
+const workers=()=>factoryState?.workers??[factoryState?.worker].filter(w=>w?.running);
+const isBusy=id=>!!jobOf(id)||workers().some(w=>w.id===id);
+const queued=()=>state?.jobs.filter(j=>j.status==='queued').reverse()??[];
 function nav(){
  const waiting=(factoryState?.episodes??[]).filter(e=>urgent(episodeState(e))).length;
  $('nav').innerHTML=tabs.map(t=>'<button data-tab="'+t+'" class="'+(section===t?'active':'')+'"'+(section===t?' aria-current="page"':'')+'><span>'+icons[t]+'</span>'+labels[t]+(t==='Factory'&&waiting?'<b class="badge" aria-label="'+waiting+' việc đang chờ bạn">'+waiting+'</b>':'')+'</button>').join('');
  $('nav').querySelectorAll('button').forEach(b=>b.onclick=async()=>{await navigate(b.dataset.tab);scrollTo(0,0)});
- const busy=(factoryState?.episodes??[]).find(e=>episodeState(e).key==='running');
- $('machine').textContent=busy?'Đang dựng · '+(stageNames[busy.status.stage]??busy.status.stage):isRunning()?'Đang chạy một tác vụ':'Máy đang rảnh';
+ const busy=(factoryState?.episodes??[]).filter(e=>episodeState(e).key==='running');
+ $('machine').textContent=busy.length?busy.length>1?'Đang chạy '+busy.length+' tập':'Đang dựng · '+(stageNames[busy[0].status.stage]??busy[0].status.stage):isRunning()?'Đang chạy một tác vụ':'Máy đang rảnh';
  $('machine-dot').classList.toggle('busy',isRunning());
 }
 async function navigate(t){
@@ -60,7 +65,8 @@ async function checkChannel(maxAge){
  try{channel=await post('/api/channel',{});relabel()}catch{/* The last look still stands. */}
 }
 function episodeState(e){
- const stage=e.status.stage,busy=factoryState?.worker?.running&&factoryState.worker.id===e.id||state?.jobs.some(j=>j.status==='running'&&j.episode===e.id);
+ const stage=e.status.stage,busy=isBusy(e.id);
+ if(jobOf(e.id)?.status==='queued')return {key:'queued',label:'Đang chờ tới lượt',action:'Theo dõi'};
  if(busy)return {key:'running',label:'Đang dựng · '+(stageNames[stage]??stage),action:'Theo dõi'};
  if(stage==='COMPLETED')return posted(e)?{key:'posted',label:'Đã đăng',action:'Xem gói đăng'}:{key:'publish',label:'Đã xuất 1080p · chờ đăng',action:'Chuẩn bị đăng'};
  if(stage==='SCRIPT_READY')return {key:'script',label:'Chờ bạn duyệt kịch bản',action:'Đọc và duyệt'};
@@ -100,12 +106,20 @@ async function cleanDisk(){
 const urgent=s=>['script','review','publish','stopped'].includes(s.key);
 function waitingText(){
  const keys=factoryState.episodes.map(e=>episodeState(e).key);
- return [['running','tập đang dựng'],['stopped','tập bị dừng'],['script','tập chờ bạn duyệt kịch bản'],['review','tập chờ bạn duyệt'],['publish','tập chờ đăng']].map(([k,l])=>[keys.filter(x=>x===k).length,l]).filter(([n])=>n).map(([n,l])=>n+' '+l).join(' · ')||'Không có việc nào đang chờ. Chọn đề tài để làm tập mới.';
+ return [['running','tập đang chạy'],['queued','tập đang chờ tới lượt'],['stopped','tập bị dừng'],['script','tập chờ bạn duyệt kịch bản'],['review','tập chờ bạn duyệt'],['publish','tập chờ đăng']].map(([k,l])=>[keys.filter(x=>x===k).length,l]).filter(([n])=>n).map(([n,l])=>n+' '+l).join(' · ')||'Không có việc nào đang chờ. Chọn đề tài để làm tập mới.';
 }
+// What waits in line, also a new episode that has no folder yet.
+function queueList(){
+ const list=queued();if(!list.length)return '';
+ const name=j=>{const e=factoryState.episodes.find(e=>e.id===j.episode);return e?.title||e?.request.keyword||j.keyword||j.label};
+ return '<h3>Hàng chờ</h3><p class="muted">Tự chạy lần lượt khi máy rảnh. Tắt Studio thì hàng chờ mất, tập vẫn còn nguyên.</p>'+list.map(j=>'<div class="fixed"><span>'+esc(name(j))+' <small>· '+(j.lane==='writing'?'viết kịch bản':'dựng video')+(j.waiting?' · '+esc(j.waiting):'')+'</small></span><button data-unqueue="'+esc(j.id)+'">Bỏ khỏi hàng chờ</button></div>').join('');
+}
+async function unqueue(job){await post('/api/factory/unqueue',{job});await refresh();if(section==='Factory')await navigate('Factory')}
+function bindQueue(){document.querySelectorAll('[data-unqueue]').forEach(b=>b.onclick=()=>unqueue(b.dataset.unqueue).catch(e=>notice(e.message)))}
 function episodeList(){
  const sizes=Object.values(disk?.episodes??{}),bytes=sizes.reduce((n,d)=>n+d.bytes,0),old=sizes.reduce((n,d)=>n+d.leftover,0);
- const order=['running','stopped','script','review','publish','posted'],rows=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
- return '<section class="panel" id="todo"><div class="episode"><div><h2>Việc cần làm</h2><p class="muted" id="factory-live">'+esc(waitingText())+'</p></div><button id="open-board">Phòng sản xuất</button></div>'+
+ const order=['running','queued','stopped','script','review','publish','posted'],rows=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
+ return '<section class="panel" id="todo"><div class="episode"><div><h2>Việc cần làm</h2><p class="muted" id="factory-live">'+esc(waitingText())+'</p></div><button id="open-board">Phòng sản xuất</button></div><div id="queue">'+queueList()+'</div>'+
   rows.map(({e,s})=>'<article class="episode-card"><div class="thumb">'+(e.thumbnail?'<img loading="lazy" alt="" src="'+esc(factoryUrl(e.id,{path:e.thumbnail}))+'">':'<span>'+icons.Factory+'</span>')+(e.seconds?'<small>'+clock(e.seconds)+'</small>':'')+'</div>'+
    '<div class="about"><h3>'+esc(e.title||e.request.keyword)+'</h3><span class="tag '+s.key+'" data-state="'+esc(e.id)+'">'+esc(s.label)+'</span> <small>'+esc(localTime(e.status.updatedAt))+(disk?.episodes[e.id]?' · '+space(disk.episodes[e.id].bytes):'')+'</small>'+(s.key==='stopped'?'<p class="why">'+esc(e.status.stage==='BLOCKED'?stopReason(e.status.message,e.status.updatedAt).said:e.status.message)+'</p>':'')+'</div>'+
    '<div class="actions"><button class="'+(urgent(s)?'primary':'')+'" data-open="'+esc(e.id)+'">'+s.action+'</button><button data-factory-id="'+esc(e.id)+'">Chi tiết</button>'+(disk?'<button class="danger" data-delete="'+esc(e.id)+'" aria-label="Xóa tập '+esc(e.title||e.request.keyword)+'" '+buttonsDisabled()+'>Xóa</button>':'')+'</div></article>').join('')+
@@ -349,19 +363,18 @@ function startTopic(topic){
 async function startProduction(input){
  const x=await post('/api/factory/start',input);
  factorySelected=x.id;
- state.jobs=[x.job,...state.jobs.filter(j=>j.id!==x.job.id)].slice(0,20);
- watchJob(x.job.id);
+ watchJob(x.job);
  return {id:x.id,request:{keyword:input.keyword,engineVersion:3}};
 }
 async function productionBoard(preferred,topic=null,created=null){
  const current=created?null:await get('/api/factory');
  const episodes=created?[created]:topic?[]:current.episodes.filter(e=>e.request.engineVersion===3);
- const pending=current&&!topic&&state.jobs.find(j=>j.status==='running'&&j.episode&&j.keyword);
+ const pending=current&&!topic&&state.jobs.find(j=>['running','queued'].includes(j.status)&&j.episode&&j.keyword);
  if(pending&&!episodes.some(e=>e.id===pending.episode))episodes.unshift({id:pending.episode,request:{keyword:pending.keyword}});
  if(!episodes.length&&!topic){notice('Chưa có tập nào. Chọn một đề tài để bắt đầu.');return}
  const id=created?.id||[preferred,current?.worker.running&&current.worker.id,pending?.episode,factorySelected].find(x=>episodes.some(e=>e.id===x))||episodes[0]?.id;
- openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,
-  saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job.id)},load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
+ openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,
+  saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job)},unqueue,load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
   media:(id,path)=>factoryUrl(id,{path}),
   jump:async(d,feedback)=>{
    try{
@@ -424,7 +437,7 @@ const openingList=list=>(Array.isArray(list)?list:[]).map(o=>'<li><b>'+esc(o?.sc
 const waitsForScript=d=>d.status.stage==='SCRIPT_READY'&&d.scriptReview?.approved===false;
 const partNames={hook:'Mở đầu',conflict:'Nút thắt',setup:'Bối cảnh',explanation:'Giải thích',escalation:'Đẩy cao',twist:'Đảo chiều',payoff:'Kết quả',outro:'Câu kết'};
 function scriptPage(d){
- const {draft,scriptReview:w}=d,{groups,story}=draft.script,off=buttonsDisabled(),marks=new Map();
+ const {draft,scriptReview:w}=d,{groups,story}=draft.script,off=isBusy(d.id)?'disabled':'',marks=new Map();
  const mark=(id,label,key='')=>{const own=marks.get(id)??new Map();marks.set(id,own.set(label,key))};
  for(const t of story?.theories??[]){mark(t.group,'Giả thuyết','theory');for(const c of t.clues??[])mark(c.group,'Manh mối');mark(t.doubt?.group,'Điều chưa khớp')}
  for(const id of d.lastRevision?.changed?.groups??[])mark(id,'Vừa sửa','new');
@@ -437,7 +450,7 @@ function scriptPage(d){
   '<details class="panel script"><summary>Đọc toàn bộ kịch bản · '+groups.length+' đoạn</summary><p class="muted">Dòng tiếng Anh chữ nhỏ là câu Ryan sẽ đọc.</p>'+lines+(openings?'<h3>Các câu mở đầu đã cân nhắc</h3><ol>'+openings+'</ol>':'')+'</details>'+
   '<section class="panel" id="script-decision">'+title('Duyệt kịch bản','Duyệt xong, Studio '+(w.pictures?'vẽ '+w.pictures+' hình mới, ':'')+'đọc giọng Ryan và dựng video 1080p. Video xong vẫn chờ bạn xem lại.')+
   (told.length?'<p>Kịch bản này kể '+told.length+' giả thuyết:</p><ol>'+told.map(t=>'<li>'+esc(said(t.name)||said(t.vi)||said(t.theory))+'</li>').join('')+'</ol>'+(w.repeats===null?'<p class="overlap">Studio chưa so được '+told.length+' giả thuyết này với nguồn. Bạn xem kỹ trước khi duyệt.</p>':''):'')+
-  '<button type="button" class="primary" id="script-approve" '+off+'>Duyệt kịch bản, bắt đầu vẽ hình và đọc giọng</button>'+(off?' <small>Đang có tác vụ chạy. Đợi xong rồi duyệt.</small>':'')+'<p class="ask-error" id="script-error" role="alert" hidden></p>'+
+  '<button type="button" class="primary" id="script-approve" '+off+'>Duyệt kịch bản, bắt đầu vẽ hình và đọc giọng</button>'+(off?' <small>Tập này đang có việc chạy hoặc chờ tới lượt.</small>':isRunning()?' <small>Máy đang bận. Duyệt xong, tập này tự chạy khi tới lượt.</small>':'')+'<p class="ask-error" id="script-error" role="alert" hidden></p>'+
   '<h3 class="script-rewrite">Muốn sửa câu chữ?</h3><p class="muted">Studio chỉ viết lại phần bạn nêu rồi dừng cho bạn đọc lại. Bước này chưa vẽ hình hay đọc giọng.</p>'+(d.lastRevision?'<p>Lần sửa gần nhất: '+esc(d.lastRevision.explanation)+'</p>':'')+
   '<form id="factory-revision" class="form"><label>Yêu cầu viết lại<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Câu mở đầu mạnh hơn, bớt một câu đùa ở G03, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+off+'>Viết lại theo yêu cầu</button></form></section>';
 }
@@ -465,7 +478,7 @@ function theoryChoice(d,off){
 }
 function bindScript(d){
  const tell=id=>m=>{const box=$(id);box.textContent=m;box.hidden=!m},refused=tell('script-error'),wrong=tell('theory-error');
- const start=async(url,value)=>{const x=await post(url,{id:d.id,...value});watchJob(x.job.id)};
+ const start=async(url,value)=>{const x=await post(url,{id:d.id,...value});watchJob(x.job)};
  bind('script-down',()=>$('script-decision').scrollIntoView({block:'start'}));
  bind('script-approve',async e=>{
   const button=e.currentTarget;refused('');button.disabled=true;
@@ -484,9 +497,9 @@ function bindScript(d){
  const [least,most]=d.theories.choose,chosen=()=>boxes.filter(b=>b.checked);
  const update=()=>{
   const n=chosen().length,same=n>0&&boxes.every(b=>b.checked===b.defaultChecked);
-  again.disabled=isRunning()||same||n<least||n>most;
+  again.disabled=isBusy(d.id)||same||n<least||n>most;
   again.textContent=n?'Viết lại kịch bản với '+n+' giả thuyết đã chọn':'Viết lại kịch bản';
-  $('theory-hint').textContent=isRunning()?'Đang có tác vụ chạy. Đợi xong rồi chọn.':same?'Kịch bản đang kể đúng các ý này. Đổi lựa chọn nếu muốn viết lại.':!n?'Kịch bản hiện tại kể các ý khác. Chọn '+least+' đến '+most+' ý ở trên để Studio viết lại.':n<least?'Chọn thêm '+(least-n)+' ý nữa.':n>most?'Bỏ bớt '+(n-most)+' ý; tập này kể nhiều nhất '+most+'.':'Studio viết lại từ các nguồn đã có rồi dừng cho bạn duyệt. Chưa vẽ hình hay đọc giọng.';
+  $('theory-hint').textContent=isBusy(d.id)?'Tập này đang có việc chạy hoặc chờ tới lượt.':same?'Kịch bản đang kể đúng các ý này. Đổi lựa chọn nếu muốn viết lại.':!n?'Kịch bản hiện tại kể các ý khác. Chọn '+least+' đến '+most+' ý ở trên để Studio viết lại.':n<least?'Chọn thêm '+(least-n)+' ý nữa.':n>most?'Bỏ bớt '+(n-most)+' ý; tập này kể nhiều nhất '+most+'.':'Studio viết lại từ các nguồn đã có rồi dừng cho bạn duyệt. Chưa vẽ hình hay đọc giọng.';
  };
  boxes.forEach(b=>b.onchange=update);update();
  bind('theory-rewrite',()=>askDialog({title:'Viết lại kịch bản?',name:d.draft.titleVi||d.draft.title,
@@ -497,7 +510,7 @@ function bindScript(d){
 }
 function factoryPage(){
  factoryState??={episodes:[],configuration:{}};const stateF=factoryState,d=factoryEpisode,r=d?.review,c=stateF.configuration;
- $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản rồi dừng để bạn đọc và duyệt bản tiếng Việt. Bạn duyệt xong, Studio mới vẽ hình, đọc giọng Ryan và dựng video 1080p để bạn xem lần cuối.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit" '+buttonsDisabled()+'>Viết kịch bản</button></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
+ $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản rồi dừng để bạn đọc và duyệt bản tiếng Việt. Bạn duyệt xong, Studio mới vẽ hình, đọc giọng Ryan và dựng video 1080p để bạn xem lần cuối.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit">Viết kịch bản</button></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
  backendPanel(c,stateF.models)+'<div id="factory-detail"></div>';
  $('factory-form').elements.keyword.onchange=async e=>{
   const title=e.target.value.trim(),list=title?await compareTopic(title).catch(()=>[]):[];
@@ -516,18 +529,18 @@ function factoryPage(){
  bind('factory-refresh',()=>navigate('Factory'));
  document.querySelectorAll('[data-factory-id]').forEach(b=>b.onclick=()=>showDetail(b.dataset.factoryId).catch(e=>notice(e.message)));
  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>removeEpisode(b.dataset.delete).catch(e=>notice(e.message)));
- bind('clean-disk',cleanDisk);
+ bind('clean-disk',cleanDisk);bindQueue();
  if(stateF.episodes.some(e=>episodeState(e).key==='publish'))checkChannel(3600000);
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>Promise.resolve(openEpisode(b.dataset.open)).catch(e=>notice(e.message)));
  if(!d)return;
  const area=$('factory-detail'),s=d.status,waiting=waitsForScript(d),why=s.stage==='BLOCKED'?stopReason(s.message,s.updatedAt):null;
- area.innerHTML=waiting?scriptPage(d):'<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(why?.said??s.message)+'</p>'+(why&&why.said!==s.message?'<details><summary>Nội dung lỗi đầy đủ</summary><pre>'+esc(s.message)+'</pre></details>':'')+'<small>'+esc(localTime(s.updatedAt))+'</small>'+(!isRunning()&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume" '+buttonsDisabled()+'>Chạy tiếp</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
+ area.innerHTML=waiting?scriptPage(d):'<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(why?.said??s.message)+'</p>'+(why&&why.said!==s.message?'<details><summary>Nội dung lỗi đầy đủ</summary><pre>'+esc(s.message)+'</pre></details>':'')+'<small>'+esc(localTime(s.updatedAt))+'</small>'+(!isBusy(d.id)&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume">Chạy tiếp</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
  if(d.request.engineVersion===3){
   area.firstElementChild.insertAdjacentHTML('beforeend','<button id="episode-board">Theo dõi tập này</button>');
   bind('episode-board',()=>productionBoard(d.id));
  }
  const refused=waiting?bindScript(d):notice;
- bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});watchJob(x.job.id);await productionBoard(d.id)});
+ bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});watchJob(x.job);await productionBoard(d.id)});
  if(d.timings?.length&&!waiting)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
  const draft=r||d.draft;
  const qa=r?.directorQA??d.directorQA;
@@ -568,10 +581,10 @@ function factoryPage(){
   const preview=r.media.filter(x=>/\.mp4$/i.test(x.path)),art=r.media.filter(x=>/\.(png|jpe?g|webp)$/i.test(x.path)),audio=r.media.filter(x=>/\.wav$/i.test(x.path));
   area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Duyệt toàn tập</h2><p>'+esc(r.qa)+'</p><p>Thời lượng thật: '+Math.round(r.seconds)+' giây</p>'+preview.map(x=>factoryMedia(d.id,x)).join('')+'<h3>Gói đăng</h3><div class="grid">'+r.media.filter(x=>/\/factory-publish\//.test(x.path)).map(x=>factoryMedia(d.id,x)).join('')+'</div><h3>Nhân vật, hình vẽ và ảnh cảnh</h3><div class="grid">'+art.map(x=>factoryMedia(d.id,x)).join('')+'</div><details><summary>Giọng Ryan — '+audio.length+' đoạn</summary>'+audio.map(x=>factoryMedia(d.id,x)).join('')+'</details><details><summary>Bằng chứng quyền sử dụng</summary><pre>'+esc(JSON.stringify(r.rights,null,2))+'</pre></details>'+(hasTheories(draft)?'<p>Video này có '+draft.script.story.theories.length+' giả thuyết. Hãy đọc phần đó trước khi duyệt. <button type="button" id="see-theories">Xem giả thuyết</button></p>':'')+'<form id="factory-approval"><label class="check"><input name="confirmed" type="checkbox" required> Tôi đã xem nội dung, nguồn, hình vẽ, giọng Ryan, bản nháp và quyền sử dụng; đồng ý dùng chính video này để đăng.</label><button class="primary" type="submit" '+(isRunning()||d.output||d.request.engineVersion!==3?'disabled':'')+'>Duyệt video này</button></form></div>');
   bind('see-theories',()=>$('factory-theories')?.scrollIntoView({block:'start'}));
-  form('factory-approval',async e=>{const x=await post('/api/factory/produce',{id:d.id,fingerprint:r.fingerprint,confirmed:new FormData(e.currentTarget).has('confirmed')});watchJob(x.job.id);await productionBoard(d.id)});
+  form('factory-approval',async e=>{const x=await post('/api/factory/produce',{id:d.id,fingerprint:r.fingerprint,confirmed:new FormData(e.currentTarget).has('confirmed')});watchJob(x.job);await productionBoard(d.id)});
  }
  if(!waiting&&d.draft&&d.request.engineVersion===3&&!d.approved)area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Yêu cầu sửa có chọn lọc</h2><p class="muted">Chỉ thay đổi nội dung bạn yêu cầu; giữ lại hình, giọng và cảnh không đổi.</p>'+(d.lastRevision?'<p>Đã sửa: '+esc(d.lastRevision.explanation)+'</p>':'')+'<form id="factory-revision" class="form"><label>Yêu cầu<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Ryan nhấn mạnh câu mở đầu hơn, Host phản ứng đúng lúc, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+buttonsDisabled()+'>Sửa theo yêu cầu</button></form></div>');
- if($('factory-revision'))form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});watchJob(x.job.id);await productionBoard(d.id)},refused);
+ if($('factory-revision'))form('factory-revision',async e=>{const feedback=new FormData(e.currentTarget).get('feedback');const x=await post('/api/factory/revise',{id:d.id,draftHash:d.draftHash,feedback});watchJob(x.job);await productionBoard(d.id)},refused);
  if(d.output){area.insertAdjacentHTML('beforeend','<div class="panel"><h2>Video hoàn chỉnh</h2><p>'+esc(d.output.technical)+'</p><p class="muted">'+esc(d.output.creative)+'</p>'+d.output.files.map(x=>factoryMedia(d.id,x)).join('')+'</div>')}
 }
 
@@ -650,10 +663,26 @@ function relabel(){
   if(open){open.textContent=s.action;open.className=urgent(s)?'primary':''}
  }
  if($('factory-live'))$('factory-live').textContent=waitingText();
+ const box=$('queue'),html=queueList();if(box&&box.dataset.shown!==html){box.innerHTML=html;box.dataset.shown=html;bindQueue()}
 }
-async function watchJob(id){
+// One watch for every job: with two lanes and a line, several may be under way.
+const live=()=>state?.jobs.filter(j=>['running','queued'].includes(j.status))??[];
+// Drawing the page again would erase words that are being typed.
+const typing=()=>[...document.querySelectorAll('#content textarea,#content input:not([type=checkbox])')].some(x=>x.value!==x.defaultValue);
+async function watchJob(started){
+  if(started){
+   state.jobs=[started,...state.jobs.filter(j=>j.id!==started.id)];
+   if(started.status==='queued')notice('Đã xếp hàng. Tập này tự chạy khi tới lượt.');
+  }
   if(polling)return;polling=true;
-  try{for(;;){await new Promise(r=>setTimeout(r,1200));await refresh();const job=state.jobs.find(x=>x.id===id);if(!job||job.status!=='running'){notice(job?.status==='completed'?'Tác vụ đã xong. Hãy xem lại kết quả.':'Tác vụ bị lỗi; xem log bên dưới.');if(section==='Factory')await navigate('Factory');break}}}catch(e){notice(e.message)}finally{polling=false}
+  try{
+   while(live().length){
+    const before=live().map(j=>j.id);await new Promise(r=>setTimeout(r,1200));await refresh();
+    const ended=state.jobs.filter(j=>before.includes(j.id)&&['completed','failed'].includes(j.status));if(!ended.length)continue;
+    if(section==='Factory'&&!typing())await navigate('Factory');
+    notice(ended.some(j=>j.status==='failed')?'Tác vụ bị lỗi; xem log bên dưới.':'Tác vụ đã xong. Hãy xem lại kết quả.');
+   }
+  }catch(e){notice(e.message)}finally{polling=false}
 }
 bind('new-top',async()=>{await navigate('Factory');$('factory-form').elements.keyword.focus()});
-try{await refresh();await navigate('Factory');const running=state.jobs.find(j=>j.status==='running');if(running)watchJob(running.id);else if(factoryState?.worker?.running){const timer=setInterval(async()=>{try{await refresh();if(!factoryState.worker.running){clearInterval(timer);if(section==='Factory')await navigate('Factory')}}catch(e){notice(e.message);clearInterval(timer)}},1800)}}catch(e){notice('Không kết nối được Studio: '+e.message)}
+try{await refresh();await navigate('Factory');if(live().length)watchJob();else if(factoryState?.worker?.running){const timer=setInterval(async()=>{try{await refresh();if(!factoryState.worker.running){clearInterval(timer);if(section==='Factory')await navigate('Factory')}}catch(e){notice(e.message);clearInterval(timer)}},1800)}}catch(e){notice('Không kết nối được Studio: '+e.message)}

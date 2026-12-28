@@ -11,6 +11,8 @@ factory.local.json
 projects/AUTO-*/
 factory-library.local.json
 factory-worker.lock
+factory-writer.lock
+ai-limits.local.json
 v3-smoke-output/
 daily-news.local.json
 news-host.local.json

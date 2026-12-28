@@ -20,7 +20,7 @@ import {findTheories,savedTheories,keepTheories,pickTheories} from './v3-theorie
 import {approveScript,noteTheories,scriptApproved,scriptReview,withOwnTheories} from './v3-script-review.mjs';
 import {sharedLibrary,promoteLibrary,localHost} from './v3-library.mjs';
 import {chapters,exportDraft,exportFinal} from './v3-export.mjs';
-import {acquireWorker,workerStatus as readWorkerStatus} from './v3-worker-lock.mjs';
+import {acquireWorker,runningWorkers} from './v3-worker-lock.mjs';
 import {beginRun,markStage,timed,readTimings,summarize} from './v3-timing.mjs';
 import {drawWhileSpeaking,writingThreads} from './v3-performance.mjs';
 import {compileDraft} from './v3-rehearsal.mjs';
@@ -28,7 +28,7 @@ import {staged,planShape,pictureRules,withPlans} from './v3-plans.mjs';
 import {lookAt,closeHoles} from './v3-look.mjs';
 import {director,castOf,actingRules} from './v3-acting.mjs';
 import {writeByChapters,polishScenes,writerWorker} from './v3-chapters.mjs';
-export function factoryWorker(){return readWorkerStatus(ROOT)}
+export const factoryWorkers=()=>runningWorkers(ROOT);
 
 const ROOT=fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'));
 const STUDIO=path.join(ROOT,'studio'),PROJECTS=path.join(STUDIO,'projects'),EXAMPLE=path.join(ROOT,'packages/example'),ENTRY=path.join(EXAMPLE,'src/studio-v3/index.tsx');
@@ -168,7 +168,7 @@ async function prepareAudio(p,c){
 // GPT pictures finish in any order, so the list is sorted; otherwise a resume
 // would not recognise its own repaired scenes and would direct them again.
 export const pictureList=index=>[...index.values()].map(a=>[a.id,a.sha256]).sort(([a],[b])=>a<b?-1:a>b?1:0);
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-theories.mjs','studio/v3-script-review.mjs','studio/v3-chapters.mjs','studio/v3-plans.mjs','studio/v3-look.mjs','studio/look-grid.png','studio/v3-acting.mjs','studio/v3-stage.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/ai-limits.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-theories.mjs','studio/v3-script-review.mjs','studio/v3-chapters.mjs','studio/v3-plans.mjs','studio/v3-look.mjs','studio/look-grid.png','studio/v3-acting.mjs','studio/v3-stage.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
 export function currentReview(id,{verifyFiles=true}={}){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
  if(verifyFiles)for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
@@ -609,11 +609,17 @@ function produce(id,received,confirmed){
  status(p,'COMPLETED','1080p video ready to download; no auto-publication or LOCK');
 }
 async function main(){
- const [cmd,id,arg]=process.argv.slice(2);safeId(id);insist(id.startsWith('AUTO-'),'Factory only');const release=acquireWorker(ROOT,id,cmd);try{
+ // write-start, write-resume and so on stop at the script, so they may run beside an episode that is being made.
+ const [asked,id,arg]=process.argv.slice(2),lane=asked?.startsWith('write-')?'writing':'making',cmd=asked?.replace(/^write-/,'');
+ safeId(id);insist(id.startsWith('AUTO-'),'Factory only');const release=acquireWorker(ROOT,id,cmd,lane);try{
  if(cmd==='start'){const req=request(JSON.parse(arg));insist(!fs.existsSync(path.join(PROJECTS,id)),'Episode already exists');console.log(run(process.execPath,[path.join(STUDIO,'cli.mjs'),'new',id,req.keyword,'Research pending']));const p=dir(id);fs.mkdirSync(folder(p));write(path.join(folder(p),'request.json'),req);status(p,'CREATED','Factory episode created')}
  const p=dir(id),lock=path.join(folder(p),'run.lock');
  // An interrupted server must not launch a second writer while the worker is alive.
  if(fs.existsSync(lock)){const pid=Number(fs.readFileSync(lock,'utf8'));let alive=true;try{process.kill(pid,0)}catch(e){if(e.code==='ESRCH')alive=false}insist(!alive,'Factory worker already running; do not start a duplicate');fs.unlinkSync(lock)}
+ if(lane==='writing'){
+  const f=folder(p),req=read(path.join(f,'request.json')),draft=path.join(f,'draft.json');
+  insist(['start','resume','revise','theories','rewrite'].includes(cmd)&&req.scriptApproval&&!(fs.existsSync(draft)&&scriptApproved(f,read(draft))),'Only an episode whose script is not approved yet can be written beside another one');
+ }
  if(cmd==='approve-script')approveWords(id,arg);
  const waiting=['theories','rewrite'].includes(cmd)?waitingScript(id,cmd,JSON.parse(arg)):null;
  fs.writeFileSync(lock,String(process.pid),{flag:'wx'});beginRun(folder(p),cmd);

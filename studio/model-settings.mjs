@@ -48,8 +48,15 @@ export function modelSettings(c,catalog=codexCatalog()){
  };
 }
 // Send a model, a level, or both. A level the new model lacks returns to its default.
+function store(root,next){
+ const file=path.join(root,'studio/factory.local.json'),mode=fs.existsSync(file)?fs.statSync(file).mode&0o777:0o600;
+ atomic(file,next);fs.chmodSync(file,mode);
+}
 export function saveModelSettings(root,input,catalog=codexCatalog()){
- const c=localConfig(root),all=modelSettings(c,catalog),step=input?.step;
+ const c=localConfig(root);
+ // On unless it was switched off: the other AI answers while an allowance is used up.
+ if(typeof input?.backup==='boolean'){const next={...c,aiBackup:input.backup};store(root,next);return modelSettings(next,catalog)}
+ const all=modelSettings(c,catalog),step=input?.step;
  insist(typeof step==='string'&&Object.hasOwn(all,step),'Khâu này không có trong danh sách');
  const picksModel=input.value!==undefined,picksEffort=input.effort!==undefined;
  insist(picksModel||picksEffort,'Chọn model hoặc mức suy luận trong danh sách');
@@ -63,7 +70,6 @@ export function saveModelSettings(root,input,catalog=codexCatalog()){
   if(step==='artwork'){const [provider,model]=choice.value.split(':');next.imageProvider=provider;next.gptImageModel=model}
   else next.stepModels={...c.stepModels,[step]:choice.value};
  }
- const file=path.join(root,'studio/factory.local.json'),mode=fs.existsSync(file)?fs.statSync(file).mode&0o777:0o600;
- atomic(file,next);fs.chmodSync(file,mode);
+ store(root,next);
  return modelSettings(next,catalog);
 }

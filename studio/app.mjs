@@ -6,14 +6,16 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {safeId,validateScript,insist} from './core.mjs';
-import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorker} from './factory.mjs';
+import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorkers} from './factory.mjs';
 import {pickTheories} from './v3-theories.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
 import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
 import {addProgress} from './board-progress.mjs';
 import {readTimings} from './v3-timing.mjs';
-import {requireMemory} from './v3-memory.mjs';
+import {memoryNeed,memoryProblem,memoryState,heavyJobs} from './v3-memory.mjs';
+import {jobQueue} from './job-queue.mjs';
+import {activeLimits,backAt,clearLimits,limitReached} from './ai-limits.mjs';
 import {modelSettings,saveModelSettings} from './model-settings.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {loadVi,viDesk,withStory} from './topic-vi.mjs';
@@ -72,7 +74,7 @@ for(const [name,code] of [['SIGHUP',129],['SIGINT',130],['SIGTERM',143]])process
 const dailyInput=event=>({keyword:event.title.slice(0,300),preferredPublisher:event.articles[0].domain,dailyBrief:briefFor(event)});
 // With prefetchTopics above 0, research the best daily leads once a day.
 function aheadTick(){
- const count=localConfig(ROOT).prefetchTopics;if(!Number.isInteger(count)||count<1||aheadChild||active||factoryWorker().running)return;
+ const count=localConfig(ROOT).prefetchTopics;if(!Number.isInteger(count)||count<1||aheadChild||anyRunning())return;
  const view=daily.state();if(view.stale||view.running)return;
  const file=path.join(stockDir(ROOT),'auto.json'),edition=view.observedAt.slice(0,10);
  let done=[];try{const x=read(file);if(x.edition===edition)done=x.tried}catch{/* First edition. */}
@@ -80,7 +82,6 @@ function aheadTick(){
  const event=dailyEvents().find(e=>!done.includes(e.id));if(!event)return;
  fs.mkdirSync(stockDir(ROOT),{recursive:true});atomicJson(file,{edition,tried:[...done,event.id]});researchAhead(dailyInput(event));
 }
-let active=null;
 let jobs=[];
 function contained(base,p){
   const realBase=fs.realpathSync(base),real=fs.realpathSync(p),r=path.relative(realBase,real);
@@ -119,7 +120,9 @@ function sendFactoryMedia(req,res,file,type){
  res.writeHead(206,{'Content-Type':type,'Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store'});fs.createReadStream(file,{start,end}).pipe(res);
 }
 // Research helpers read the settings while they run, so nothing may change then.
-const modelsLocked=()=>!!active||!!aheadChild||factoryWorker().running;
+const modelsLocked=()=>!!aheadChild||anyRunning();
+// The worker of one episode, also when it was started from the command line.
+const workerOf=(id,list=factoryWorkers())=>list.find(w=>w.id===id)??{running:false};
 // What the episode list shows besides the stage. A file may be missing or half
 // written while an episode is being made; the list then shows less.
 function episodeCard(id){
@@ -128,8 +131,8 @@ function episodeCard(id){
  return {title:load('draft.json')?.title??null,seconds:review?.seconds??null,thumbnail:review?.media?.find(m=>m.path.endsWith('/factory-publish/THUMBNAIL.png'))?.path??null,approved:has('approval.json')};
 }
 function factoryOverview(){
- const c=localConfig(ROOT);
- return {episodes:factoryList().map(e=>({...e,...episodeCard(e.id)})),worker:factoryWorker(),models:modelSettings(c),modelsLocked:modelsLocked(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ const c=localConfig(ROOT),workers=factoryWorkers();
+ return {episodes:factoryList().map(e=>({...e,...episodeCard(e.id)})),worker:workers[0]??{running:false},workers,models:modelSettings(c),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
@@ -138,13 +141,42 @@ async function body(req){
   return JSON.parse(data);
 }
 // Until its script is approved an episode is only searched and written, which needs no free memory.
-const onlyWrites=d=>d.request.scriptApproval===true&&!d.scriptReview?.approved;
-function startJob(label,args,{onSuccess=null,light=false}={}){
-  insist(!active&&!factoryWorker().running,'Another local job is running');
-  if(!light)requireMemory(args,localConfig(ROOT));
-  const job={id:crypto.randomBytes(8).toString('hex'),label,status:'running',log:'',started:new Date().toISOString()};
+const write=d=>d.request.scriptApproval===true&&!d.scriptReview?.approved?'write-':'';
+// Which AI is used up now and when it is back, for the page.
+const limitNote=()=>Object.entries(activeLimits()).map(([ai,x])=>({ai,back:x.back}));
+const backupOn=()=>localConfig(ROOT).aiBackup!==false;
+const queuedNote=id=>{const job=queue.waiting().find(j=>j.episode===id);return job?{job:job.id,waiting:job.waiting??null}:null};
+// Arguments and callbacks stay here; the jobs themselves are sent to the page.
+const work=new Map();
+const queue=jobQueue({launch,occupied:lane=>factoryWorkers().some(w=>w.lane===lane),problem:job=>{
+  const {args}=work.get(job.id),need=memoryNeed(args,localConfig(ROOT));return need===null?null:memoryProblem(need,memoryState(),heavyJobs());
+}});
+const anyRunning=()=>queue.running()||factoryWorkers().length>0;
+function startJob(label,args,{onSuccess=null,wait=false,keyword,after,waiting}={}){
+  const job={id:crypto.randomBytes(8).toString('hex'),label,lane:args[1].startsWith('write-')?'writing':'making',status:'queued',log:'',...(keyword?{keyword}:{}),...(after?{after,waiting}:{})};
   if(args[0]===path.join(STUDIO,'factory.mjs'))job.episode=args[2];
-  jobs=[job,...jobs].slice(0,20);active=job;
+  work.set(job.id,{args,onSuccess});
+  try{queue.add(job,{wait})}catch(e){work.delete(job.id);throw e}
+  const recent=[job,...jobs];jobs=recent.filter((j,i)=>i<20||j.status==='queued'||j.status==='running');
+  return job;
+}
+// A Factory job that finds its lane taken waits in line.
+const factoryJob=(id,label,command,rest,more={})=>startJob(id+' · '+label,[path.join(STUDIO,'factory.mjs'),command,id,...rest],{wait:true,...more});
+// A job that stopped because no allowance was left goes on by itself when it is
+// back. Without a time in the message it asks again after an hour.
+function goOnLater(job,args){
+  if(job.status!=='failed'||!job.episode||!fs.existsSync(path.join(PROJECTS,job.episode,'factory','status.json')))return;
+  const d=factoryDetail(job.episode),s=d.status;
+  if(s.stage!=='BLOCKED'||!limitReached(s.message)||d.request.engineVersion!==3||d.approved||d.review||d.output)return;
+  const command=args[1].replace(/^write-/,''),back=backAt(s.message,Date.parse(s.updatedAt)),after=back>Date.now()?back+60000:Date.now()+3600000;
+  // What the user asked for is asked again as long as the draft is the same.
+  const again=['revise','theories'].includes(command)&&JSON.parse(args[3]).draftHash===d.draftHash;
+  const time=new Date(after).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',...(new Date(after).toDateString()===new Date().toDateString()?{}:{day:'numeric',month:'numeric'})});
+  factoryJob(d.id,'Resume',again?args[1]:write(d)+'resume',again?args.slice(3):[],{after,waiting:(back>Date.now()?'Hết hạn mức AI. Tự chạy tiếp lúc ':'Hết hạn mức AI, chưa rõ giờ có lại. Thử lại lúc ')+time});
+}
+function launch(job){
+  const {args,onSuccess}=work.get(job.id);
+  job.status='running';job.started=new Date().toISOString();
   const child=spawn(process.execPath,args,{cwd:ROOT,env:process.env,stdio:['ignore','pipe','pipe']});
   const append=x=>{job.log=(job.log+x.toString()).slice(-60000)};
   if(job.episode){
@@ -154,9 +186,9 @@ function startJob(label,args,{onSuccess=null,light=false}={}){
     child.stdout.on('data',chunk=>{pending=recordStages(job.stages,pending+chunk)});
   }
   child.stdout.on('data',append);child.stderr.on('data',append);
-  child.on('error',e=>{append(e.message);job.status='failed';active=null});
-  child.on('close',code=>{if(job.status==='failed')return;try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{job.finished=new Date().toISOString();active=null}});
-  return job;
+  const ended=()=>{job.finished=new Date().toISOString();work.delete(job.id);queue.ended(job);try{goOnLater(job,args)}catch(e){append('\n'+e.message)}queue.next()};
+  child.on('error',e=>{append(e.message);job.status='failed';ended()});
+  child.on('close',code=>{if(job.status==='failed')return;try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{ended()}});
 }
 function episodeDetail(id){
   const dir=episodeDir(id),get=name=>read(contained(dir,path.join(dir,name)));
@@ -169,7 +201,7 @@ function episodeDetail(id){
   return {project,script:get('script.json'),storyboard:get('storyboard.json'),approvals:get('approvals.json'),research:fs.readFileSync(contained(dir,path.join(dir,'research.md')),'utf8'),locked:fs.existsSync(path.join(dir,'LOCK.json')),outputs};
 }
 function requireEditable(id){
-  insist(!active,'Wait until the current local job finishes');
+  insist(!anyRunning(),'Wait until the current local job finishes');
   const dir=episodeDir(id);insist(!id.startsWith('AUTO-'),'Factory-managed episode; use consolidated Factory review');insist(!fs.existsSync(path.join(dir,'LOCK.json')),'Episode is LOCKED');return dir;
 }
 function smokeFiles(){
@@ -186,6 +218,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'){
       if(p==='/')return sendFile(res,path.join(WEB,'index.html'),'text/html; charset=utf-8');
       if(p==='/board.js')return sendFile(res,path.join(WEB,'board.js'),'text/javascript; charset=utf-8');
+      if(p==='/ai-time.mjs')return sendFile(res,path.join(WEB,'ai-time.mjs'),'text/javascript; charset=utf-8');
       if(p==='/board.css')return sendFile(res,path.join(WEB,'board.css'),'text/css; charset=utf-8');
       if(p.startsWith('/api/factory/board/')){
         const id=decodeURIComponent(p.slice('/api/factory/board/'.length));
@@ -193,16 +226,16 @@ const server=http.createServer(async(req,res)=>{
         const job=jobs.find(j=>j.episode===id);
         // A start request returns before the CLI has created the episode folder.
         if(job?.keyword&&!fs.existsSync(path.join(PROJECTS,id,'factory','status.json'))){
-          const running=job.status==='running';
-          const status={stage:running?'CREATED':'BLOCKED',updatedAt:job.finished||job.started,
-            message:running?'Đang khởi tạo tập…':'Không thể khởi tạo tập. Xem Nhật ký để biết nguyên nhân.'};
-          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked()});
+          const running=job.status==='running',waits=job.status==='queued';
+          const status={stage:running||waits?'CREATED':'BLOCKED',updatedAt:job.finished||job.started,
+            message:waits?'Đang chờ tới lượt viết kịch bản':running?'Đang khởi tạo tập…':'Không thể khởi tạo tập. Xem Nhật ký để biết nguyên nhân.'};
+          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),queued:queuedNote(id),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn()});
         }
         const d=factoryDetail(id);
         insist(d.request.engineVersion===3,'Chỉ hỗ trợ tập Factory V3');
         let plan=null;
         const dir=episodeDir(id),timeline=path.join(dir,'timeline.json');
-        const worker=factoryWorker();
+        const worker=workerOf(id);
         // While a draft is drawn again, its earlier review names the old timeline.
         const drawing=worker.running&&worker.id===id&&['REVIEW_RENDER','RENDER_REPAIR'].includes(d.status.stage);
         const record=!drawing&&d.review?.inputs.find(x=>x.path==='studio/projects/'+id+'/timeline.json');
@@ -220,7 +253,7 @@ const server=http.createServer(async(req,res)=>{
           const evidence=path.join(dir,'factory','evidence.json');
           view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);
         }
-        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();
+        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();view.limits=limitNote();view.backup=backupOn();view.queued=queuedNote(id);
         return json(res,200,view);
       }
       if(p==='/niches.js')return sendFile(res,path.join(WEB,'niches.js'),'text/javascript; charset=utf-8');
@@ -259,7 +292,6 @@ const server=http.createServer(async(req,res)=>{
     insist(req.headers.origin==='http://127.0.0.1:'+port||req.headers.origin==='http://localhost:'+port,'Same-origin action required');
     const b=await body(req);
     if(p==='/api/factory/start'){
-      insist(!active,'Another local job is running');
       insist(!('dailyBrief' in b),'Select an existing daily idea');
       insist([b.dailyId,b.topicId,b.feed].filter(Boolean).length<=1,'Chỉ chọn một chủ đề');
       if(b.topicId||b.feed)b.dailyBrief=trendingBrief(b,loadResearch());
@@ -268,51 +300,53 @@ const server=http.createServer(async(req,res)=>{
        insist(event&&event.title.slice(0,300)===b.keyword,'Đề tài đã thay đổi. Mở lại trang Đề tài để chọn tin.');
        b.dailyBrief=briefFor(event);
       }
-      const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');insist(!factoryWorker().running,'Factory worker already running');
-      const job=startJob(id+' · Research & Generate',[path.join(STUDIO,'factory.mjs'),'start',id,JSON.stringify(input)]);
-      job.keyword=input.keyword;
-      return json(res,202,{id,job});
+      const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');
+      return json(res,202,{id,job:factoryJob(id,'Research & Generate','write-start',[JSON.stringify(input)],{keyword:input.keyword})});
+    }
+    if(p==='/api/factory/unqueue'){
+      const job=queue.remove(b.job);work.delete(job.id);jobs=jobs.filter(j=>j!==job);return json(res,200,{removed:true});
     }
     if(p==='/api/factory/delete'||p==='/api/storage/clean'){
-      insist(!active&&!factoryWorker().running,'Đang có tác vụ chạy. Đợi xong rồi thử lại.');
+      insist(!anyRunning(),'Đang có tác vụ chạy. Đợi xong rồi thử lại.');
       insist(b.confirmed===true,'Cần xác nhận trước khi xóa');
       if(p==='/api/storage/clean')return json(res,200,cleanLeftovers(ROOT));
-      safeId(b.id);
+      safeId(b.id);insist(!queue.busy(b.id),'Tập này đang trong hàng chờ. Bỏ khỏi hàng chờ rồi xóa.');
       // Best effort: a full disk must not stop the user from freeing it.
       try{rememberEpisode(PROJECTS,b.id,MADE)}catch{/* Only the comparison with later ideas is lost. */}
       const done=deleteEpisode(ROOT,b.id);jobs=jobs.filter(j=>j.episode!==b.id);return json(res,200,done);
     }
     if(p==='/api/factory/models'){
       insist(!modelsLocked(),'Đang có tác vụ chạy. Đợi xong rồi đổi model.');
-      return json(res,200,saveModelSettings(ROOT,b));
+      const saved=saveModelSettings(ROOT,b);clearLimits();return json(res,200,saved);
     }
     if(p==='/api/factory/resume'){
-      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);
+      const d=factoryDetail(b.id);
       insist(d.request.engineVersion===3&&!d.approved&&!d.review&&!d.output,'Review exists; use Approve & Produce');
-      return json(res,202,{id:b.id,job:startJob(b.id+' · Resume',[path.join(STUDIO,'factory.mjs'),'resume',b.id],{light:onlyWrites(d)})});
+      clearLimits(); // The user may have more allowance than Studio last saw.
+      return json(res,202,{id:b.id,job:factoryJob(b.id,'Resume',write(d)+'resume',[])});
     }
     if(p==='/api/factory/revise'){
-      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);
+      const d=factoryDetail(b.id);
       insist(d.request.engineVersion===3&&!d.approved&&d.draftHash===b.draftHash,'Draft changed, approved or legacy; refresh');insist(typeof b.feedback==='string'&&b.feedback.trim()&&b.feedback.length<=3000,'Specific feedback required');
-      return json(res,202,{id:b.id,job:startJob(b.id+' · Targeted revision',[path.join(STUDIO,'factory.mjs'),'revise',b.id,JSON.stringify({feedback:b.feedback,draftHash:b.draftHash})],{light:onlyWrites(d)})});
+      return json(res,202,{id:b.id,job:factoryJob(b.id,'Targeted revision',write(d)+'revise',[JSON.stringify({feedback:b.feedback,draftHash:b.draftHash})])});
     }
     if(p==='/api/factory/approve-script'){
-      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id),s=d.scriptReview;
+      const d=factoryDetail(b.id),s=d.scriptReview;
       insist(s&&d.request.engineVersion===3&&!s.approved&&!d.approved&&!d.review&&!d.output,'Tập này không có kịch bản đang chờ duyệt. Mở lại trang để xem trạng thái mới.');
       insist(s.key===b.key,'Kịch bản đã thay đổi. Mở lại trang, đọc bản mới rồi duyệt.');insist(b.confirmed===true,'Cần xác nhận đã đọc kịch bản');
-      return json(res,202,{id:b.id,job:startJob(b.id+' · Approve script',[path.join(STUDIO,'factory.mjs'),'approve-script',b.id,s.key])});
+      return json(res,202,{id:b.id,job:factoryJob(b.id,'Approve script','approve-script',[s.key])});
     }
     // Other ideas from the same facts, or the script again around the chosen ones.
     if(p==='/api/factory/theories'||p==='/api/factory/rewrite'){
-      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id),again=p.endsWith('/rewrite');
+      const d=factoryDetail(b.id),again=p.endsWith('/rewrite');
       insist(d.request.engineVersion===3&&d.scriptReview&&!d.scriptReview.approved&&!d.approved&&!d.review&&!d.output&&d.draftHash===b.draftHash,'Kịch bản đã thay đổi hoặc đã được duyệt. Mở lại trang để xem bản mới.');
       if(again)pickTheories(d.theories??{found:[],earlier:[]},b.picks,d.request.minutes);
-      return json(res,202,{id:b.id,job:startJob(b.id+(again?' · Rewrite around chosen theories':' · Other theories'),[path.join(STUDIO,'factory.mjs'),again?'rewrite':'theories',b.id,JSON.stringify({draftHash:b.draftHash,...(again&&{picks:b.picks})})],{light:true})});
+      return json(res,202,{id:b.id,job:factoryJob(b.id,again?'Rewrite around chosen theories':'Other theories',again?'write-rewrite':'write-theories',[JSON.stringify({draftHash:b.draftHash,...(again&&{picks:b.picks})})])});
     }
     if(p==='/api/factory/produce'){
-      insist(!active&&!factoryWorker().running,'Another local job is running');const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&!d.output,'Use V3 review package');const r=currentReview(b.id);
+      const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&!d.output,'Use V3 review package');const r=currentReview(b.id);
       approveReview(r.fingerprint,b.fingerprint,b.confirmed);
-      return json(res,202,{id:b.id,job:startJob(b.id+' · Approve & Produce',[path.join(STUDIO,'factory.mjs'),'produce',b.id,r.fingerprint])});
+      return json(res,202,{id:b.id,job:factoryJob(b.id,'Approve & Produce','produce',[r.fingerprint])});
     }
     if(p==='/api/research/niches'){
       insist(!findingNiches,'Studio đang tìm ngách. Vui lòng thử lại sau.');
@@ -396,6 +430,7 @@ const server=http.createServer(async(req,res)=>{
 const port=Number(process.env.STUDIO_PORT||4317);
 insist(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid STUDIO_PORT');
 server.listen(port,'127.0.0.1',()=>{
+ setInterval(()=>queue.next(),60000).unref();
  if(process.env.STUDIO_DAILY_NEWS!=='0'){
   daily.tick();
   viTick();

@@ -93,7 +93,11 @@ The background removal sometimes takes the white out of a paper and leaves its o
 
 The opening beat, with the startled host, is written by code. The director uses the model of the directing step and medium effort unless the dashboard says otherwise; scenes are directed at the same time, as many as `writingConcurrency` allows. Each finished scene is kept, so a stopped job continues with the others. When the allowance runs out while a scene is being reviewed, the job stops, and the next run reviews that scene again from the directions so far. A revision sends the producer's wish to the director as a note for that scene and starts from the directions so far.
 
-Not built: blinking, lip sync, moving eyes and jointed limbs. A person changes by switching between drawn poses with a short lean.
+The presenter's mouth moves while the narrator speaks (`v3-talk.mjs`). It is closed, half open or open after the loudness of the recording, not after the sounds, and it is drawn over the flat white face at the place measured for each of the six pictures. A changed picture needs a new measurement; until then its mouth keeps still. Everybody else stays silent, because the presenter tells the whole story. The mouth is added after the checks of movement, so it cannot make a still scene pass.
+
+A stamp keeps off the words of its object, also off words written later: `clearStamps` moves it to the free part, a little smaller where that is tight.
+
+Not built: blinking, lip shapes for single sounds, moving eyes and jointed limbs. A person changes by switching between drawn poses with a short lean.
 
 ## Limited animation
 

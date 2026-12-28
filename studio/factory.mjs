@@ -15,6 +15,7 @@ import {hit,remember,validFile,shownDigest,visualEngine,visualPaths} from './v3-
 import {researchV3,runWorker} from './v3-research.mjs';
 import {checkEnding,finishClosingGroup,directingNotes,reviewBoard,directScenes} from './v3-director.mjs';
 import {applyRevision} from './v3-revision.mjs';
+import {speaking} from './v3-talk.mjs';
 import {storyInstructions,writingRules,writingInstructions,theoryBrief,settleTheories,validateStory,validateTheories,validateNewStory,numbered,theoryRange,wordsFor} from './v3-story.mjs';
 import {findTheories,savedTheories,keepTheories,pickTheories} from './v3-theories.mjs';
 import {approveScript,noteTheories,scriptApproved,scriptReview,withOwnTheories} from './v3-script-review.mjs';
@@ -461,7 +462,7 @@ async function prepare(id,req){
  const compileScenes=selected=>{
   const revised={...d,scenes:selected};validateDraft(revised,assets);
   const staging=stagingProblems(selected,d.assets);insist(!staging.length,staging.join(' | '));
-  return compileDraft({draft:revised,words,audio,index,project:projectInput,measure,looks});
+  const compiled=compileDraft({draft:revised,words,audio,index,project:projectInput,measure,looks});speaking(compiled.timeline,file);return compiled;
  };
  const priorFindings=[],checked=new Map();
  const audit=timeline=>{

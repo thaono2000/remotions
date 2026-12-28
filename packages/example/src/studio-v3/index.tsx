@@ -25,6 +25,16 @@ type Art = {
 	bottom: number;
 	contactX?: number;
 	contactY?: number;
+	// Where the mouth is in this picture, see studio/v3-talk.mjs.
+	mouth?: {
+		cover: number[];
+		skin: string;
+		x: number;
+		y: number;
+		w: number;
+		own: number;
+		round?: boolean;
+	};
 };
 type Actor = {
 	role: string;
@@ -146,8 +156,96 @@ type Timeline = {
 	fps: number;
 	scenes: Scene[];
 };
+// A mouth drawn over the flat white face: closed, half open or open.
+const MouthView: React.FC<{
+	art: Art;
+	level?: number;
+	flip?: boolean;
+}> = ({art, level: mouth, flip}) => {
+	const m = art.mouth;
+	if (!m || mouth === undefined || mouth === m.own) return null;
+	const [x0, y0, x1, y1] = m.cover,
+		w = m.w * (mouth === 2 ? 1 : 0.8) * (m.round ? 0.55 : 1),
+		h = m.w * (mouth === 2 ? 0.6 : 0.3) * (m.round ? 1.15 : 1),
+		l = m.x - w / 2,
+		r = m.x + w / 2,
+		id = `mouth-${Math.round(m.x)}-${Math.round(m.y)}-${mouth}`,
+		shape = m.round
+			? `M ${m.x} ${m.y} C ${r} ${m.y} ${r} ${m.y + h} ${m.x} ${m.y + h} C ${l} ${m.y + h} ${l} ${m.y} ${m.x} ${m.y} Z`
+			: `M ${l} ${m.y} Q ${m.x} ${m.y + h * 0.16} ${r} ${m.y} C ${r - w * 0.02} ${m.y + h * 0.75} ${m.x + w * 0.22} ${m.y + h} ${m.x} ${m.y + h} C ${m.x - w * 0.28} ${m.y + h} ${l + w * 0.02} ${m.y + h * 0.7} ${l} ${m.y} Z`;
+	return (
+		<svg
+			viewBox={`0 0 ${art.width} ${art.height}`}
+			style={{
+				position: 'absolute',
+				left: 0,
+				top: 0,
+				width: '100%',
+				height: '100%',
+				transform: flip ? 'scaleX(-1)' : undefined,
+			}}
+		>
+			<defs>
+				<clipPath id={id}>
+					<path d={shape} />
+				</clipPath>
+				<filter id={id + 's'}>
+					<feGaussianBlur stdDeviation="3" />
+				</filter>
+			</defs>
+			{m.cover.length > 4 ? (
+				<polygon
+					points={m.cover.join(' ')}
+					fill={m.skin}
+					stroke={m.skin}
+					strokeWidth={6}
+					strokeLinejoin="round"
+					filter={`url(#${id}s)`}
+				/>
+			) : (
+				<rect
+					x={x0}
+					y={y0}
+					width={x1 - x0}
+					height={y1 - y0}
+					rx={Math.min(x1 - x0, y1 - y0) * 0.45}
+					fill={m.skin}
+					filter={`url(#${id}s)`}
+				/>
+			)}
+			{mouth === 0 ? (
+				<path
+					d={`M ${m.x - m.w * 0.42} ${m.y + 14} Q ${m.x} ${m.y + 42} ${m.x + m.w * 0.42} ${m.y + 12}`}
+					fill="none"
+					stroke="#0b0b0d"
+					strokeWidth={8}
+					strokeLinecap="round"
+				/>
+			) : (
+				<>
+					<path d={shape} fill="#3f1a1d" />
+					<ellipse
+						cx={m.x - w * 0.06}
+						cy={m.y + h * 1.02}
+						rx={w * 0.34}
+						ry={h * 0.48}
+						fill="#e98a80"
+						clipPath={`url(#${id})`}
+					/>
+					<path
+						d={shape}
+						fill="none"
+						stroke="#0b0b0d"
+						strokeWidth={8}
+						strokeLinejoin="round"
+					/>
+				</>
+			)}
+		</svg>
+	);
+};
 const ActorView: React.FC<{
-	state: Actor & {opacity: number; leanDegrees: number};
+	state: Actor & {opacity: number; leanDegrees: number; mouth?: number};
 }> = ({state: s}) => {
 	const b = actorBox(s);
 	return (
@@ -185,6 +283,7 @@ const ActorView: React.FC<{
 						transform: s.flip ? 'scaleX(-1)' : undefined,
 					}}
 				/>
+				<MouthView art={s.art} level={s.mouth} flip={s.flip} />
 			</div>
 			{s.label && s.opacity > 0.95 ? (
 				<div

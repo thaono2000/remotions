@@ -400,7 +400,13 @@ export function pictureState(beat, frame) {
 		props: beat.props.map((p, i) =>
 			visible(propState(p, i, actions, frame, beat.actors)),
 		),
-		actors: beat.actors.map((a) => visible(actorState(a, actions, frame))),
+		actors: beat.actors.map((a) => {
+			const s = visible(actorState(a, actions, frame));
+			// The narrator's mouth follows the loudness of the voice.
+			return s && beat.voice?.role === a.role && s.art.mouth
+				? {...s, mouth: Number(beat.voice.levels[frame] ?? 0)}
+				: s;
+		}),
 		panels: started(PANELS).map((action) => ({
 			action,
 			opacity: progress(frame, action),

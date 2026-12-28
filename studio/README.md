@@ -123,6 +123,15 @@ This branch is an implementation candidate, not a claim that the pilot was rende
 
 Open YouTube/X/Truth Social indexed search; explicitly refresh US Google Trends RSS (search interest, not YouTube ranking); maintain topic candidates, evidence with observation dates, and an editorial score. Feeds can fail or omit metrics; errors are displayed, never fabricated. X and Truth Social do not have automatic ingestion in this release. No API keys or paid services are required.
 
+The page has five tabs. “Trong ngày” holds everything described below. The other four are a research desk ([finder.mjs](finder.mjs), [web/finder.js](web/finder.js)):
+
+- **Video nổi bật**: every video in the feeds of the followed channels, with its views, views per day, the multiple of its own channel's usual views and its place in the channel. It can be filtered, compared by channel, niche and shape of title, saved as an idea, hidden, or exported as CSV.
+- **Từ khóa**: Google's searches of the day for 12 countries, and one to five words compared over five years. The line counts readers of the closest Wikipedia article. It is not a count of YouTube searches. The score is a suggestion: 60% demand, 20% growth, 20% how little the followed channels have made of it.
+- **Kiếm tiền**: YouTube's conditions from 1 February 2027 and an estimate per niche. The reward per 1,000 views and all other inputs are the user's assumptions, not measurements.
+- **Đã lưu**: ideas, followed channels and earlier keyword searches, in `finder.local.json`, which Git ignores.
+
+No key is used. YouTube's rules forbid reading its search pages, and forbid making new figures from its API without permission, so the desk leaves out what those would give: subscribers of other channels, video length and search volume.
+
 “Video bùng nổ” shows long videos of the last 30 days that far outran their own channel, one card each: thumbnail, views, views per hour since publication, and the multiple of the channel's usual video. The usual video is the median of at least four others that are older than it or at least a week old. A card needs 50,000 views and three times that median (constants in `breakouts.mjs`). At first the page shows one video per channel. The list starts with the channels in `breakouts.mjs`; paste a channel or video link to follow another. Only followed channels are covered: searching all of YouTube is “Tìm ngách”, which needs `YOUTUBE_API_KEY`.
 
 The figures come from YouTube's public feed, which holds 15 videos per channel, gives no duration and often answers with an error. One look therefore keeps asking for up to a minute and a half, a channel that did not answer keeps its old figures and is asked again after 20 minutes, and older videos stay in `studio/breakouts.local.json` (Git-ignored) for the comparison. While the dashboard runs it looks twice a day. Thumbnails load from i.ytimg.com.

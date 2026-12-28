@@ -7,6 +7,7 @@ import {insist} from './core.mjs';
 import {atomic,fingerprint} from './v3-cache.mjs';
 import {agent,claudeReady,localConfig,stepConfig} from './factory-providers.mjs';
 import {breakoutTitles} from './breakouts.mjs';
+import {deskTitles} from './finder.mjs';
 
 // Vietnamese for the topics page: the outlets write English and the user picks
 // topics in Vietnamese. A story retells only the headlines and teasers of its
@@ -39,7 +40,7 @@ export function pageTitles(research,breakouts=[]){
 }
 export function pending(studio){
  const store=loadVi(studio),events=read(path.join(studio,'daily-news.local.json'),{}).events??[];
- const titles=pageTitles(read(path.join(studio,'research-local.json'),{}),breakoutTitles(studio));
+ const titles=pageTitles(read(path.join(studio,'research-local.json'),{}),[...breakoutTitles(studio),...deskTitles(studio)]);
  return {store,events,titles,
   stories:events.filter(e=>store.stories[e.id]?.key!==storyKey(e)),
   missing:titles.filter(t=>store.titles[t]===undefined)};

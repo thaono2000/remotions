@@ -16,6 +16,8 @@ const str=(x,max=5000,name='text')=>{insist(typeof x==='string'&&x.trim(),'Missi
 // runaway answer from filling every later prompt, and shortens instead of failing.
 const REMARK=20000;
 const remark=(x,max,name)=>{const t=str(x,Infinity,name);if(t.length<=max)return t;const end=' … [shortened]',cut=t.slice(0,max-end.length),space=cut.lastIndexOf(' ');return (space>cut.length*.8?cut.slice(0,space):cut)+end};
+// Counts are optional and come as text or as named numbers: {"views":682}.
+const counts=x=>{const t=x==null?'':typeof x==='string'?x:JSON.stringify(x);return t.trim()?remark(t,REMARK,'metrics'):null};
 export function validatePacket(packet,task){
  const platforms=TASKS[task];insist(platforms&&packet&&Array.isArray(packet.sources)&&packet.sources.length<=12,'Invalid source packet');
  insist(Array.isArray(packet.coverage)&&packet.coverage.length===platforms.length&&platforms.every(p=>packet.coverage.filter(c=>c.platform===p).length===1),'Coverage must match assigned platforms');
@@ -23,7 +25,7 @@ export function validatePacket(packet,task){
   const u=new URL(s.url);insist(u.protocol==='https:'&&!u.username&&!u.password&&platforms.includes(s.platform)&&kinds.includes(s.kind),'Invalid source URL/platform/kind');
   insist(Number.isFinite(Date.parse(s.observedAt)),'Observation date missing');
   const press=articlePublisher(u);
-  return {...(press?{publisherDomain:press.domain}:{}),originDomain:originDomain(s.originDomain),id:task.toUpperCase()+'-'+(i+1),platform:s.platform,kind:s.kind,url:u.href,publisher:press?.name??remark(s.publisher,300,'publisher'),title:remark(s.title,500,'title'),observedAt:s.observedAt,eventDate:remark(s.eventDate,120,'eventDate'),publicationDate:remark(s.publicationDate??'unknown',120,'publicationDate'),note:remark(s.note,REMARK,'source note'),metrics:s.metrics==null?null:remark(s.metrics,REMARK,'metrics')};
+  return {...(press?{publisherDomain:press.domain}:{}),originDomain:originDomain(s.originDomain),id:task.toUpperCase()+'-'+(i+1),platform:s.platform,kind:s.kind,url:u.href,publisher:press?.name??remark(s.publisher,300,'publisher'),title:remark(s.title,500,'title'),observedAt:s.observedAt,eventDate:remark(s.eventDate,120,'eventDate'),publicationDate:remark(s.publicationDate??'unknown',120,'publicationDate'),note:remark(s.note,REMARK,'source note'),metrics:counts(s.metrics)};
  });
  const coverage=packet.coverage.map(c=>{insist(modes.includes(c.status),'Unknown coverage status');if(c.status!=='unavailable')insist(sources.some(s=>s.platform===c.platform),'Coverage with no evidence');return {platform:c.platform,status:c.status,note:remark(c.note,REMARK,'coverage note')}});
  const lessons=(packet.lessons??[]).map(l=>{insist(task==='channels'&&Number.isInteger(l.sourceIndex)&&l.sourceIndex>=0&&l.sourceIndex<sources.length,'Invalid channel lesson reference');return {sourceId:sources[l.sourceIndex].id,lesson:remark(l.lesson,REMARK,'lesson'),limit:remark(l.limit,REMARK,'lesson limit')}});

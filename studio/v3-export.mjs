@@ -4,6 +4,7 @@ import {insist} from './core.mjs';
 import {phaseStarts} from './v3-story.mjs';
 import {captionWords} from './factory-core.mjs';
 import {run} from './factory-providers.mjs';
+import {photoCredits} from './v3-photos.mjs';
 const time=ms=>{const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0')};
 export function subtitles(plan,words){
  const cues=[];let prev=0;
@@ -52,15 +53,16 @@ export function sourceNotes(d,plan){
  return ['# Script citations',...cited,...(background.length?['## Other reviewed material',...background]:[])].join('\n\n')+'\n';
 }
 // Viewers read here as well that a theory is only a theory.
-export const publicDescription=d=>d.description+(d.script.story?.theories?'\n\nThe facts in this video come from published sources. The theories are labelled as theories, not established facts.':'');
-export function exportDraft(plan,words,d,video,out,record){
+// Whoever took a photo is named where the video is published, as its licence asks.
+export const publicDescription=(d,photos=[])=>d.description+(photos.length?'\n\nPhotos:\n'+photoCredits(photos):'')+(d.script.story?.theories?'\n\nThe facts in this video come from published sources. The theories are labelled as theories, not established facts.':'');
+export function exportDraft(plan,words,d,video,out,record,photos=[]){
  fs.mkdirSync(out,{recursive:true});
  const captions=path.join(out,'SUBTITLES_EN.srt'),chapter=path.join(out,'CHAPTERS.txt'),meta=path.join(out,'TITLE_DESCRIPTION.md'),source=path.join(out,'SOURCES.md'),thumb=path.join(out,'THUMBNAIL.png');
  const timestamps=chapters(plan,d.script.story);
  fs.writeFileSync(captions,subtitles(plan,Object.fromEntries(d.script.groups.map(g=>[g.id,captionWords(g.en,words[g.id])]))));
  fs.writeFileSync(chapter,timestamps||'No valid automatic YouTube chapters (need at least three sections of 10s or more).\n');
- fs.writeFileSync(meta,'# '+d.title+'\n\n'+publicDescription(d)+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+timestamps);
- fs.writeFileSync(source,sourceNotes(d,plan));
+ fs.writeFileSync(meta,'# '+d.title+'\n\n'+publicDescription(d,photos)+'\n\nThumbnail concept: '+d.thumbnailConcept+'\n\n'+timestamps);
+ fs.writeFileSync(source,sourceNotes(d,plan)+(photos.length?'\n## Photos\n\n'+photoCredits(photos)+'\n':''));
  // Select a readable title/pose from actual rendered footage. No invented art.
  const candidates=plan.scenes.flatMap(s=>s.beats.map(b=>({s,b}))).filter(({b})=>b.title&&b.duration>=45);
  const chosen=candidates.find(({b})=>b.actors.length>0)||candidates[0]||{s:plan.scenes[0],b:plan.scenes[0].beats[0]};

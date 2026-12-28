@@ -7,7 +7,8 @@ import {atomic} from './v3-cache.mjs';
 // other one answers until it is back. Every worker is its own process, so what
 // is known about a used-up allowance is kept in a small file.
 const LIMITS=path.join(import.meta.dirname,'ai-limits.local.json'),hour=3600000;
-const limit=/(Claude|Codex|GPT image) failed or [^.\n]*(?:allowance|quota)[^\n]*\blimit\b[^\n]*/i;
+// The programs say it in several ways: a limit, no credits left, or no picture.
+const limit=/(?:(?:Claude|Codex|GPT image) failed or [^.\n]*(?:allowance|quota)[^\n]*\b(?:limit|out of credits)\b|GPT must return exactly one PNG[^\n]*\busage limit\b)[^\n]*/i;
 export const limitReached=e=>limit.test(e?.message??String(e));
 // When the allowance returns, or null when the message names no time to come.
 export function backAt(message,failedAt=Date.now()){

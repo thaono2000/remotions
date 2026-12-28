@@ -46,6 +46,27 @@ function backupRow({backup,limits=[]},locked){
  const now=!said?'':said+'. '+(limits.length>1||!backup?'Studio tự chạy tiếp khi có lại.'+(limits.some(x=>x.ai==='codex')?' Muốn chạy ngay, đổi sang tài khoản GPT khác.':''):aiNames[limits[0].ai==='codex'?'claude':'codex']+' đang làm thay.');
  return `<label class="check rb-hint"><input type="checkbox" data-backup ${backup?'checked':''} ${locked?'disabled':''}> Hết hạn mức thì để loại AI còn lại làm thay (GPT ↔ Claude, mức cao nhất là High). Riêng vẽ hình phải đợi hạn mức có lại hoặc đổi tài khoản GPT.</label>`+(now?'<p class="rb-hint" role="status">'+h(now)+'</p>':'');
 }
+// What is left of the ChatGPT allowance, and whether it lasts for this episode.
+const share=x=>x<1?'dưới 1%':'~'+Math.round(x)+'%',backTime=ms=>ms?new Date(ms).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',...(new Date(ms).toDateString()===new Date().toDateString()?{}:{day:'numeric',month:'numeric'})}):'';
+const stepName={research:'Nghiên cứu',script:'Kịch bản',artwork:'Hình ảnh',director:'Đạo diễn'};
+const modelName=(models,x)=>{const m=models?.[x.step]?.options.find(o=>o.value.split(':')[1]===x.model);return (m?.label??x.model)+' mức '+effortName({value:'codex'},x.effort)};
+export function usageRow(u,{models,active=false,fresh=false,backup=false,limits=[],gpt=null,link=false}={}){
+ if(!u)return '';
+ const l=u.limits,meter=(name,w)=>{const left=Math.max(0,Math.round(100-w.used));return `<div class="rb-meter ${left<=5?'low':left<=20?'near':''}"><span>${name}: còn <b>${left}%</b>${w.back?' · làm mới lúc '+h(backTime(w.back)):''}</span><progress max="100" value="${left}" aria-label="${name} còn lại"></progress></div>`};
+ const dear=u.rows.filter(r=>r.five>=1).map(r=>stepName[r.step]+' '+share(r.five)),unknown=u.rows.filter(r=>!r.known).map(r=>stepName[r.step]);
+ const rest=!u.rows.some(r=>r.work)?'Tập này không cần dùng thêm AI.':(fresh?'Cả tập':'Phần còn lại')+' cần khoảng <b>'+(u.five>=1?Math.round(u.five)+'%':'dưới 1%')+'</b> hạn mức 5 giờ'+(u.week>=1?' và '+Math.round(u.week)+'% hạn mức tuần':'')+(dear.length?' ('+dear.join(', ')+')':'')+'.'+(unknown.length?' Chưa tính được: '+unknown.join(', ')+'.':'')+(u.rough?' Đây là ước lượng thô.':'');
+ const spent=u.spent.calls?'Đã dùng '+(u.spent.tokens>=1e6?(u.spent.tokens/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' triệu':Math.round(u.spent.tokens/1000).toLocaleString('vi-VN')+' nghìn')+' token. ':'';
+ const v=u.verdict,low=l&&Math.max(l.five.used,l.week.used)>=80,windows=v&&Math.ceil((u.five-v.left.five)/100);
+ const tips=[u.cheaper?'đổi '+stepName[u.cheaper.step]+' sang '+h(modelName(models,u.cheaper))+' (còn '+share(u.cheaper.five)+', có thể phải sửa nhiều hơn)':'','đổi tài khoản GPT'].filter(Boolean).join(', hoặc ');
+ // With a backup a used-up allowance stops only the pictures, so do not say that everything waits.
+ const out=l&&(l.week.used>=100?l.week:l.five.used>=100?l.five:null),helps=backup&&!limits.some(x=>x.ai==='claude'),mine=gpt?.accounts.find(a=>a.id===gpt.active);
+ const drawing=u.rows.some(r=>r.step==='artwork'&&r.work&&r.five!==0)?' Riêng vẽ hình phải đợi'+(out?.back?' đến '+h(backTime(out.back)):' có lại')+', hoặc đổi tài khoản GPT.':'';
+ const alert=!v||!u.rows.some(r=>r.five)?'':out&&helps?'Tài khoản GPT này đã hết hạn mức'+(out.back?', có lại lúc '+h(backTime(out.back)):'')+'. Claude làm thay các bước viết và đạo diễn, tập vẫn chạy.'+drawing:
+  v.level==='short'&&helps?'Không đủ hạn mức 5 giờ: '+(v.stop?'dự kiến hết ở bước '+stepName[v.stop]:'')+'. Khi đó Claude làm thay.'+drawing+' Muốn giữ GPT, '+tips+'.':v.level==='week'?'Không đủ hạn mức tuần cho tập này. Nên '+tips+'.':
+  v.level==='short'?'Không đủ hạn mức 5 giờ: '+(v.stop?'dự kiến hết ở bước '+stepName[v.stop]:'')+'. Studio sẽ đợi có lại rồi tự chạy tiếp'+(windows>1?', khoảng '+windows+' lần':'')+'. Muốn nhanh hơn, '+tips+'.':
+  v.level==='tight'?'Hạn mức 5 giờ vừa sát, có thể hết giữa chừng.':low&&active?'Hạn mức sắp hết. Muốn chắc chắn, '+tips+'.':'';
+ return `<div class="rb-usage" role="group" aria-label="Hạn mức GPT">${mine||link?`<div class="rb-line"><b>Hạn mức GPT${mine?' · '+h(mine.id==='main'?'Tài khoản chính trên máy':mine.name):''}</b>${link?'<button type="button" data-do="accounts">Xem các tài khoản</button>':''}</div>`:''}${l?'<div class="rb-meters">'+meter('Hạn mức 5 giờ',l.five)+meter('Hạn mức tuần',l.week)+'</div>':'<p>Chưa đọc được hạn mức GPT.</p>'}<p>${spent}${rest}</p>${alert?`<p class="rb-alert" role="alert">${alert}</p>`:''}</div>`;
+}
 // The user's own ChatGPT accounts. Only a click changes the one in use.
 function accountRow(gpt,locked){
  if(!gpt)return '';
@@ -54,7 +75,7 @@ function accountRow(gpt,locked){
   :s?.status==='failed'?'<p role="alert">Chưa thêm được “'+h(s.name)+'”: '+h(s.error)+'</p>':s?.status==='done'?'<p role="status">✓ Đã thêm “'+h(s.name)+'”</p>':'';
  return `<div class="rb-hint rb-accounts"><label>Tài khoản GPT <select data-account aria-label="Tài khoản GPT đang dùng" ${locked?'disabled title="Đang có tác vụ chạy. Đợi xong rồi đổi tài khoản."':''}>${gpt.accounts.map(a=>`<option value="${h(a.id)}" ${a.id===gpt.active?'selected':''}>${h(a.name)}</option>`).join('')}</select></label>${waiting?'':'<button type="button" data-do="account-add">Thêm tài khoản</button>'}${note}</div>`;
 }
-const modelHint=(locked,more={})=>'<p class="rb-hint">'+(locked?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>'+accountRow(more.gpt,locked)+backupRow(more,locked);
+const modelHint=(locked,more={})=>'<p class="rb-hint">'+(locked&&!more.canStop?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':locked?'Đang có tác vụ chạy. Muốn đổi model, mức hoặc tài khoản ngay, hãy bấm Dừng ở tập đang chạy, đổi xong thì bấm Chạy tiếp.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>'+accountRow(more.gpt,locked)+backupRow(more,locked);
 const statusText={waiting:'Chưa có video',rendering:'Đang xử lý',cache:'Dùng lại',built:'Đã dựng',preview:'Chờ xem',final:'Đã xuất',seen:'Đã xem',fix:'Cần sửa'};
 const flags={done:'Đã xong',idle:'Chưa tới',run:'Đang chạy',hold:'Chờ duyệt',fail:'Bị chặn',stop:'Đã dừng'};
 // A failed step reports a Node stack trace. Say what stopped it in one sentence;
@@ -75,6 +96,17 @@ export function stopReason(message,failedAt,now=Date.now()){
  }
  const text=detail||said;
  return {limited:false,back:false,other:null,said:(said!==raw?'Bước này bị lỗi: ':'')+(text.length>280?text.slice(0,280).trimEnd()+'…':text)};
+}
+// A used-up allowance belongs to the account of that run, which may no longer be the one in use.
+export function stopNote({error,updated,gpt},now=Date.now()){
+ const why=stopReason(error,updated,now),account=gpt?.accounts.find(a=>a.id===gpt.active);
+ if(/refresh token was|sign in again|Not logged in/i.test(why.said)&&/\b(Codex|GPT image) failed/.test(error))
+  return 'OpenAI đã đăng xuất tài khoản GPT của lần chạy này. '+(account&&account.id!=='main'?'Bấm “Thêm tài khoản”, nhập đúng tên “'+account.name+'” rồi đăng nhập lại. Xong thì bấm Chạy tiếp.':'Đăng nhập lại trong Codex trên máy này, hoặc chọn tài khoản khác, rồi bấm Chạy tiếp.');
+ if(!why.limited)return why.said;
+ const at=new Date(updated),today=at.toDateString()===new Date(now).toDateString();
+ const time=at.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(today?'':' ngày '+at.getDate()+'/'+(at.getMonth()+1));
+ const own=why.other!=='GPT'&&gpt?.accounts.length>1?account?.name:null;
+ return 'Lần chạy lúc '+time+' dừng lại: '+why.said+(own&&!why.back?' Giờ Studio dùng tài khoản GPT “'+own+'”. Nếu bạn đã đổi tài khoản sau lúc đó, bấm Chạy tiếp để chạy ngay.':'');
 }
 // The same rule as the server: a review or an export has its own next step.
 const resumable=d=>!d.active&&!d.queued&&!d.approved&&!d.review&&!d.final&&!['SCRIPT_READY','REVIEW_READY','COMPLETED'].includes(d.stage);
@@ -107,7 +139,7 @@ export function postedVideo(episode,videos=[]){
 // The Studio's own confirm box. The safe answer holds the focus; Escape or a
 // click outside means no. run() works while the box is open, so a refusal is
 // read where the question was asked.
-const signs={bin:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',pen:'M4 20l1-4L16 5l3 3L8 19z M13.5 7.5l3 3'};
+const signs={pause:'M8 5v14 M16 5v14',bin:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',pen:'M4 20l1-4L16 5l3 3L8 19z M13.5 7.5l3 3'};
 export function askDialog({title,name='',image='',tag=null,rows=[],warning='',yes,no='Giữ lại',busy='Đang xử lý…',icon='bin',field=null,run}){
  const dialog=document.createElement('dialog');
  dialog.className='ask'+(icon==='bin'?'':' calm');
@@ -142,7 +174,7 @@ export function overlapNote(list){
  return `<div class="overlap" role="note"><b>${list.some(x=>x.level==='same')?'Trùng với video đã làm':'Đã kể một phần trong video cũ'}</b>${list.map(x=>`<p>${h(x.title)} <small>${madeState[x.state]??''}</small></p>`).join('')}<small>Nên đổi góc kể hoặc chọn chủ đề khác. Bạn vẫn dựng được nếu muốn.</small></div>`;
 }
 
-export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null,resume=null,unqueue=null,backup,limits,gpt=null,accounts=null}){
+export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null,resume=null,unqueue=null,stop=null,estimate=null,backup,limits,gpt=null,accounts=null,accountPane=null}){
  const dialog=document.createElement('dialog');
  dialog.className='rb';
  dialog.setAttribute('aria-label','Phòng sản xuất V3');
@@ -157,18 +189,18 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  <section class="rb-scenes"><div class="rb-line"><h3>Phân cảnh</h3><span class="rb-total"></span>
  <select aria-label="Lọc cảnh"><option value="">Tất cả</option><option value="preview">Chờ xem</option><option value="seen">Đã xem</option><option value="fix">Cần sửa</option><option value="waiting">Chưa có video</option></select></div>
  <div class="rb-tiles"></div></section></div>
- <section class="rb-right"><div class="rb-tabs">${['Chi tiết','Kịch bản','Nhật ký'].map((s,i)=>`<button data-tab-rb="${i}">${s}</button>`).join('')}<button data-do="wide" aria-label="Đổi kích thước bảng">⤢</button></div>
+ <section class="rb-right"><div class="rb-tabs">${['Chi tiết','Kịch bản','Nhật ký',...(accountPane?['Tài khoản']:[])].map((s,i)=>`<button data-tab-rb="${i}">${s}</button>`).join('')}<button data-do="wide" aria-label="Đổi kích thước bảng">⤢</button></div>
  <div class="rb-inspect"></div><div class="rb-actions"></div></section></div>`;
  const q=sel=>dialog.querySelector(sel),error=q('.rb-error'),pick=q('.rb-top select'),filter=q('.rb-scenes select');
  const warn=m=>{error.hidden=!m;error.textContent=m};
- let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null,resuming='',signInTimer;
+ let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null,resuming='',signInTimer,guessing=0,stepNotes=[];
  function prepare(){
   dialog.classList.add('preparing');
   const vi=topic.vi??{};
   pick.replaceChildren(new Option(vi.title||topic.title||'Tập mới từ Đề tài','new'));
   pick.disabled=true;
   q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Studio viết kịch bản rồi dừng để bạn duyệt bản tiếng Việt. Sau đó mới vẽ hình, đọc giọng và dựng video 1080p.</div>';
-  q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked,{backup,limits,gpt});watchSignIn();
+  q('.rb-graph').innerHTML='<div class="rb-new-usage"></div>'+steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked,{backup,limits,gpt});watchSignIn();guess();
   if(q('.rb-launch'))return;
   const refs=(topic.articles||[]).filter(a=>/^https:\/\//i.test(a.url));
   const text=topic.title.slice(0,300);
@@ -249,15 +281,27 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    const label=done?'Đã xuất':'Đã xem';
    q('.rb-heading').insertAdjacentHTML('beforeend',`<div class="rb-progress"><progress aria-label="${label}" max="${total}" value="${count}"></progress><small>${label} ${count}/${total} cảnh</small></div>`);
   }
+  q('.rb-heading').insertAdjacentHTML('beforeend',done?'':usageRow(d.usage,{models:d.models,active:d.active,backup:d.backup,limits:d.limits,gpt:d.gpt,link:!!accountPane}));
+  stepNotes=[];
   q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>{
    const flag=done||i<current?'done':i===current?d.error?'fail':hold?'hold':d.active?'run':'stop':'idle';
    const stamp=d.stages?.findLast(x=>steps[i][2].includes(x.stage));
    const since=stamp?new Date(stamp.at).toLocaleTimeString('vi-VN'):null;
    const meta=[null,d.sources.length?d.sources.length+' nguồn':null,d.scenes.length?d.scenes.length+' cảnh':null,null,null,d.qa?.shotCount?d.qa.shotCount+' góc máy':null,
     d.preview?'Có bản xem trước':null,d.approved?'Đã duyệt':null,d.final?'Có bản xuất':null][i];
+   // What the pane beside the graph says about this step.
+   const m=d.models?.[stepModel[i]],pick=m?.options.find(x=>x.value===m.value);
+   stepNotes[i]=[['Trạng thái',(current<0&&!done?'Chưa xác định':flags[flag])+(flag==='run'&&percent!=null?' · '+percent+'%':'')],flag==='run'&&['Đang làm',d.progress?.label||'Đang xử lý'],flag==='fail'&&['Lý do dừng',why?.said??d.error],since&&[flag==='done'?'Bắt đầu lần gần nhất':'Bắt đầu lúc',since],
+    ['Thực hiện bằng',m?(pick?.label??m.value)+(m.effort?' · '+effortName(pick,m.effort):'')+(flag==='run'&&i!==3&&/^codex/.test(m.value)&&d.backup&&d.limits?.some(x=>x.ai==='codex')&&!d.limits.some(x=>x.ai==='claude')?' (hết hạn mức, Claude đang làm thay)':''):stepTool[i]||'AI đang chọn'],flag==='run'&&steps[i+1]&&['Tiếp theo',steps[i+1][0]]].filter(Boolean);
    return `<div class="rb-node ${flag} ${step===i?'selected':''}"><button class="rb-open" data-step="${i}" aria-pressed="${step===i}">
     <span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${meta||desc}</em><strong>${current<0&&!done?'Chưa xác định':flags[flag]}${flag==='run'&&percent!=null?' · '+percent+'%':''}${since?' · '+h(since):''}</strong></button>${modelRow(i,d.models,d.modelsLocked,savedStep)}</div>`;
   }).join('')+modelHint(d.modelsLocked,d);watchSignIn();
+ }
+ // For a new episode the forecast follows the chosen length, models and account.
+ async function guess(){
+  const box=q('.rb-new-usage');if(!box||!estimate)return;
+  const seq=++guessing;
+  try{const u=await estimate(q('.rb-launch [name=minutes]')?.value||5);if(seq===guessing&&box.isConnected)box.innerHTML=usageRow(u,{models,fresh:true,backup,limits,gpt})}catch{if(seq===guessing)box.innerHTML=''}
  }
  // Shows the accounts again without touching the rest of the board.
  function showAccounts(next){
@@ -265,7 +309,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   // The episode that waited goes on with the new account; its old stop is no news.
   if(data?.queued&&now.active!==data.gpt?.active)resuming=data.updated;
   gpt=now;if(data){data.gpt=now;data.modelsLocked=locked}else modelsLocked=locked;
-  const row=q('.rb-accounts');if(row)row.outerHTML=accountRow(now,locked);
+  const row=q('.rb-accounts');if(row)row.outerHTML=accountRow(now,locked);if(!data)guess();
   watchSignIn();
  }
  // The sign-in happens in another window, so the board asks how it went.
@@ -294,7 +338,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const go=!!resume&&resumable(data);
   q('.rb-actions').innerHTML=(n&&canEdit?`<button data-do="revise">Soạn yêu cầu sửa (${n})</button>`:'')+
    `<button data-do="review" class="${go?'':'rb-gold'}">${data.final?'Mở gói đăng':data.review?'Xem toàn tập & duyệt':data.stage==='SCRIPT_READY'?'Đọc và duyệt kịch bản':'Mở chi tiết'}${go?'':' →'}</button>`+
-   (go?'<button data-do="resume" class="rb-gold">Chạy tiếp →</button>':'')+(data.queued&&unqueue?'<button data-do="unqueue">Bỏ khỏi hàng chờ</button>':'');
+   (go?'<button data-do="resume" class="rb-gold">Chạy tiếp →</button>':'')+(data.active&&data.canStop&&stop?'<button data-do="stop">Dừng</button>':'')+(data.queued&&unqueue?'<button data-do="unqueue">Bỏ khỏi hàng chờ</button>':'');
  }
  function lines(s){
   return s.groups.map(g=>`<div class="rb-script"><b>${h(g.id)} · Ryan</b><p>${h(g.vi)}</p><p lang="en">${h(g.en)}</p></div>`).join('');
@@ -303,6 +347,14 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const d=data,box=q('.rb-inspect'),i=d.scenes.findIndex(s=>s.id===sceneId),s=d.scenes[i];
   dialog.querySelectorAll('[data-tab-rb]').forEach((b,j)=>b.setAttribute('aria-pressed',String(tab===j)));
   const video=d.final||d.preview;
+  if(tab===3){
+   // This tab keeps itself up to date: the episode's own redraws leave it alone.
+   if(box.querySelector('.rb-ai'))return;
+   box.innerHTML='<div class="rb-ai"><p class="ask-error" role="alert" hidden></p><div></div></div>';
+   const [alert,pane]=box.firstChild.children,say=m=>{alert.hidden=!m;alert.textContent=m};
+   accountPane(pane,say,()=>{if(dialog.open)update()}).catch(e=>say(e.message));
+   box.scrollTop=0;return;
+  }
   if(tab===2){
    box.innerHTML='<h3>Nhật ký của tập</h3><p>'+h(d.stage)+' · '+h(d.message)+'</p><pre>'+h(d.log||'Chưa có nhật ký của tập này trong phiên Studio.')+'</pre>';
   }else if(tab===1){
@@ -326,7 +378,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     'Mốc thời gian lấy từ timeline sau khi đo lời đọc.',d.qa?.note||'Kết quả kiểm tra từng cảnh sẽ hiển thị khi có dữ liệu.',
     d.renderQA?.decoded?'Đã kiểm tra giải mã video.':'Xem nhật ký để theo dõi lần dựng gần nhất.',
     'Xem toàn bộ bản nháp và xác nhận ở trang Sản xuất.',d.final?'Đã có video 1080p.':'Có ngay sau khi bạn duyệt: chính video đã duyệt được dùng để đăng.'];
-   box.innerHTML=`<b class="rb-number">BƯỚC ${no(step)}</b><h2>${steps[step][0]}</h2><p>${steps[step][1]}</p><p>${h(info[step])}</p>`+
+   box.innerHTML=`<b class="rb-number">BƯỚC ${no(step)}</b><h2>${steps[step][0]}</h2><p>${steps[step][1]}</p>${stepNotes[step]?'<dl class="rb-now">'+stepNotes[step].map(([k,v])=>`<div><dt>${k}</dt><dd>${h(v)}</dd></div>`).join('')+'</dl>':''}<p>${h(info[step])}</p>`+
     (step===1?d.sources.map(a=>/^https:\/\//i.test(a.url)?`<p><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">${h(a.publisher)} · ${h(a.title)}</a></p>`:'').join(''):'')+
     (step===5?(d.qa?.issues??[]).map(x=>'<p class="rb-alert">'+h(x.scene)+' · '+h(x.message)+'</p>').join(''):'')+
     (step>=6&&video?`<video controls preload="metadata" src="${h(media(d.id,video))}"></video>`:'')+
@@ -355,7 +407,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    if(resuming&&d.updated===resuming&&d.modelsLocked&&!d.queued){timer=setTimeout(update,1600);return}
    resuming='';
    if(d.queued)d.error=null; // The old stop is no longer what the episode waits for.
-   if(!temporary)warn(d.queued?'':d.stage==='BLOCKED'?stopReason(d.error,d.updated).said:d.error||'');
+   if(!temporary)warn(d.queued?'':d.stage==='BLOCKED'?stopNote(d):d.error||'');
    const key='studio:scene-notes:'+d.id+':'+(d.review||d.draftHash||'pending');
    if(data?.id!==d.id||key!==storageKey){
     storageKey=key;
@@ -365,8 +417,8 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     step=sceneId?null:Math.max(0,stageIndex(d));last='';
    }
    if(follow&&!sceneId)step=Math.max(0,stageIndex(d));
-   if(d.stage==='SCRIPT_READY'&&data?.stage!==d.stage)tab=1; // Open on the script when it is the thing to read.
-   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.models,d.modelsLocked,d.queued,d.backup,d.limits,d.gpt,d.scenes.map(s=>[s.id,s.media])]);
+   if(d.stage==='SCRIPT_READY'&&data?.stage!==d.stage&&tab!==3)tab=1; // Open on the script when it is the thing to read.
+   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.models,d.modelsLocked,d.queued,d.backup,d.limits,d.gpt,d.usage,d.scenes.map(s=>[s.id,s.media])]);
    data=d;
    if(last!==signature){last=signature;draw()}
    else if(d.active)q('.rb-heading small').textContent='Thời gian chạy '+clock(Math.max(0,(Date.now()-Date.parse(d.started))/1000))+' · '+d.updated.slice(0,10);
@@ -395,12 +447,19 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    resume(id).then(()=>{if(dialog.open&&data?.id===id){resuming=stopped;follow=true;warn('');update()}},err=>{if(dialog.open){warn(err.message);actions()}});
    return;
   }
+  if(a==='stop'){
+   const id=data.id;
+   askDialog({title:'Dừng tập này?',name:data.title,yes:'Dừng',no:'Để chạy tiếp',busy:'Đang dừng…',icon:'pause',
+    rows:[['Giữ lại','Những phần đã xong. Phần đang làm dở sẽ làm lại khi chạy tiếp.'],['Sau đó','Bạn đổi model, mức hoặc tài khoản GPT, rồi bấm Chạy tiếp.'],['Hàng chờ','Nếu có tập đang chờ, tập đó sẽ chạy ngay sau khi dừng.']],
+    run:async()=>{await stop(id);if(dialog.open&&data?.id===id)update()}});
+   return;
+  }
   if(a==='unqueue'){b.disabled=true;unqueue(data.queued.job).then(update,err=>{warn(err.message);actions()});return}
   const s=data.scenes.find(x=>x.id===sceneId);
   if(b.dataset.step!=null){follow=false;step=Number(b.dataset.step);sceneId='';tab=step===2?1:0;draw()}
-  if((b.dataset.step!=null||a==='revise'||a==='review')&&matchMedia('(max-width: 920px)').matches)q('.rb-right').scrollIntoView();
+  if((b.dataset.step!=null||['revise','review','accounts'].includes(a))&&matchMedia('(max-width: 920px)').matches)q('.rb-right').scrollIntoView();
   if(b.dataset.scene!=null)select(Number(b.dataset.scene));
-  if(b.dataset.tabRb!=null){tab=Number(b.dataset.tabRb);inspector()}
+  if(b.dataset.tabRb!=null||a==='accounts'){tab=a==='accounts'?3:Number(b.dataset.tabRb);inspector()}
   if(a==='prev'||a==='next')select(data.scenes.indexOf(s)+(a==='next'?1:-1));
   if(['seen','fix','unset'].includes(a)){
    save(s,a==='unset'?null:a);draw();
@@ -413,6 +472,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   }
  };
  dialog.onchange=async e=>{
+  if(e.target.matches('.rb-launch [name=minutes]')){guess();return}
   if(e.target.matches('[data-account]')){
    const box=e.target,before=(data?.gpt??gpt).active;box.disabled=true;
    try{showAccounts(await accounts({use:box.value}));warn('');if(data)update()}catch(err){box.value=before;box.disabled=false;warn(err.message)}

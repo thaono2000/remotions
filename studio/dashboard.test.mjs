@@ -24,6 +24,9 @@ try{
  const disk=await (await fetch(base+'/api/storage')).json();assert.deepEqual(Object.keys(disk.episodes).sort(),factory.episodes.map(e=>e.id).sort());
  // Neither an unknown episode nor a missing confirmation may remove anything.
  for(const b of [{id:'AUTO-V3-none',confirmed:true},{id:factory.episodes[0]?.id}]){const r=await fetch(base+'/api/factory/delete',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify(b)});assert.equal(r.status,400)}
+ // A page that was open while the dashboard restarted holds the old token: it gets the new one and asks again.
+ const page=Function('base','let state={token:"from before the restart"};const fetch=(url,o={})=>globalThis.fetch(base+url,{...o,headers:{...o.headers,Origin:base}});'+js.slice(js.indexOf('async function get('),js.indexOf('function bind('))+'return {post,token:()=>state.token}')(base);
+ await assert.rejects(page.post('/api/factory/delete',{id:'AUTO-V3-none',confirmed:true}),e=>!/token/.test(e.message));assert.equal(page.token(),state.token);
  // A script is approved only with the key of the words that were shown.
  for(const id of ['AUTO-V3-none',...factory.episodes.map(e=>e.id)]){const r=await fetch(base+'/api/factory/approve-script',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token,Origin:base},body:JSON.stringify({id,key:'other words',confirmed:true})});assert.equal(r.status,400)}
  // Neither does a request for other theories or a new script, unless it names the draft on the page.

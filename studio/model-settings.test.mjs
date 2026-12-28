@@ -90,7 +90,8 @@ test('the choice reaches the command that runs',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cli-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const tool=(name,body)=>{const f=path.join(dir,name);fs.writeFileSync(f,'#!'+process.execPath+'\nconst fs=require("fs"),a=process.argv.slice(2);'+body,{mode:0o755});return f};
  const log=path.join(dir,'args.json'),keep='fs.writeFileSync('+JSON.stringify(log)+',JSON.stringify(a));';
- const c={...ready,
+ // The real state of the allowances must not choose the AI here.
+ const c={...ready,aiBackup:false,
   codexPath:tool('codex','if(a[0]==="login"){console.log("Logged in using ChatGPT");process.exit()}'+keep+'fs.writeFileSync(a[a.indexOf("--output-last-message")+1],"{}")'),
   claudePath:tool('claude','if(a[0]==="auth"){console.log(JSON.stringify({loggedIn:true,authMethod:"claude.ai"}));process.exit()}'+keep+'console.log(JSON.stringify({type:"result",result:"{}",modelUsage:{[a[a.indexOf("--model")+1]]:{}}}))')};
  const sent=choice=>{agent('x',stepConfig({...c,...choice},'script'),path.join(dir,'trace.json'),{requireSearch:false});return JSON.parse(fs.readFileSync(log)).join(' ')};

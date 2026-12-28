@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {safeId,validateScript,insist} from './core.mjs';
-import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorkers} from './factory.mjs';
+import {factoryList,factoryDetail,factoryFile,currentReview,factoryWorkers,choosePhoto,photoFile} from './factory.mjs';
 import {pickTheories} from './v3-theories.mjs';
 import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
@@ -15,9 +15,13 @@ import {addProgress} from './board-progress.mjs';
 import {readTimings} from './v3-timing.mjs';
 import {memoryNeed,memoryProblem,memoryState,heavyJobs} from './v3-memory.mjs';
 import {jobQueue} from './job-queue.mjs';
+import {stopTree} from './stop-job.mjs';
 import {activeLimits,backAt,clearLimits,limitReached} from './ai-limits.mjs';
 import {modelSettings,saveModelSettings} from './model-settings.mjs';
 import {accountSignIn,gptAccounts,selectAccount} from './gpt-accounts.mjs';
+import {accountDesk} from './account-limits.mjs';
+import {alarm,cheaper,choices,episodeWork,forecast,history,learn,limitDesk,newWork,verdict} from './ai-forecast.mjs';
+import {readLedger} from './ai-usage.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {loadVi,viDesk,withStory} from './topic-vi.mjs';
 import {episodeIndex,findOverlap,rememberEpisode} from './topic-overlap.mjs';
@@ -25,6 +29,7 @@ import {publishers} from './news.mjs';
 import {listStock,stockDir} from './v3-research-store.mjs';
 import {myChannel} from './my-channel.mjs';
 import {breakoutDesk} from './breakouts.mjs';
+import {finderDesk} from './finder.mjs';
 import {storage,cleanLeftovers,deleteEpisode} from './storage.mjs';
 import {channels,normalizeTopic,normalizeEvidence,normalizeStudy,score,viewsPerDay,makeBrief,refreshFeed,synthesize,patternLibrary} from './research.mjs';
 
@@ -42,6 +47,7 @@ const vi=viDesk(STUDIO),viTick=now=>{if(process.env.STUDIO_DAILY_NEWS!=='0')vi.t
 const dailyEvents=()=>{const store=loadVi(STUDIO);return daily.state().events.map(e=>withStory(e,store))};
 const ownChannel=myChannel(STUDIO);
 const breakouts=breakoutDesk(STUDIO,{changed:()=>viTick(true)});
+const finder=finderDesk(STUDIO,{changed:()=>viTick(true)});
 let findingNiches=false;
 const researchFile=path.join(STUDIO,'research-local.json');
 function loadResearch(){return read(fs.existsSync(researchFile)?researchFile:path.join(STUDIO,'templates/research-seed.json'))}
@@ -151,6 +157,32 @@ const useAccount=id=>{const now=selectAccount(ROOT,id);clearLimits();queue.hurry
 const signIn=accountSignIn({root:ROOT,added:id=>{if(!modelsLocked())useAccount(id)}});
 process.once('exit',()=>signIn.stop());
 const accountNote=()=>({...gptAccounts(localConfig(ROOT)),signIn:signIn.view()});
+const everyAccount=accountDesk({config:()=>localConfig(ROOT)});
+const accountsPage=()=>({gpt:accountNote(),limits:everyAccount.state(),locked:modelsLocked(),backup:backupOn(),models:modelSettings(localConfig(ROOT))});
+// How much of the ChatGPT allowance is left and what the rest of an episode needs.
+const allowance=limitDesk({config:()=>localConfig(ROOT)});
+let lessons=null,lessonsAt=0;
+const learned=()=>{if(!lessons||Date.now()-lessonsAt>15000){lessons=learn(history(PROJECTS));lessonsAt=Date.now()}return lessons};
+function usageNote(work,entries=[]){
+  const c=localConfig(ROOT),picked=choices(c),account=c.codexHome?path.basename(c.codexHome):'main',known=learned(),f=forecast(work,picked,known,account);
+  const limits=allowance.state(),said=verdict(f,limits),less=said&&said.level!=='ok'?cheaper(work,picked,known,account):null;
+  return {limits:limits&&{five:limits.five,week:limits.week},spent:{calls:entries.length,tokens:entries.reduce((n,x)=>n+x.input+x.output,0)},...f,verdict:said,cheaper:less};
+}
+const episodeUsage=id=>{const dir=path.join(PROJECTS,id);return usageNote(episodeWork(dir).work,readLedger(path.join(dir,'factory/ai-usage.jsonl')))};
+const usesGpt=()=>Object.values(choices(localConfig(ROOT))).some(x=>x.provider==='codex');
+// A message of macOS, because the page may be hidden while a long job runs.
+const tell=(title,text)=>{if(process.platform==='darwin'&&process.env.STUDIO_NOTIFY!=='0')spawn('osascript',['-e','on run a','-e','display notification (item 2 of a) with title (item 1 of a) sound name "Submarine"','-e','end run',title,text],{stdio:'ignore'}).on('error',()=>{})};
+const ring=alarm(),warned=new Set(),clockTime=ms=>ms?new Date(ms).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):'chưa rõ';
+async function watchAllowance(){
+  const running=factoryWorkers();if(!running.length||!usesGpt())return;
+  const limits=await allowance.refresh(true),hit=ring(limits);
+  if(hit)tell('Hạn mức GPT còn '+Math.max(0,Math.round(100-hit.used))+'%',(hit.name==='week'?'Hạn mức tuần':'Hạn mức 5 giờ')+' sắp hết, có lại lúc '+clockTime(hit.back)+'. Mở Studio để đổi model hoặc tài khoản.');
+  for(const w of running){
+    if(warned.has(w.id+w.startedAt)||!fs.existsSync(path.join(PROJECTS,w.id,'factory')))continue;
+    const u=episodeUsage(w.id);if(!['short','week'].includes(u.verdict?.level))continue;
+    warned.add(w.id+w.startedAt);tell('Có thể không đủ hạn mức GPT','Phần còn lại của tập cần khoảng '+Math.round(u.five)+'%, hạn mức 5 giờ chỉ còn '+Math.round(u.verdict.left.five)+'%.');
+  }
+}
 const queuedNote=id=>{const job=queue.waiting().find(j=>j.episode===id);return job?{job:job.id,waiting:job.waiting??null}:null};
 // Arguments and callbacks stay here; the jobs themselves are sent to the page.
 const work=new Map();
@@ -194,7 +226,7 @@ function launch(job){
   child.stdout.on('data',append);child.stderr.on('data',append);
   const ended=()=>{job.finished=new Date().toISOString();work.delete(job.id);queue.ended(job);try{goOnLater(job,args)}catch(e){append('\n'+e.message)}queue.next()};
   child.on('error',e=>{append(e.message);job.status='failed';ended()});
-  child.on('close',code=>{if(job.status==='failed')return;try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{ended()}});
+  child.on('close',code=>{if(job.status==='failed')return;if(job.stopping&&code!==0){append('\nĐã dừng theo yêu cầu của bạn. Phần đã xong được giữ nguyên.');job.status='stopped';return ended()}try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{ended()}});
 }
 function episodeDetail(id){
   const dir=episodeDir(id),get=name=>read(contained(dir,path.join(dir,name)));
@@ -235,7 +267,7 @@ const server=http.createServer(async(req,res)=>{
           const running=job.status==='running',waits=job.status==='queued';
           const status={stage:running||waits?'CREATED':'BLOCKED',updatedAt:job.finished||job.started,
             message:waits?'Đang chờ tới lượt viết kịch bản':running?'Đang khởi tạo tập…':'Không thể khởi tạo tập. Xem Nhật ký để biết nguyên nhân.'};
-          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),queued:queuedNote(id),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn(),gpt:accountNote()});
+          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),queued:queuedNote(id),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn(),gpt:accountNote(),canStop:true});
         }
         const d=factoryDetail(id);
         insist(d.request.engineVersion===3,'Chỉ hỗ trợ tập Factory V3');
@@ -259,10 +291,13 @@ const server=http.createServer(async(req,res)=>{
           const evidence=path.join(dir,'factory','evidence.json');
           view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);
         }
-        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();view.limits=limitNote();view.backup=backupOn();view.gpt=accountNote();view.queued=queuedNote(id);
+        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();view.limits=limitNote();view.backup=backupOn();view.gpt=accountNote();view.canStop=true;view.usage=episodeUsage(id);if(usesGpt())allowance.refresh();view.queued=queuedNote(id);
         return json(res,200,view);
       }
+      if(p==='/accounts.js')return sendFile(res,path.join(WEB,'accounts.js'),'text/javascript; charset=utf-8');
       if(p==='/niches.js')return sendFile(res,path.join(WEB,'niches.js'),'text/javascript; charset=utf-8');
+      if(p==='/finder.js')return sendFile(res,path.join(WEB,'finder.js'),'text/javascript; charset=utf-8');
+      if(p==='/finder.css')return sendFile(res,path.join(WEB,'finder.css'),'text/css; charset=utf-8');
       if(p==='/breakouts.js')return sendFile(res,path.join(WEB,'breakouts.js'),'text/javascript; charset=utf-8');
       if(p==='/app.js')return sendFile(res,path.join(WEB,'app.js'),'text/javascript; charset=utf-8');
       if(p==='/style.css')return sendFile(res,path.join(WEB,'style.css'),'text/css; charset=utf-8');
@@ -272,13 +307,22 @@ const server=http.createServer(async(req,res)=>{
         const file=factoryFile(id,name);insist(/\.(png|jpg|jpeg|webp|mp4|wav|srt|txt|md|json)$/i.test(file),'Unsupported factory media');
         return sendFactoryMedia(req,res,file,mime(file));
       }
+      if(p.startsWith('/api/factory/photo/')){const file=photoFile(decodeURIComponent(p.slice('/api/factory/photo/'.length)),url.searchParams.get('photo'));return sendFile(res,file,mime(file))}
       if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
       if(p==='/api/research/news-sources.json')return json(res,200,publishers);
       if(p==='/api/research/daily')return json(res,200,dailyState());
       if(p==='/api/research/vi')return json(res,200,{...vi.state(),titles:loadVi(STUDIO).titles});
       if(p==='/api/research/overlap')return json(res,200,findOverlap({titles:[(url.searchParams.get('title')??'').slice(0,300)]},madeEpisodes()));
+      if(p==='/api/factory/forecast'){
+        const minutes=Number(url.searchParams.get('minutes'));insist(minutes>0&&minutes<=30,'Thời lượng không hợp lệ');
+        if(usesGpt())await allowance.refresh();
+        return json(res,200,usageNote(newWork(minutes)));
+      }
       if(p==='/api/factory/accounts')return json(res,200,{...accountNote(),locked:modelsLocked()});
+      if(p==='/api/accounts')return json(res,200,accountsPage());
       if(p==='/api/channel')return json(res,200,ownChannel.state());
+      if(p==='/api/finder')return json(res,200,finder.state());
+      if(p==='/api/finder/hot')return json(res,200,await finder.hot(url.searchParams.get('geo')));
       if(p==='/api/breakouts')return json(res,200,breakouts.state());
       if(p==='/api/storage')return json(res,200,storage(ROOT));
       if(p==='/api/research')return json(res,200,researchState());
@@ -309,6 +353,13 @@ const server=http.createServer(async(req,res)=>{
       }
       const input=factoryRequest(b),id='AUTO-V3-'+crypto.randomBytes(8).toString('hex');
       return json(res,202,{id,job:factoryJob(id,'Research & Generate','write-start',[JSON.stringify(input)],{keyword:input.keyword})});
+    }
+    if(p==='/api/factory/stop'){
+      safeId(b.id);const worker=workerOf(b.id);insist(worker.running&&Number.isInteger(worker.pid),'Tập này không còn chạy.');
+      insist(fs.existsSync(path.join(PROJECTS,b.id,'factory','status.json')),'Tập đang được khởi tạo. Đợi vài giây rồi dừng.');
+      const job=jobs.find(j=>j.episode===b.id&&j.status==='running');if(job)job.stopping=true;
+      await stopTree(worker.pid,command=>command.includes('studio/factory.mjs')&&command.includes(b.id));
+      return json(res,200,{stopped:true});
     }
     if(p==='/api/factory/unqueue'){
       const job=queue.remove(b.job);work.delete(job.id);jobs=jobs.filter(j=>j!==job);return json(res,200,{removed:true});
@@ -343,7 +394,19 @@ const server=http.createServer(async(req,res)=>{
       insist(s.key===b.key,'Kịch bản đã thay đổi. Mở lại trang, đọc bản mới rồi duyệt.');insist(b.confirmed===true,'Cần xác nhận đã đọc kịch bản');
       return json(res,202,{id:b.id,job:factoryJob(b.id,'Approve script','approve-script',[s.key])});
     }
+    // Real photographs: one is taken out or back in, or the archives are searched again.
+    if(p==='/api/factory/photo'){
+      safeId(b.id);insist(!workerOf(b.id).running&&!queue.busy(b.id),'Tập này đang chạy hoặc chờ tới lượt. Đợi xong rồi đổi ảnh.');
+      choosePhoto(b.id,b.photo,b.keep===true);return json(res,200,{saved:true});
+    }
+    if(p==='/api/factory/photos'){
+      const d=factoryDetail(b.id);insist(d.request.engineVersion===3&&d.draft?.plans&&!d.approved&&!d.review&&!d.output,'Tập này đã dựng xong hoặc chưa có kịch bản, chưa tìm ảnh được.');
+      insist(d.photos.list.filter(x=>!x.removed).length<d.photos.most,'Tập này đã đủ ảnh. Bỏ một ảnh trước, rồi tìm ảnh khác.');
+      return json(res,202,{id:b.id,job:factoryJob(b.id,'Real photographs',write(d)+'photos',[])});
+    }
     // Other ideas from the same facts, or the script again around the chosen ones.
+    // Asks every account what is left. It costs no allowance and changes nothing.
+    if(p==='/api/accounts'){await everyAccount.refresh(b.force===true);return json(res,200,accountsPage())}
     if(p==='/api/factory/accounts'){
       if(b.add!==undefined)signIn.start(b.add);
       else if(b.cancel===true)signIn.stop();
@@ -400,6 +463,10 @@ const server=http.createServer(async(req,res)=>{
     }
     if(p==='/api/channel')return json(res,200,await ownChannel.refresh());
     if(p==='/api/breakouts'){breakouts.refresh().catch(()=>{});return json(res,202,breakouts.state())}
+    if(p==='/api/finder/keywords')return json(res,200,await finder.keywords(b));
+    if(p==='/api/finder/idea')return json(res,200,finder.idea(b));
+    if(p==='/api/finder/hide')return json(res,200,finder.hide(b));
+    if(p==='/api/finder/money')return json(res,200,finder.money(b));
     if(p==='/api/breakouts/follow')return json(res,200,await breakouts.follow(b.link));
     if(p==='/api/breakouts/unfollow'){breakouts.unfollow(b.id);return json(res,200,{removed:true})}
     if(p==='/api/research/refresh'){
@@ -444,6 +511,7 @@ const port=Number(process.env.STUDIO_PORT||4317);
 insist(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid STUDIO_PORT');
 server.listen(port,'127.0.0.1',()=>{
  setInterval(()=>queue.next(),60000).unref();
+ setInterval(()=>watchAllowance().catch(()=>{}),60000).unref();
  if(process.env.STUDIO_DAILY_NEWS!=='0'){
   daily.tick();
   viTick();

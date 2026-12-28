@@ -61,6 +61,7 @@ export function stepProgress(dir,d,plan,engine){
   // Long episodes are written in parts: outline, chapters, one edit, scenes.
   const work=path.join(dir,'factory/writing'),total=read(path.join(work,'parts.json'))?.value?.total,files=names(work);
   // Beside a finished script a job writes no chapters; it may look for other theories.
+  if(d.draft&&/real photographs/.test(d.status.message))return {percent:null,label:'Đang tìm ảnh thật được phép dùng'};
   if(d.draft)return /other theories/.test(d.status.message)?{percent:null,label:'Đang tìm 5 giả thuyết khác'}:null;
   // The theories come first, then the outline, which takes the longest.
   if(!total)return files.length?fs.existsSync(path.join(dir,'factory/theories.json'))?{percent:6,label:'Đã có 5 giả thuyết · đang lên dàn ý'}:{percent:2,label:'Đang suy luận giả thuyết từ các dữ kiện'}:null;

@@ -17,6 +17,8 @@ const setup=()=>{
 test('A used-up allowance is recognised with the time at which it returns',()=>{
  for(const m of Object.values(gone))assert.equal(limitReached(Error(m)),true);
  assert.equal(limitReached(Error('GPT image failed or the ChatGPT allowance is used up. No paid fallback. You\'ve hit your usage limit. Try again at 4:05 PM.')),true);
+ for(const m of ['Codex failed or quota exhausted. No paid fallback. Your workspace is out of credits. Add credits to continue.','GPT must return exactly one PNG for gate_closed, got 0. The image generator hit its usage limit, so no image was made.'])assert.equal(limitReached(Error(m)),true);
+ assert.equal(limitReached(Error('GPT must return exactly one PNG for gate_closed, got 2. ')),false);
  assert.equal(limitReached(Error('Claude failed or its allowance is used up. Connection closed')),false);
  assert.equal(backAt(gone.codex,at),new Date(2026,11,28,16,5).getTime());
  assert.equal(backAt('file:///x.mjs:3 throw\nError: '+gone.claude+'\n    at async run (file:///x.mjs:9)',at),new Date(2026,11,28,15,40).getTime());

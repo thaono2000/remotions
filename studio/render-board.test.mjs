@@ -6,7 +6,7 @@ import path from 'node:path';
 import {addProgress,stepProgress} from './board-progress.mjs';
 import {fingerprint,sceneKey,sceneCache,paintedBy} from './v3-cache.mjs';
 import {boardSnapshot,recordStages,topicKeyword,trendingBrief} from './render-board.mjs';
-import {stopReason} from './web/board.js';
+import {stopNote,stopReason} from './web/board.js';
 const stages=[];
 const part=recordStages(stages,'RESEARCH: Start\nREVI',1);
 recordStages(stages,part+'EW_RENDER: Draft\nBLOCKED: no\n',2);
@@ -139,4 +139,15 @@ assert.equal(told('Traceback (most recent call last): voice.py ValueError: No au
 assert.equal(told('Tác vụ dừng trước khi tạo tập').said,'Tác vụ dừng trước khi tạo tập');
 assert.ok(told(stack('a'.repeat(900))).said.length<320);
 assert.equal(told(undefined).said,'');
+// A used-up allowance names its run and the account in use now.
+{
+ const updated=new Date(2026,11,28,10,20).toISOString(),now=new Date(2026,11,28,10,39).getTime(),error='Error: Codex failed or quota exhausted. No paid fallback. You’ve hit your usage limit. Try again at 2:31 PM.';
+ const one={active:'main',accounts:[{id:'main',name:'Máy này'}]},two={active:'b',accounts:[...one.accounts,{id:'b',name:'Thứ hai'}]};
+ assert.equal(stopNote({error,updated,gpt:one},now),'Lần chạy lúc 10:20 dừng lại: ChatGPT hết hạn mức, 14:31 mới có lại.');
+ assert.match(stopNote({error,updated,gpt:two},now),/tài khoản GPT “Thứ hai”.*bấm Chạy tiếp/);
+ assert.doesNotMatch(stopNote({error:error.replace('Codex','Claude'),updated,gpt:two},now),/tài khoản GPT/);
+ const out='Error: Codex failed or quota exhausted. No paid fallback. Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.';
+ assert.match(stopNote({error:out,updated,gpt:two},now),/đăng xuất.*nhập đúng tên “Thứ hai”/);assert.match(stopNote({error:out,updated,gpt:one},now),/đăng nhập lại trong Codex/i);
+ assert.equal(stopNote({error:'Error: Disk is full',updated,gpt:two},now),stopReason('Error: Disk is full',updated,now).said);
+}
 console.log('PASS render board stage boundaries, scene mapping, worker isolation, review identity and Trending leads');

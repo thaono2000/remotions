@@ -283,6 +283,17 @@ test('a finished scene is kept; a wish starts from the directions so far; a repa
   await run(wish).scenes();assert.equal(asked.at(-1)[0],'acting-SC01-change');assert.match(asked.at(-1)[1],/wishes: Let the box leave/);
   const [fixed]=await run(wish).repair([scene],'The stamp comes too late',[{scene:'SC01',message:'The paper was missing'},{scene:'SC07',message:'Not here'}]);assert.match(asked.at(-1)[1],/The stamp comes too late\nAlready corrected in an earlier round, and it has to stay corrected: \["The paper was missing"\]/);
   const count=asked.length,kept=await run(wish).scenes();assert.equal(asked.length,count);assert.deepEqual(kept[1],fixed);
+  // The allowance runs out while a review is being corrected. The scene is not taken for finished: the next run reviews it again.
+  const failed='Worker node failed: Error: Codex failed or quota exhausted. No paid fallback. ',stills=(timeline,frames)=>frames.map(f=>f+'.jpg'),later={...plan,staging:'Another desk'};
+  const act=(second,better,reason)=>run(second,{stills,ask:async name=>{
+   asked.push([name]);if(/fix/.test(name))throw Error(failed+reason);
+   return /review/.test(name)?{problems:['The box never leaves'],...(better?reply:answer(base(busy,{actors:[{...people()[0],x:.5},people()[1]]})))}:answer(base(busy));
+  }}).scenes();
+  await assert.rejects(act(later,false,'You’ve hit your usage limit. Try again at 2:30 AM.'),/usage limit/);
+  const from=asked.length,[,ended]=await act(later,true);assert.deepEqual(asked.slice(from).map(a=>a[0]),['review-SC01-1']);
+  assert.ok(ended.groups[0].beats[0].motion.actions.some(a=>a.kind==='prop-move'),'the improvement was not lost');
+  // Any other failure only costs the improvement.
+  const [,plain]=await act({...plan,staging:'A third desk'},false,'Connection closed');assert.ok(plain.groups[0].beats[0].motion.actions.every(a=>a.kind!=='prop-move'));
   // The main character has to be there when the story needs it.
   reply=answer(base(busy,{actors:[people()[1]]}));
   await assert.rejects(run({...plan,notes:['x']},{story:{role:'nora',setup:{group:'G01',quote:'x'},decision:{group:'G01',quote:'says no'}}}).scenes(),/Show nora in G01/);

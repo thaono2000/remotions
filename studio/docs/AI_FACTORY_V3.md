@@ -52,6 +52,16 @@ A new episode stops at `SCRIPT_READY` once its script has passed every check. Th
 
 The approval is kept in `factory/script-approval.json` and covers the title, the narration in both languages and the theories. If a later revision changes any of them, the episode waits for you again. Delivery notes, scenes and pictures can change without a new approval. Approving the script does not replace the review of the finished video. Episodes started before this step existed have no `scriptApproval` in `factory/request.json` and never stop here.
 
+## Real photographs
+
+A few real pictures stand between the drawings: the person, the place or the machine that the narrator speaks of, for two to four seconds on the word that names it. `studio/v3-photos.mjs` looks for them once the script is finished and before it waits for you, so you approve them with the words. Episodes from five minutes aim for four photos, from twelve minutes for five, shorter ones for two. The step asks the script AI twice and takes one to two minutes.
+
+- **Where they come from.** The English Wikipedia article about the subject, then Wikimedia Commons, then Openverse for Flickr. One question at a time; an archive that is busy or refuses is not asked again in that run. At most two pictures of a subject come from one archive, the main picture of the article first. Files are loaded only from `upload.wikimedia.org`, `thumb.wikimedia.org` and `live.staticflickr.com`.
+- **Which ones.** Only CC0, public domain and CC BY. Share-alike, non-commercial, no-derivatives and unclear terms are refused, and so are pictures from Flickr that only carry its public domain mark, because anybody can set it. The AI then looks at up to three pictures of each subject and takes one or none. This is a careful filter, not legal advice: open the original page before you publish.
+- **Where they never stand.** Not in the opening, and never in a group that tells a theory, where a real picture would look like a proof.
+- **How they look.** The photo is scaled and otherwise unchanged, printed on white paper with its own name, the photographer and the licence below. The full credit goes into the description, `SOURCES.md` and the review package.
+- **Your choice.** The script page shows each photo with its source. **Bỏ ảnh này** takes one out, **Tìm thêm ảnh** keeps those in use and looks for the missing ones, without those you took out. The section also appears on an episode whose script is already approved, until its video is finished. Changing a photo directs only its own scene again. `"realPhotos": false` in `studio/factory.local.json` turns the step off.
+
 ## Acting on a stage
 
 New episodes are played like a small theatre piece. The viewer stays in one place for 15 to 35 seconds; people and objects act on the spoken word and change the picture. `"directing": "cuts"` in `studio/factory.local.json` brings back the older way, in which the writer also sets every beat. A draft keeps the way it was written in.
@@ -81,7 +91,7 @@ New pictures are looked at while the drawing model is still loaded, a picture th
 
 The background removal sometimes takes the white out of a paper and leaves its outline. The drawn colour is still in the file, so an enclosed hole that does not have the colour of the surroundings becomes solid again. Gaps between spokes and inside a handle have that colour and stay open.
 
-The opening beat, with the startled host, is written by code. The director uses the model of the directing step and medium effort unless the dashboard says otherwise; scenes are directed at the same time, as many as `writingConcurrency` allows. Each finished scene is kept, so a stopped job continues with the others. A revision sends the producer's wish to the director as a note for that scene and starts from the directions so far.
+The opening beat, with the startled host, is written by code. The director uses the model of the directing step and medium effort unless the dashboard says otherwise; scenes are directed at the same time, as many as `writingConcurrency` allows. Each finished scene is kept, so a stopped job continues with the others. When the allowance runs out while a scene is being reviewed, the job stops, and the next run reviews that scene again from the directions so far. A revision sends the producer's wish to the director as a note for that scene and starts from the directions so far.
 
 Not built: blinking, lip sync, moving eyes and jointed limbs. A person changes by switching between drawn poses with a short lean.
 
@@ -255,6 +265,10 @@ A freshness check does not extend the three days, and a source that no claim cit
 ## Two lanes, a queue and a backup AI
 
 The dashboard runs two jobs side by side: one in the writing lane (`write-start`, `write-resume`, `write-revise`, `write-theories`, `write-rewrite`), which stops at the script, and one in the making lane, which draws, speaks and renders. Each lane has its own lock, `factory-writer.lock` and `factory-worker.lock`. A request that finds its lane taken waits in line (`job-queue.mjs`) and starts when the lane is free and, for the making lane, when there is enough memory. The line lives in the dashboard process: after a restart it is empty and every episode waits where it stood.
+
+"Dừng" on the production board ends the running job with every program it started (`stop-job.mjs`). Finished parts stay, and "Chạy tiếp" continues from there. Models and accounts can be changed while nothing runs.
+
+The strip above the steps shows how much of the ChatGPT allowance is left and what the rest of the episode is expected to need (`ai-forecast.mjs`); a new episode shows it for the chosen length. Every GPT and Claude call adds its token counts, without any text, to `factory/ai-usage.jsonl` (`ai-usage.mjs`), and later forecasts learn from them. The percentages come from the free `account/rateLimits/read` request of `codex app-server`. They are estimates: retries and corrections vary, and other use of the same account counts too. While a job runs, the dashboard checks once a minute and sends a macOS notification at 80% and 95%, or when the rest will not fit. `STUDIO_NOTIFY=0` turns the notifications off. Voice, alignment and the Remotion render run on this Mac and need no tokens.
 
 When the allowance of Claude or ChatGPT is used up, the text steps ask the other one until it is back (`ai-limits.mjs`), at the High level at most. `aiBackup: false`, or the box under the steps on the production board, switches this off. Pictures have no backup. When no AI is left, the job goes back into the line and continues by itself at the time the message names, or after an hour when it names none. What is known about used-up allowances is in `ai-limits.local.json`; continuing by hand, changing a model or changing the GPT account clears it.
 

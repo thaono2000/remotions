@@ -1,11 +1,11 @@
 import {mountNiches} from './niches.js';
 import {mountBreakouts} from './breakouts.js';
-import {askDialog,effortName,openBoard,overlapNote,postedVideo,stopReason} from './board.js';
+import {askDialog,effortName,openBoard,overlapNote,postedVideo,stopReason,usageRow} from './board.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let factoryState=null,factorySelected='',factoryEpisode=null;
 let state=null,section='Factory',polling=false;
-let research=null,trendQuery='',channel=null,publishing='',disk=null;
+let deskTab='today',research=null,trendQuery='',channel=null,publishing='',disk=null;
 const tabs=['Factory','Trending','Channel'];
 const labels={Factory:'Sản xuất',Trending:'Đề tài',Channel:'Kênh'};
 const icons={Factory:'✦',Trending:'↗',Channel:'▶'};
@@ -15,9 +15,13 @@ const clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStar
 const duration=s=>s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây';
 function notice(msg){$('notice').textContent=msg;$('notice').hidden=!msg}
 async function get(url){const r=await fetch(url),v=await r.json();if(!r.ok)throw Error(v.error||r.statusText);return v}
-async function post(url,value){
+// The dashboard makes a new token each time it starts. A page that was open
+// before gets the new one and asks once more; the refused request did nothing.
+async function post(url,value,again=true){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':state.token},body:JSON.stringify(value)});
-  const v=await r.json();if(!r.ok)throw Error(v.error||r.statusText);return v;
+  const v=await r.json();if(r.ok)return v;
+  if(again&&v.error==='Invalid local action token'){state=await get('/api/state');return post(url,value,false)}
+  throw Error(v.error||r.statusText);
 }
 function bind(id,fn,refused=notice){const e=$(id);if(e)e.addEventListener('click',async event=>{try{await fn(event)}catch(err){refused(err.message)}})}
 function form(id,fn,refused=notice){$(id).addEventListener('submit',async e=>{e.preventDefault();try{await fn(e)}catch(err){refused(err.message)}})}
@@ -114,6 +118,7 @@ function queueList(){
  const name=j=>{const e=factoryState.episodes.find(e=>e.id===j.episode);return e?.title||e?.request.keyword||j.keyword||j.label};
  return '<h3>Hàng chờ</h3><p class="muted">Tự chạy lần lượt khi máy rảnh. Tắt Studio thì hàng chờ mất, tập vẫn còn nguyên.</p>'+list.map(j=>'<div class="fixed"><span>'+esc(name(j))+' <small>· '+(j.lane==='writing'?'viết kịch bản':'dựng video')+(j.waiting?' · '+esc(j.waiting):'')+'</small></span><button data-unqueue="'+esc(j.id)+'">Bỏ khỏi hàng chờ</button></div>').join('');
 }
+async function stopEpisode(id){await post('/api/factory/stop',{id});await refresh();if(section==='Factory'&&!typing())await navigate('Factory')}
 async function unqueue(job){await post('/api/factory/unqueue',{job});await refresh();if(section==='Factory')await navigate('Factory')}
 function bindQueue(){document.querySelectorAll('[data-unqueue]').forEach(b=>b.onclick=()=>unqueue(b.dataset.unqueue).catch(e=>notice(e.message)))}
 function episodeList(){
@@ -304,9 +309,35 @@ async function updateDaily(poll=false){
  research.daily=view;
  dailyPanel();
 }
+// An older dashboard process does not serve the research tabs: the rest still works.
+const deskTabs=[['today','Trong ngày'],['videos','Video nổi bật'],['words','Từ khóa'],['money','Kiếm tiền'],['saved','Đã lưu']];
+const deskBar=()=>'<div class="fd-tabs" role="group" aria-label="Phần của trang Đề tài">'+deskTabs.map(([id,l])=>'<button type="button" data-desk="'+id+'" aria-pressed="'+(deskTab===id)+'">'+l+'</button>').join('')+'</div>';
+const bindDesk=()=>document.querySelectorAll('[data-desk]').forEach(b=>{b.onclick=()=>openDesk(b.dataset.desk);if(b.dataset.desk===deskTab)b.scrollIntoView({block:'nearest',inline:'center'})});
+async function openDesk(tab){
+ deskTab=tab;notice('');const drawn=tab==='today'?trending():deskPage();
+ document.querySelector('[data-desk="'+tab+'"]')?.focus({preventScroll:true});await drawn;
+}
+// Vietnamese lines arrive while a tab is open; “Trong ngày” has its own check.
+async function deskVi(box){
+ const v=await get('/api/research/vi').catch(()=>null);if(!box.isConnected)return;
+ if(v){research.vi=v.titles;fillVi()}
+ setTimeout(()=>deskVi(box),v?.running?4000:60000);
+}
+async function deskPage(){
+ $('content').innerHTML=deskBar()+'<div id="finder"></div>';bindDesk();const box=$('finder');
+ try{
+  const view=await import('./finder.js').catch(()=>{throw Error('Khởi động lại dashboard để bật tab này.')}),own=deskTab==='money'?await get('/api/channel').catch(()=>null):null;
+  if(!box.isConnected)return;
+  await view.mountFinder(box,{tab:deskTab,get,post,esc,ext,viFirst,original,vietnamese:inVietnamese,channel:own,open:openDesk,create:v=>startTopic({title:v.title,
+   articles:v.id?[{publisher:v.channel+' · '+v.title,url:'https://www.youtube.com/watch?v='+v.id}]:[],vi:{title:inVietnamese(v.title)}})});
+  if(box.isConnected)deskVi(box);
+ }catch(e){if(box.isConnected)box.innerHTML='<p class="panel" role="alert">'+esc(e.message)+'</p>'}
+}
 function trending(){
+ if(deskTab!=='today'){deskPage();return}
  const feed=research?.feeds?.trends;
- $('content').innerHTML='<div class="jump">'+[['daily-desk','Trong ngày'],['breakouts','Video bùng nổ'],['niches','Tìm ngách'],['search','Từ khóa'],['press','Báo chí'],['saved','Đã lưu · '+research.topics.length]].map(([id,l])=>'<button data-jump="'+id+'">'+l+'</button>').join('')+'</div><section id="daily-desk" class="panel"></section><section class="panel" id="breakouts"></section><section class="panel" id="niches"></section><div class="panel" id="search">'+title('Tìm theo từ khóa','Google Trends cho biết người ta đang tìm gì, không phải video đang thịnh hành trên YouTube.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa hoặc chủ đề video" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button class="primary" id="trend-produce">Tạo video →</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Google Trends US · '+esc(localTime(feed.observedAt))+'</p>'+feed.items.map((x,i)=>'<div class="episode"><div>'+viLine(x.title)+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(localTime(x.publishedAt))+'</small>'+(x.articles||[]).map(a=>'<br>'+viLine(a.title)+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><div class="actions"><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button><button class="primary" data-create-trend="trends" data-index="'+i+'">Tạo video →</button></div></div>').join(''):'<p class="muted">Chưa có số liệu. Bấm “Lấy Google Trends US”.</p>')+'</div></div>'+newsPanel()+'<div class="panel" id="saved">'+title('Đề tài đã lưu','Chấm điểm theo nhu cầu, độ hợp kênh, tuổi thọ, độ dễ làm và cạnh tranh.')+'<button id="new-topic">+ Thêm đề tài</button> <button id="import-research">Nhập từ JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
+ $('content').innerHTML=deskBar()+'<div class="jump">'+[['daily-desk','Trong ngày'],['breakouts','Video bùng nổ'],['niches','Tìm ngách'],['search','Từ khóa'],['press','Báo chí'],['saved','Đã lưu · '+research.topics.length]].map(([id,l])=>'<button data-jump="'+id+'">'+l+'</button>').join('')+'</div><section id="daily-desk" class="panel"></section><section class="panel" id="breakouts"></section><section class="panel" id="niches"></section><div class="panel" id="search">'+title('Tìm theo từ khóa','Google Trends cho biết người ta đang tìm gì, không phải video đang thịnh hành trên YouTube.')+'<div class="toolbar"><input id="trend-query" placeholder="Từ khóa hoặc chủ đề video" value="'+esc(trendQuery)+'"><button id="search-links">Tìm trên 3 nền tảng</button><button class="primary" id="trend-produce">Tạo video →</button><button id="trends-refresh">Lấy Google Trends US</button></div><div id="research-links"></div><div id="feed-result">'+(feed?'<p class="muted">Google Trends US · '+esc(localTime(feed.observedAt))+'</p>'+feed.items.map((x,i)=>'<div class="episode"><div>'+viLine(x.title)+esc(x.title)+'<br><small>'+esc(x.traffic)+' · '+esc(localTime(x.publishedAt))+'</small>'+(x.articles||[]).map(a=>'<br>'+viLine(a.title)+ext(a.url,a.publisher+' · '+a.title)).join('')+'</div><div class="actions"><button data-keyword="'+esc(x.title)+'">Nghiên cứu</button><button class="primary" data-create-trend="trends" data-index="'+i+'">Tạo video →</button></div></div>').join(''):'<p class="muted">Chưa có số liệu. Bấm “Lấy Google Trends US”.</p>')+'</div></div>'+newsPanel()+'<div class="panel" id="saved">'+title('Đề tài đã lưu','Chấm điểm theo nhu cầu, độ hợp kênh, tuổi thọ, độ dễ làm và cạnh tranh.')+'<button id="new-topic">+ Thêm đề tài</button> <button id="import-research">Nhập từ JSON</button></div><div id="research-editor"></div>'+research.topics.slice().sort((a,b)=>b.score-a.score).map(renderTopic).join('');
+ bindDesk();
  document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'}));
  dailyPanel();
  mountBreakouts($('breakouts'),{get,post,esc,ext,viFirst,original,create:v=>startTopic({title:v.title,
@@ -373,8 +404,8 @@ async function productionBoard(preferred,topic=null,created=null){
  if(pending&&!episodes.some(e=>e.id===pending.episode))episodes.unshift({id:pending.episode,request:{keyword:pending.keyword}});
  if(!episodes.length&&!topic){notice('Chưa có tập nào. Chọn một đề tài để bắt đầu.');return}
  const id=created?.id||[preferred,current?.worker.running&&current.worker.id,pending?.episode,factorySelected].find(x=>episodes.some(e=>e.id===x))||episodes[0]?.id;
- openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,gpt:current?.gpt,accounts:choice=>choice?post('/api/factory/accounts',choice):get('/api/factory/accounts'),
-  saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job)},unqueue,load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
+ openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,gpt:current?.gpt,accounts:choice=>choice?post('/api/factory/accounts',choice):get('/api/factory/accounts'),accountPane,
+  saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job)},unqueue,stop:stopEpisode,estimate:minutes=>get('/api/factory/forecast?minutes='+encodeURIComponent(minutes)),load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
   media:(id,path)=>factoryUrl(id,{path}),
   jump:async(d,feedback)=>{
    try{
@@ -446,13 +477,35 @@ function scriptPage(d){
  const openings=openingList(story?.openings),told=toldTheories(story);
  return '<section class="panel"><span class="tag script">Chờ bạn duyệt kịch bản</span><h2 class="script-title">'+esc(draft.titleVi||draft.title)+'</h2>'+(draft.titleVi?'<small class="original">'+esc(draft.title)+'</small>':'')+
   '<p>Khoảng '+esc(duration(w.seconds))+' · '+esc(w.words)+' từ tiếng Anh · '+(w.pictures?esc(w.pictures)+' hình mới cần vẽ':'không cần vẽ hình mới')+'</p><p class="muted">Chưa vẽ hình, đọc giọng hay dựng video. Bạn xem các giả thuyết là đủ để quyết định, phần chữ đầy đủ gập ở dưới.</p><button type="button" id="script-down">Tới phần duyệt</button></section>'+
-  theoryChoice(d,off)+
+  theoryChoice(d,off)+photoPanel(d,off)+
   '<details class="panel script"><summary>Đọc toàn bộ kịch bản · '+groups.length+' đoạn</summary><p class="muted">Dòng tiếng Anh chữ nhỏ là câu Ryan sẽ đọc.</p>'+lines+(openings?'<h3>Các câu mở đầu đã cân nhắc</h3><ol>'+openings+'</ol>':'')+'</details>'+
   '<section class="panel" id="script-decision">'+title('Duyệt kịch bản','Duyệt xong, Studio '+(w.pictures?'vẽ '+w.pictures+' hình mới, ':'')+'đọc giọng Ryan và dựng video 1080p. Video xong vẫn chờ bạn xem lại.')+
   (told.length?'<p>Kịch bản này kể '+told.length+' giả thuyết:</p><ol>'+told.map(t=>'<li>'+esc(said(t.name)||said(t.vi)||said(t.theory))+'</li>').join('')+'</ol>'+(w.repeats===null?'<p class="overlap">Studio chưa so được '+told.length+' giả thuyết này với nguồn. Bạn xem kỹ trước khi duyệt.</p>':''):'')+
   '<button type="button" class="primary" id="script-approve" '+off+'>Duyệt kịch bản, bắt đầu vẽ hình và đọc giọng</button>'+(off?' <small>Tập này đang có việc chạy hoặc chờ tới lượt.</small>':isRunning()?' <small>Máy đang bận. Duyệt xong, tập này tự chạy khi tới lượt.</small>':'')+'<p class="ask-error" id="script-error" role="alert" hidden></p>'+
   '<h3 class="script-rewrite">Muốn sửa câu chữ?</h3><p class="muted">Studio chỉ viết lại phần bạn nêu rồi dừng cho bạn đọc lại. Bước này chưa vẽ hình hay đọc giọng.</p>'+(d.lastRevision?'<p>Lần sửa gần nhất: '+esc(d.lastRevision.explanation)+'</p>':'')+
   '<form id="factory-revision" class="form"><label>Yêu cầu viết lại<textarea name="feedback" maxlength="3000" required placeholder="Ví dụ: Câu mở đầu mạnh hơn, bớt một câu đùa ở G03, giữ nguyên các đoạn khác."></textarea></label><button type="submit" '+off+'>Viết lại theo yêu cầu</button></form></section>';
+}
+// Real pictures the film shows for a moment, each with whoever took it. They stand
+// only beside facts, never beside a theory.
+function photoPanel(d,off){
+ if(!d.photos||d.review||d.approved||d.output)return '';
+ const {list,searched}=d.photos,used=list.filter(p=>!p.removed).length;
+ const card=p=>'<article class="photo'+(p.removed?' out':'')+'"><img loading="lazy" alt="'+esc(p.subject)+'" src="/api/factory/photo/'+encodeURIComponent(d.id)+'?photo='+encodeURIComponent(p.id)+'"><div><h3>'+esc(p.subject)+'</h3><p>'+esc(p.vi)+'</p><p class="muted">Hiện ở '+esc(p.group)+' khi Ryan nói “<span lang="en">'+esc(p.quote)+'</span>”</p><p class="muted">Ảnh: '+esc(p.author)+' · '+esc(p.license)+' · <a href="'+esc(p.source)+'" target="_blank" rel="noreferrer">Trang gốc</a></p><button type="button" data-photo="'+esc(p.id)+'" data-keep="'+!!p.removed+'" '+off+'>'+(p.removed?'Dùng lại ảnh này':'Bỏ ảnh này')+'</button></div></article>';
+ return '<section class="panel" id="factory-photos">'+title('Ảnh thật trong video',list.length?'Đang dùng '+used+' ảnh. Mỗi ảnh hiện vài giây khi Ryan nhắc tới. Giấy phép của các ảnh này cho dùng cả trong video kiếm tiền, miễn là ghi tên người chụp; Studio tự ghi tên vào phần mô tả.':searched?'Studio đã tìm nhưng chưa có ảnh nào vừa đúng nội dung vừa được phép dùng. Tập này vẫn làm bình thường với hình vẽ.':'Tập này chưa có ảnh thật. Studio có thể tìm vài ảnh được phép dùng miễn phí cho những người, nơi chốn được nhắc tới.')+
+  (list.length?'<div class="photos">'+list.map(card).join('')+'</div>':'')+'<div class="actions"><button type="button" id="photo-search" '+(used>=d.photos.most?'disabled':off)+'>'+(list.length?'Tìm thêm ảnh':searched?'Tìm lại':'Tìm ảnh thật')+'</button><small>'+(list.length?used>=d.photos.most?'Đã đủ ảnh cho tập này. Muốn đổi thì bỏ một ảnh trước, rồi tìm ảnh khác.':'Còn chỗ cho '+(d.photos.most-used)+' ảnh. Các ảnh đang dùng được giữ lại.':'Mất vài phút, dùng rất ít hạn mức AI.')+'</small></div><p class="ask-error" id="photo-error" role="alert" hidden></p></section>';
+}
+function bindPhotos(d){
+ const wrong=m=>{const box=$('photo-error');box.textContent=m;box.hidden=!m};
+ document.querySelectorAll('[data-photo]').forEach(b=>b.onclick=async()=>{
+  wrong('');b.disabled=true;
+  try{await post('/api/factory/photo',{id:d.id,photo:b.dataset.photo,keep:b.dataset.keep==='true'});const y=scrollY;await showDetail(d.id);scrollTo(0,y)}
+  catch(e){b.disabled=false;wrong(e.message)}
+ });
+ bind('photo-search',async e=>{
+  const button=e.currentTarget;wrong('');button.disabled=true;
+  try{const x=await post('/api/factory/photos',{id:d.id});watchJob(x.job)}catch(err){button.disabled=false;throw err}
+  await productionBoard(d.id);
+ },wrong);
 }
 // The theories decide whether an episode is worth making, so they come first. The
 // boxes count through the five, then through those of earlier searches.
@@ -510,8 +563,15 @@ function bindScript(d){
 }
 function factoryPage(){
  factoryState??={episodes:[],configuration:{}};const stateF=factoryState,d=factoryEpisode,r=d?.review,c=stateF.configuration;
- $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản rồi dừng để bạn đọc và duyệt bản tiếng Việt. Bạn duyệt xong, Studio mới vẽ hình, đọc giọng Ryan và dựng video 1080p để bạn xem lần cuối.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit">Viết kịch bản</button></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
+ $('content').innerHTML=episodeList()+'<section class="panel factory-hero"><h2>Tạo video mới</h2><p class="muted">Nhập một chủ đề. Studio tìm nguồn, viết kịch bản rồi dừng để bạn đọc và duyệt bản tiếng Việt. Bạn duyệt xong, Studio mới vẽ hình, đọc giọng Ryan và dựng video 1080p để bạn xem lần cuối.</p><form id="factory-form"><label>Chủ đề<input name="keyword" required maxlength="300" placeholder="Ví dụ: Why did Britain and Germany race to build battleships?"></label><div id="factory-overlap"></div><div class="quick"><label>Thời lượng<select name="minutes"><option value="0.75">Bản thử 45 giây</option><option value="5" selected>5 phút</option><option value="8">8 phút</option><option value="12">12 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label><label>Mức độ hài hước<select name="humor"><option value="balanced">Cân bằng</option><option value="light">Nhẹ</option><option value="high">Cao</option></select></label><button class="primary" type="submit">Viết kịch bản</button></div><div id="factory-forecast"></div><small>Giọng Ryan · tiếng Anh · 16:9 · dùng hạn mức AI của bạn</small></form></section>'+
  backendPanel(c,stateF.models)+'<div id="factory-detail"></div>';
+ // What an episode of the chosen length is expected to need.
+ const forecast=async()=>{
+  const minutes=$('factory-form')?.elements.minutes.value;if(!minutes)return;
+  const u=await get('/api/factory/forecast?minutes='+encodeURIComponent(minutes)).catch(()=>null);
+  if($('factory-form')?.elements.minutes.value===minutes)$('factory-forecast').innerHTML=u?usageRow(u,{models:factoryState?.models,fresh:true,backup:factoryState?.backup,limits:factoryState?.limits,gpt:factoryState?.gpt}):'';
+ };
+ $('factory-form').elements.minutes.onchange=forecast;forecast();
  $('factory-form').elements.keyword.onchange=async e=>{
   const title=e.target.value.trim(),list=title?await compareTopic(title).catch(()=>[]):[];
   if(e.target.isConnected&&e.target.value.trim()===title)$('factory-overlap').innerHTML=overlapNote(list);
@@ -539,6 +599,8 @@ function factoryPage(){
   area.firstElementChild.insertAdjacentHTML('beforeend','<button id="episode-board">Theo dõi tập này</button>');
   bind('episode-board',()=>productionBoard(d.id));
  }
+ if(!waiting)area.insertAdjacentHTML('beforeend',photoPanel(d,isBusy(d.id)?'disabled':''));
+ bindPhotos(d);
  const refused=waiting?bindScript(d):notice;
  bind('factory-resume',async()=>{const x=await post('/api/factory/resume',{id:d.id});watchJob(x.job);await productionBoard(d.id)});
  if(d.timings?.length&&!waiting)area.insertAdjacentHTML('beforeend',timingPanel(d.timings));
@@ -648,6 +710,11 @@ function channelPage(){
  if(channel?.configured&&!channelAsked&&!(Date.now()-Date.parse(channel.observedAt)<3600000)){channelAsked=true;update().catch(e=>notice('Chưa lấy được số liệu kênh: '+e.message))}
 }
 let channelAsked=false;
+// Loaded on first use, because a dashboard process from before does not serve it.
+async function accountPane(box,say,changed){
+ let view;try{view=await import('./accounts.js')}catch{throw new Error('Khởi động lại dashboard để bật tab này.')}
+ if(box.isConnected)await view.mountAccounts(box,{get,post,esc,notice:say,changed});
+}
 function render(){if(!state)return;({Factory:factoryPage,Trending:trending,Channel:channelPage})[section]();showJobs()}
 function showJobs(){const j=state?.jobs[0];$('job-panel').hidden=!j;if(!j)return;$('job-panel').innerHTML='<div class="panel"><h2>'+esc(j.label)+'</h2><span class="tag">'+esc(j.status)+'</span><pre>'+esc(j.log||'Đang khởi động...')+'</pre><small>Hoàn tất nghĩa là chương trình chạy xong, chưa phải nội dung đã được duyệt.</small></div>'}
 async function refresh(){
@@ -678,9 +745,9 @@ async function watchJob(started){
   try{
    while(live().length){
     const before=live().map(j=>j.id);await new Promise(r=>setTimeout(r,1200));await refresh();
-    const ended=state.jobs.filter(j=>before.includes(j.id)&&['completed','failed'].includes(j.status));if(!ended.length)continue;
+    const ended=state.jobs.filter(j=>before.includes(j.id)&&['completed','failed','stopped'].includes(j.status));if(!ended.length)continue;
     if(section==='Factory'&&!typing())await navigate('Factory');
-    notice(ended.some(j=>j.status==='failed')?'Tác vụ bị lỗi; xem log bên dưới.':'Tác vụ đã xong. Hãy xem lại kết quả.');
+    notice(ended.some(j=>j.status==='failed')?'Tác vụ bị lỗi; xem log bên dưới.':ended.every(j=>j.status==='stopped')?'Đã dừng. Phần đã xong được giữ nguyên.':'Tác vụ đã xong. Hãy xem lại kết quả.');
    }
   }catch(e){notice(e.message)}finally{polling=false}
 }

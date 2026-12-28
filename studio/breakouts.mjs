@@ -11,7 +11,7 @@ const HOUR=3600000,DAY=24*HOUR;
 const DAYS=30,MIN_VIEWS=50000,MIN_TIMES=3,MIN_PEERS=4,MOST=60;
 // The feed lists the 15 newest long videos. Older ones stay in the local file, so
 // the usual figure of a channel that publishes daily gets better over time.
-const KEEP=60,LIMIT=120;
+const KEEP=60,LIMIT=300;
 // The feed often answers with an error for minutes at a time, for any channel.
 // One look therefore asks again in rounds, for about a minute and a half at most.
 const PAUSES=[1,2,3,4,5,6,8,10,12,15,20].map(s=>s*1000);
@@ -70,17 +70,22 @@ export const starters=[
 ].map(([id,name])=>({id,name}));
 
 const age=v=>Date.parse(v.observedAt)-Date.parse(v.publishedAt);
+// What the other videos of a channel usually get, or null while too few are known.
+// An older video had more time to collect views; a newer one counts after a week.
+export function usualViews(v,items){
+ const at=Date.parse(v.publishedAt),usual=items.filter(p=>p.id!==v.id&&Number.isFinite(p.views)&&(Date.parse(p.publishedAt)<at||age(p)>=7*DAY)).map(p=>p.views).sort((a,b)=>a-b),n=usual.length;
+ if(n<MIN_PEERS)return null;
+ const typical=(usual[Math.floor((n-1)/2)]+usual[Math.floor(n/2)])/2;
+ return typical>0?{typical,peers:n}:null;
+}
 export function findBreakouts(feeds,now){
  const found=[];
  for(const {id,name,items} of feeds)for(const v of items){
   const at=Date.parse(v.publishedAt);
   if(!(v.views>=MIN_VIEWS)||at>now||now-at>DAYS*DAY)continue;
-  // An older video had more time to collect views; a newer one counts after a week.
-  const usual=items.filter(p=>p.id!==v.id&&Number.isFinite(p.views)&&(Date.parse(p.publishedAt)<at||age(p)>=7*DAY)).map(p=>p.views).sort((a,b)=>a-b),n=usual.length;
-  if(n<MIN_PEERS)continue;
-  const typical=(usual[Math.floor((n-1)/2)]+usual[Math.floor(n/2)])/2;
-  if(!(typical>0)||v.views<MIN_TIMES*typical)continue;
-  found.push({...v,channel:{id,name},typical,peers:n,times:v.views/typical,perHour:v.views/Math.max(1,age(v)/HOUR)});
+  const usual=usualViews(v,items);
+  if(!usual||v.views<MIN_TIMES*usual.typical)continue;
+  found.push({...v,channel:{id,name},...usual,times:v.views/usual.typical,perHour:v.views/Math.max(1,age(v)/HOUR)});
  }
  return found.sort((a,b)=>b.times-a.times).slice(0,MOST);
 }
@@ -96,6 +101,8 @@ const videos=(s,now)=>findBreakouts(followed(s).map(c=>({...c,items:s.feeds[c.id
 export function breakoutTitles(studio,now=Date.now()){
  try{return videos(load(studio),now).map(v=>v.title)}catch{return []}
 }
+// Everything the followed channels published, as last seen.
+export const savedFeeds=studio=>{const s=load(studio);return {channels:followed(s),feeds:s.feeds}};
 // A video missing from the feed's own period was taken down. One older than that
 // only left the list.
 function merge(old,items,observedAt){
@@ -206,6 +213,6 @@ export function breakoutDesk(studio,{feed=longVideos,page=publicPage,clock=Date.
    delete s.feeds[id];s.missing=s.missing.filter(x=>x!==id);save(s);
   },
   // For the search in saved titles.
-  saved(){const s=read();return {channels:followed(s),feeds:s.feeds}}
+  saved:()=>savedFeeds(studio)
  };
 }

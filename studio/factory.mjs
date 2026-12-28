@@ -27,6 +27,8 @@ import {compileDraft} from './v3-rehearsal.mjs';
 import {staged,planShape,pictureRules,withPlans} from './v3-plans.mjs';
 import {lookAt,closeHoles} from './v3-look.mjs';
 import {director,castOf,actingRules} from './v3-acting.mjs';
+import {limitReached} from './ai-limits.mjs';
+import {allPhotos,findPhotos,isPhoto,keepPhoto,photoCount,photoCredits,photoLook,searched,shownPhotos,withPhotos} from './v3-photos.mjs';
 import {writeByChapters,polishScenes,writerWorker} from './v3-chapters.mjs';
 export const factoryWorkers=()=>runningWorkers(ROOT);
 
@@ -168,7 +170,7 @@ async function prepareAudio(p,c){
 // GPT pictures finish in any order, so the list is sorted; otherwise a resume
 // would not recognise its own repaired scenes and would direct them again.
 export const pictureList=index=>[...index.values()].map(a=>[a.id,a.sha256]).sort(([a],[b])=>a<b?-1:a>b?1:0);
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/ai-limits.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-theories.mjs','studio/v3-script-review.mjs','studio/v3-chapters.mjs','studio/v3-plans.mjs','studio/v3-look.mjs','studio/look-grid.png','studio/v3-acting.mjs','studio/v3-stage.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/ai-limits.mjs','studio/ai-usage.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-theories.mjs','studio/v3-script-review.mjs','studio/v3-chapters.mjs','studio/v3-plans.mjs','studio/v3-look.mjs','studio/look-grid.png','studio/v3-acting.mjs','studio/v3-photos.mjs','studio/v3-stage.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
 export function currentReview(id,{verifyFiles=true}={}){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
  if(verifyFiles)for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
@@ -179,6 +181,7 @@ export function factoryDetail(id){
  const p=dir(id),f=folder(p),result={id,request:read(path.join(f,'request.json')),status:read(path.join(f,'status.json')),review:null,draft:null,output:null};
  if(fs.existsSync(path.join(f,'draft.json'))){result.draft=read(path.join(f,'draft.json'));result.draftHash=hash(result.draft)}result.approved=fs.existsSync(path.join(f,'approval.json'));
  result.scriptReview=scriptReview(f,result.request,result.draft);
+ if(result.draft?.plans)result.photos={searched:searched(f),most:photoCount(read(path.join(f,'request.json')).minutes),list:allPhotos(f,result.draft.script)};
  if(fs.existsSync(path.join(f,'review.json'))){try{result.review=currentReview(id,{verifyFiles:false})}catch(e){result.reviewError=e.message}}
  // A review carries its ledger; a draft without one still names CLAIM numbers. The
  // theories are ready before the script and may be newer than it. Null: none yet.
@@ -285,7 +288,7 @@ export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage,
 async function prepare(id,req){
  const p=dir(id),f=folder(p),config=localConfig(ROOT);insist(req.engineVersion===3,'V2 episode: use its original branch; V3 creates new isolated episodes');const cacheDir=path.join(f,'checkpoints');insist(!fs.existsSync(path.join(p,'LOCK.json')),'Episode locked');
  insist(!fs.existsSync(path.join(f,'approval.json')),'Already approved; use Produce again');
- const assets=catalog(p);insist(assets.some(a=>a.identity==='news-host'&&a.pose==='idle')&&assets.some(a=>a.identity==='news-host'&&a.pose==='surprised'),'Missing approved Host idle or surprised pose. Restore original PNGs and registry, or supply studio/news-host.local.json before drafting.');
+ const assets=catalog(p),drawn=assets.filter(a=>!isPhoto(a));insist(assets.some(a=>a.identity==='news-host'&&a.pose==='idle')&&assets.some(a=>a.identity==='news-host'&&a.pose==='surprised'),'Missing approved Host idle or surprised pose. Restore original PNGs and registry, or supply studio/news-host.local.json before drafting.');
  const draftFile=path.join(f,'draft.json');
  status(p,'PREFLIGHT','Verify dependencies before expensive production');
  const readiness=await doctor(ROOT,config,{image:false});write(path.join(f,'preflight.json'),readiness);insist(readiness.ready,readiness.checks.filter(x=>!x.ok).map(x=>x.name+': '+x.error).join('; '));
@@ -293,7 +296,7 @@ async function prepare(id,req){
  let d;if(fs.existsSync(draftFile)){d=read(draftFile);console.log('Reuse saved research draft; new request requires new episode')}else{
  // Theories name claims by their place, so their script is written from the same ledger.
  const ledger=path.join(f,'evidence.json'),before=fs.existsSync(ledger)?read(ledger):null;
- const evidence=before&&savedTheories(f,before.claims)?before:await researchV3(ROOT,req,config,f,{withPackets:pictureIdeas(f,assets,config),span:(name,task)=>timed(f,name,task)});write(ledger,evidence);
+ const evidence=before&&savedTheories(f,before.claims)?before:await researchV3(ROOT,req,config,f,{withPackets:pictureIdeas(f,drawn,config),span:(name,task)=>timed(f,name,task)});write(ledger,evidence);
  const withEvidence=x=>({...x,sources:evidence.sources,coverage:evidence.coverage,lessons:evidence.lessons}),theories=script=>validateTheories(script,{claims:evidence.claims,minutes:req.minutes});
  const work=path.join(f,'writing'),ask=writerWorker(ROOT,work),span=(name,task)=>timed(f,name,task),parallel=writingThreads(config);
  status(p,'WRITING','Work out what the facts might mean together');
@@ -302,9 +305,9 @@ async function prepare(id,req){
  const ideasFile=path.join(f,'picture-ideas.json'),ideas=fs.existsSync(ideasFile)?read(ideasFile):null;
  const index=new Map(assets.map(a=>[a.id,a])),project=read(path.join(p,'project.json')),measure=ids=>anchorsFor(ids,index,config,cacheDir);
  const stage=staged(config),planned=x=>stage?withPlans(x):x;
- if(req.minutes>=5)d=await writeByChapters({req,evidence,settled,catalog:assets,describe:list=>describeAssets(list,config),ideas,project,measure,ask,work,policy:writingPolicy,artRules,sceneRules:motionInstructions(),stage,parallel,span});
+ if(req.minutes>=5)d=await writeByChapters({req,evidence,settled,catalog:drawn,describe:list=>describeAssets(list,config),ideas,project,measure,ask,work,policy:writingPolicy,artRules,sceneRules:motionInstructions(),stage,parallel,span});
  else{
-  const prompt=draftPrompt(req,assets,evidence,config,settled,ideas,stage);
+  const prompt=draftPrompt(req,drawn,evidence,config,settled,ideas,stage);
   const told=x=>({...x,script:{...x?.script,story:settleTheories(x?.script?.story,settled,req.minutes)}});
   const usable=x=>{const y=validateDraft(planned(withEvidence(told(x))),assets);theories(y.script);validateNewStory({titleVi:y.titleVi,story:y.script.story});return validatePlan(y,req,assets)};
   // A finished answer is kept, so a job that stops between two rounds does not write it again.
@@ -323,7 +326,7 @@ async function prepare(id,req){
  // Planned scenes have no beats yet: they are directed on the recording itself.
  if(!d.plans){
  status(p,'WRITING','Rehearse the scenes at an estimated reading pace');
- d.scenes=await span('writing:rehearsal',()=>polishScenes({draft:d,ask,name:'rehearsal',rules:motionInstructions(),assets:describeAssets([...assets,...d.assets],config),index,project,measure,story:true,parallel,
+ d.scenes=await span('writing:rehearsal',()=>polishScenes({draft:d,ask,name:'rehearsal',rules:motionInstructions(),assets:describeAssets([...drawn,...d.assets],config),index,project,measure,story:true,parallel,
   structure:scenes=>{try{validateDraft({...d,scenes},assets);const staging=stagingProblems(scenes,d.assets);insist(!staging.length,staging.join(' | '));return []}catch(e){return [{scene:scenes[0].id,message:e.message}]}}}));
  }
  try{validatePlan(d,req,assets)}catch(e){if(!e.advisory)throw e;console.warn('Pacing is checked again with the recorded voice: '+e.message.slice(0,300))}
@@ -352,7 +355,7 @@ async function prepare(id,req){
    'Narration: '+JSON.stringify(d.script.groups.map(({id,en})=>({id,en}))),
    'Last visual group: '+JSON.stringify(d.scenes.at(-1).groups.at(-1)),
    'Available final group evidence: '+JSON.stringify(evidence.claims.filter(c=>c.sourceIds.every(id=>last.sourceIds.includes(id)))),
-   'Available artwork: '+JSON.stringify([...describeAssets(assets,config),...d.assets])].join('\n');
+   'Available artwork: '+JSON.stringify([...describeAssets(drawn,config),...d.assets])].join('\n');
   const fix=agent(prompt,stepConfig(config,'script'),path.join(f,'closing-trace.json'),{requireSearch:false,check:x=>{const y=validateDraft(finishClosingGroup(d,x),assets);theories(y.script);return validatePlan(y,req,assets)}});
   const corrected=validateDraft(finishClosingGroup(d,fix),assets);
   validateStory(corrected.script,req.minutes);
@@ -375,11 +378,13 @@ async function prepare(id,req){
  if(req.scriptApproval&&!scriptApproved(f,d)){
   const work=path.join(f,'writing');status(p,'WRITING','Compare the theories with their sources');
   await timed(f,'writing:theories',()=>noteTheories(f,d,read(path.join(f,'evidence.json')).claims,{ask:writerWorker(ROOT,work),work}));
+  // The user sees the photos beside the script and can take them out.
+  if(d.plans&&config.realPhotos!==false&&!searched(f))await addPhotos(p,f,d,req);
   status(p,'SCRIPT_READY','Read the script in Vietnamese and approve it. Nothing is drawn, spoken or rendered before that');return;
  }
  // One worker looks at the pictures, first the new ones while they are drawn, and directs the scenes later.
  const ask=d.plans?writerWorker(ROOT,path.join(f,'acting'),{step:'director',effort:'medium'}):null,parallel=writingThreads(config);let round=0;
- const references=assets.filter(a=>a.category==='prop').map(a=>({id:a.id,shows:(a.description??a.prompt??'').slice(0,120)}));
+ const references=drawn.filter(a=>a.category==='prop').map(a=>({id:a.id,shows:(a.description??a.prompt??'').slice(0,120)}));
  const inspect=ask&&((list,requests)=>lookAt(list,{fileOf:a=>file(a.path),cacheDir,ask,parallel,requests,references,label:'drawn-'+(++round)}));
  const together=drawWhileSpeaking(config),drawArt=()=>timed(f,'artwork',()=>prepareArtwork(p,f,d,assets,config,{inspect,note:m=>status(p,'ASSETS_AND_VOICE',m)})),speak=()=>timed(f,'voice',()=>prepareAudio(p,config));
  status(p,'ASSETS_AND_VOICE',together?'Draw artwork and record Ryan at the same time':'Generate artwork and Ryan with conservative memory scheduling');
@@ -433,17 +438,19 @@ async function prepare(id,req){
  // Checked as heard above; from here the script's own spelling is used.
  const heard=words;words=Object.fromEntries(d.script.groups.map(g=>[g.id,scriptWords(g.en,heard[g.id])]));
  const projectInput=read(path.join(p,'project.json'));
+ const photos=d.plans?shownPhotos(f,d.script).filter(x=>index.has(x.id)):[],plans=d.plans&&withPhotos(d.plans,photos);
  let board,plan,motionReport,scenes=d.scenes,directorQA;
- const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:d.plans?actingRules:motionInstructions(),draft:d,words,audio,index:pictureList(index)});
+ const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:d.plans?actingRules:motionInstructions(),draft:d,words,audio,index:pictureList(index),...(photos.length?{photos:photos.map(x=>x.id)}:{})});
  let looks={},acting=null,directed=false;
  const measure=ids=>Object.fromEntries(Object.entries(anchorsFor(ids,index,config,cacheDir)).map(([id,x])=>[id,looks[id]?{...x,hands:looks[id].hands}:x]));
  if(d.plans){
   // The pictures and the recorded words exist now, so the scenes can be directed on them.
   status(p,'DIRECTOR_QA','Look at the pictures: hands, tables, walls and empty paper');
-  const used=[...new Set(d.plans.flatMap(castOf))].map(id=>index.get(id));
-  looks=await timed(f,'acting:look',()=>lookAt(used,{fileOf:a=>file(a.path),cacheDir,ask,parallel,requests,references}));
+  const used=[...new Set(plans.flatMap(castOf))].map(id=>index.get(id)),prints=used.filter(isPhoto);
+  looks=await timed(f,'acting:look',()=>lookAt(used.filter(a=>!isPhoto(a)),{fileOf:a=>file(a.path),cacheDir,ask,parallel,requests,references}));
+  for(const a of prints)looks[a.id]=photoLook(a);
   let shots=0,done=0;
-  acting=director({plans:d.plans,script:d.script,index,words,audio,looks,cacheDir,parallel,project:projectInput,sources:d.sources,requested:d.assets,ask,measure:ids=>anchorsFor(ids,index,config,cacheDir),fileOf:a=>file(a.path),
+  acting=director({plans,script:d.script,index,words,audio,looks,cacheDir,parallel,project:projectInput,sources:d.sources,requested:d.assets,ask,measure:ids=>anchorsFor(ids,index,config,cacheDir),fileOf:a=>file(a.path),
    stills:(timeline,frames)=>sceneStills(ROOT,timeline,frames,path.join(f,'acting/stills-'+(++shots))),
    done:()=>{if(!directed)status(p,'DIRECTOR_QA','Directed '+Math.min(++done,d.plans.length)+' of '+d.plans.length+' scenes on the recorded words')}});
  }
@@ -522,11 +529,11 @@ async function prepare(id,req){
  }
  insist(!renderQA.blocking,'Preview QA blocked by '+qaFailure(plan,renderQA));
  const stills=previewStills(ROOT,plan,previewFile,path.join(p,'renders/factory-stills'),mediaRecord);
- const publish=exportDraft(plan,words,d,previewFile,path.join(p,'renders/factory-publish'),mediaRecord);
+ const seen=photos.filter(x=>plan.assets.some(a=>a.id===x.id)),publish=exportDraft(plan,words,d,previewFile,path.join(p,'renders/factory-publish'),mediaRecord,seen);
  const used=plan.assets.map(a=>({...mediaRecord(file(a.path),a.id),candidate:index.get(a.id)?.status==='review-candidate',category:index.get(a.id)?.category,license:index.get(a.id)?.provenance?.license??index.get(a.id)?.license??'Check existing artwork rights'}));
  const wavs=Object.entries(audio).map(([id,a])=>mediaRecord(file(a.path),'Ryan '+id));
  insist(typeof config.modelLicenseEvidence==='string'&&config.modelLicenseEvidence.trim()&&typeof config.existingArtworkLicenseEvidence==='string'&&config.existingArtworkLicenseEvidence.trim(),'Record exact Ryan and existing artwork rights in local config');
- const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,evidence:read(path.join(f,'evidence.json')),script:d.script,description:d.description,thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,directorQA,motionReport,speechQA,voiceGaps,renderQA,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...['request.json','draft.json','evidence.json','library-snapshot.json','repaired-scenes.json','candidates.json','audio.json','alignment.json','director-qa.json','motion-qa.json','speech-qa.json','voice-gap-qa.json','render-qa.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview,...publish],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
+ const payload={id,title:d.title,summary:d.summary,sources:d.sources,coverage:d.coverage,lessons:d.lessons,evidence:read(path.join(f,'evidence.json')),script:d.script,description:d.description,...(seen.length?{photos:seen}:{}),thumbnailConcept:d.thumbnailConcept,seconds:plan.duration/30,directorQA,motionReport,speechQA,voiceGaps,renderQA,rights:{model:config.modelLicenseEvidence,existingArtwork:config.existingArtworkLicenseEvidence,generated:records.map(a=>({id:a.id,license:a.provenance.license}))},inputs:[...engineRecords(),...(searched(f)?[mediaRecord(path.join(f,'photos.json'),'photos.json')]:[]),...['request.json','draft.json','evidence.json','library-snapshot.json','repaired-scenes.json','candidates.json','audio.json','alignment.json','director-qa.json','motion-qa.json','speech-qa.json','voice-gap-qa.json','render-qa.json'].map(n=>mediaRecord(path.join(f,n),n)),...['project.json','registry.json','script.json','voice.config.json','storyboard.json','timeline.json','research.md','audio/manifest.json'].map(n=>mediaRecord(path.join(p,n),n))],media:[...used,...wavs,...stills,...preview,...publish],qa:'Technical render and decode PASS; factual, style, pronunciation and creative review required'};
  write(path.join(f,'review.json'),{...payload,fingerprint:hash(payload)});status(p,'REVIEW_READY','One consolidated user review of the 1080p video, script, art, sources and rights');
 }
 async function revise(id,input){
@@ -543,7 +550,7 @@ async function revise(id,input){
  'When changing a story quote, phase title or sound anchor, include a complete top-level story replacement with the same phase kinds. Keep other excerpts verbatim.',
  draft.script.story?.candidates?'When the feedback asks for another theory, take it from script.story.candidates or work it out from the claims, change every group that told the old one, its clues and its doubt, change the opening and the last question if they depend on it, and return the complete story with candidates and their "used" brought up to date.':'',
  draft.script.story?.theories?writingRules(req).theories+'\n'+writingRules(req).limits+'\nA story replacement keeps every theory with its quote, clues and doubt, or replaces it with another one that rests on the claims below. The last group ends on an open question.\nVerified claims: '+JSON.stringify(numbered(claims)):'',
- 'User feedback: '+JSON.stringify(input.feedback),'Current draft: '+JSON.stringify(draft.plans?{...draft,scenes:undefined}:draft),'Available asset metadata: '+JSON.stringify(describeAssets(assets,localConfig(ROOT)))].join('\n');
+ 'User feedback: '+JSON.stringify(input.feedback),'Current draft: '+JSON.stringify(draft.plans?{...draft,scenes:undefined}:draft),'Available asset metadata: '+JSON.stringify(describeAssets(assets.filter(a=>!isPhoto(a)),localConfig(ROOT)))].join('\n');
  const patch=agent(prompt,stepConfig(localConfig(ROOT),'script'),path.join(f,'revision-trace.json'),{requireSearch:false,check:x=>validatePlan(applyRevision(draft,x,assets,claims).draft,req,assets)});
  const result=applyRevision(draft,patch,assets,claims),history=path.join(f,'revision-history',crypto.randomUUID());fs.mkdirSync(history,{recursive:true});
  write(path.join(history,'draft.json'),draft);write(path.join(history,'revision.json'),{feedback:input.feedback,patch,changed:result.changed,explanation:result.explanation});
@@ -579,10 +586,31 @@ async function rewrite(id,{evidence,picked}){
  const p=dir(id),f=folder(p),history=path.join(f,'revision-history',crypto.randomUUID());
  status(p,'WRITING','Write the script again around the chosen theories');
  keepTheories(f,evidence.claims,picked);fs.mkdirSync(history,{recursive:true});
- for(const n of ['draft.json','writing','last-revision.json','repaired-scenes.json','director-qa.json'])if(fs.existsSync(path.join(f,n)))fs.renameSync(path.join(f,n),path.join(history,n));
+ for(const n of ['draft.json','writing','last-revision.json','repaired-scenes.json','director-qa.json','photos.json'])if(fs.existsSync(path.join(f,n)))fs.renameSync(path.join(f,n),path.join(history,n));
  write(path.join(history,'revision.json'),{rewrite:picked.found.slice(0,picked.chosen).map(t=>t.theory)});
  await prepare(id,read(path.join(f,'request.json')));
 }
+// Real pictures for an episode with a finished script. They are optional: a failed
+// search leaves the episode without them, only a used-up allowance is waited for.
+async function addPhotos(p,f,d,req,before=[]){
+ const work=path.join(f,'writing'),at=path.join(p,'registry.json'),span=(name,task)=>timed(f,name,task);
+ status(p,'WRITING','Look for real photographs with a free licence');
+ const register=a=>{const reg=read(at);write(at,{...reg,assets:[...reg.assets.filter(x=>x.id!==a.id),a]})};
+ try{const found=await findPhotos({folder:f,out:path.join(p,'assets/photos'),relative:rel,script:d.script,sources:d.sources,minutes:req.minutes,before,ask:writerWorker(ROOT,work),work,register,span});console.log('Real photographs: '+found.length)}
+ catch(e){if(limitReached(e))throw e;console.warn('The episode goes on without photographs: '+e.message.slice(0,400));if(!searched(f))write(path.join(f,'photos.json'),{at:new Date().toISOString(),asked:[],photos:[]})}
+}
+// Asked for by the user. The photos in use stay, what was taken out does not come
+// back, and the episode waits afterwards where it waited before.
+async function otherPhotos(id){
+ const p=dir(id),f=folder(p),has=n=>fs.existsSync(path.join(f,n)),before=read(path.join(f,'status.json'));
+ insist(has('draft.json')&&!has('approval.json')&&!has('review.json')&&!fs.existsSync(path.join(p,'LOCK.json')),'Only an episode without a finished video can get photographs');
+ const d=read(path.join(f,'draft.json'));insist(d.plans,'This episode was written before scenes were staged');
+ await addPhotos(p,f,d,read(path.join(f,'request.json')),allPhotos(f,d.script));
+ status(p,before.stage,before.message);
+}
+const photosOpen=f=>insist(['approval.json','review.json'].every(n=>!fs.existsSync(path.join(f,n))),'Tập này đã dựng xong, ảnh không đổi được nữa');
+export function choosePhoto(id,photo,keep){const f=folder(dir(id));photosOpen(f);keepPhoto(f,photo,keep)}
+export function photoFile(id,photo){const p=dir(id),f=folder(p),x=allPhotos(f,read(path.join(f,'draft.json')).script).find(x=>x.id===photo);insist(x,'Unknown photo');return shownRecord(x)}
 // Approves the words only; the finished video still waits for its own approval.
 function approveWords(id,key){
  const p=dir(id),f=folder(p),has=n=>fs.existsSync(path.join(f,n));
@@ -604,7 +632,7 @@ function produce(id,received,confirmed){
  currentReview(id);
  files.push(...exportFinal(r,ROOT,out,{director:r.directorQA,motion:r.motionReport,speech:r.speechQA,render:r.renderQA},mediaRecord));
  const reused=promoteLibrary(ROOT,id,r,read(path.join(f,'candidates.json')),read(path.join(f,'draft.json')).assets);console.log('Reusable Factory asset library: '+reused+' approved entries');
- fs.writeFileSync(path.join(f,'publication.md'),'# '+r.title+'\n\n'+r.description+'\n\n'+chapters(plan,r.script.story)+'\nThumbnail: '+r.thumbnailConcept+'\n\nSources:\n'+r.sources.filter(s=>r.script.groups.some(g=>g.sourceIds.includes(s.id))).map(s=>s.publisher+' — '+s.title+' — '+s.url+(s.originDomain&&s.originDomain!==s.publisherDomain?' (original reporting by '+s.originDomain+')':'')).join('\n')+'\n');
+ fs.writeFileSync(path.join(f,'publication.md'),'# '+r.title+'\n\n'+r.description+'\n\n'+(r.photos?.length?'Photos:\n'+photoCredits(r.photos)+'\n\n':'')+chapters(plan,r.script.story)+'\nThumbnail: '+r.thumbnailConcept+'\n\nSources:\n'+r.sources.filter(s=>r.script.groups.some(g=>g.sourceIds.includes(s.id))).map(s=>s.publisher+' — '+s.title+' — '+s.url+(s.originDomain&&s.originDomain!==s.publisherDomain?' (original reporting by '+s.originDomain+')':'')).join('\n')+'\n');
  write(path.join(f,'output.json'),{fingerprint:r.fingerprint,files,technical:'PASS: actual 1080p frame count and audio decode',creative:'The published file is the approved 1080p video, byte for byte',locked:false});
  status(p,'COMPLETED','1080p video ready to download; no auto-publication or LOCK');
 }
@@ -618,12 +646,12 @@ async function main(){
  if(fs.existsSync(lock)){const pid=Number(fs.readFileSync(lock,'utf8'));let alive=true;try{process.kill(pid,0)}catch(e){if(e.code==='ESRCH')alive=false}insist(!alive,'Factory worker already running; do not start a duplicate');fs.unlinkSync(lock)}
  if(lane==='writing'){
   const f=folder(p),req=read(path.join(f,'request.json')),draft=path.join(f,'draft.json');
-  insist(['start','resume','revise','theories','rewrite'].includes(cmd)&&req.scriptApproval&&!(fs.existsSync(draft)&&scriptApproved(f,read(draft))),'Only an episode whose script is not approved yet can be written beside another one');
+  insist(['start','resume','revise','theories','rewrite','photos'].includes(cmd)&&req.scriptApproval&&!(fs.existsSync(draft)&&scriptApproved(f,read(draft))),'Only an episode whose script is not approved yet can be written beside another one');
  }
  if(cmd==='approve-script')approveWords(id,arg);
  const waiting=['theories','rewrite'].includes(cmd)?waitingScript(id,cmd,JSON.parse(arg)):null;
  fs.writeFileSync(lock,String(process.pid),{flag:'wx'});beginRun(folder(p),cmd);
- try{if(['start','resume','approve-script'].includes(cmd))await prepare(id,read(path.join(folder(p),'request.json')));else if(cmd==='produce')produce(id,arg,true);else if(cmd==='revise')await revise(id,JSON.parse(arg));else if(cmd==='theories')await lookAgain(id,waiting);else if(cmd==='rewrite')await rewrite(id,waiting);else throw Error('Unknown factory action')}
+ try{if(['start','resume','approve-script'].includes(cmd))await prepare(id,read(path.join(folder(p),'request.json')));else if(cmd==='produce')produce(id,arg,true);else if(cmd==='revise')await revise(id,JSON.parse(arg));else if(cmd==='theories')await lookAgain(id,waiting);else if(cmd==='rewrite')await rewrite(id,waiting);else if(cmd==='photos')await otherPhotos(id);else throw Error('Unknown factory action')}
  catch(e){status(p,'BLOCKED',e.message);throw e}finally{fs.rmSync(lock,{force:true})}
  }finally{release()}
 }

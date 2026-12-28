@@ -186,6 +186,11 @@ test('long remarks are kept, and only a runaway one is shortened',()=>{
  assert.equal(validatePacket(raw('n','x'.repeat(501)),'news').sources[0].title.length,500);
  assert.throws(()=>validatePacket(raw(' '),'news'),/Missing research text: coverage note/);
 });
+test('view counts may come as text, as named numbers or not at all',()=>{
+ const read=metrics=>validatePacket({sources:[{...source('News','https://www.reuters.com/a'),metrics}],coverage:[{platform:'News',status:'direct',note:'n'},{platform:'Google',status:'unavailable',note:'n'}]},'news').sources[0].metrics;
+ assert.equal(read({views:682,likes:9}),'{"views":682,"likes":9}'); // The answer that once stopped an episode.
+ assert.equal(read('682 views'),'682 views');assert.equal(read(null),null);assert.equal(read(' '),null);
+});
 test('a claim that is too long is left out like an unsupported one',()=>{
  const news=(id,host)=>({id,platform:'News',kind:'reporting',url:'https://www.'+host+'.com/a'}),merged={sources:[news('NEWS-1','reuters'),news('NEWS-2','bbc')],coverage:[],lessons:[]};
  const ok={text:'Fact',kind:'fact',sourceIds:['NEWS-1']};

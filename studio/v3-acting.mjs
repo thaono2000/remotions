@@ -1,3 +1,4 @@
+import {limitReached} from './ai-limits.mjs';
 import {insist} from './core.mjs';
 import {validateSceneBeats,reserveHost,checkPanels,stagingProblems,unlabelledTheories,theoryLabel,tokens} from './factory-core.mjs';
 import {compileDraft} from './v3-rehearsal.mjs';
@@ -6,6 +7,7 @@ import {bounded} from './v3-research.mjs';
 import {earlier,fingerprint,hit,remember} from './v3-cache.mjs';
 import {panelKinds} from './v3-motion.mjs';
 import {TONES,largest} from './v3-stage.mjs';
+import {photoRules,settlePhotos} from './v3-photos.mjs';
 
 // Directs scenes after the pictures are drawn and the voice is recorded. The
 // director sees the pictures, knows where hands and tables are and when each word
@@ -77,8 +79,9 @@ function tidy(beats,signature){
 }
 
 // `before` holds earlier directions of this scene and `problem` what is wrong
-// with them. Without a problem they are only checked again.
-export async function actScene({scene,groups,cast,context,index,words:spoken,audio,project,sources,measure,looks,fileOf,ask,stills=null,opening=false,theories=[],must=[],requested=[],before=null,problem='',reviews=1,log=console.log}){
+// with them. Without a problem they are only checked again. `keep` receives
+// directions that work and are about to be reviewed.
+export async function actScene({scene,groups,cast,context,index,words:spoken,audio,project,sources,measure,looks,fileOf,ask,stills=null,opening=false,theories=[],must=[],requested=[],before=null,problem='',reviews=1,keep=()=>{},log=console.log}){
  const pictures=[...new Set(cast)].map(id=>{const a=index.get(id);insist(a,'Unknown picture '+id);insist(looks[id],'This picture was not looked at: '+id);return a}),known=new Map(pictures.map(a=>[a.id,a]));
  const anchors=ids=>{const m=measure(ids);return Object.fromEntries(Object.entries(m).map(([id,x])=>[id,looks[id]?{...x,hands:looks[id].hands}:x]))};
  const ids=groups.map(g=>g.id),own=Object.fromEntries(ids.map(id=>[id,spoken[id]])),labels=theories.filter(t=>ids.includes(t.group));
@@ -86,6 +89,7 @@ export async function actScene({scene,groups,cast,context,index,words:spoken,aud
  const compile=answer=>{
   insist(Array.isArray(answer?.groups)&&JSON.stringify(answer.groups.map(g=>g?.id))===JSON.stringify(ids),'Return exactly the groups '+ids.join(', '));
   const next={id:scene.id,groups:answer.groups.map(({id,beats},i)=>({id,beats:tidy(beats,i?null:signature)}))};
+  if(scene.photos){const {groups:framed,bad}=settlePhotos(next.groups,scene.photos,known);insist(!bad.length,bad.join(' | '));next.groups=framed}
   validateSceneBeats(next,known);reserveHost(next,known);checkPanels([next]);
   for(const {group,role} of must)insist(next.groups.find(g=>g.id===group).beats.some(b=>b.actors.some(a=>a.role===role)),'Show '+role+' in '+group);
   for(const list of [stagingProblems([next],requested),unlabelledTheories([next],labels).map(x=>x.message)])insist(!list.length,list.join(' | '));
@@ -99,6 +103,7 @@ export async function actScene({scene,groups,cast,context,index,words:spoken,aud
   'What was planned for this scene (data). It is a proposal; the narration and the pictures decide: '+JSON.stringify({staging:scene.staging??'',roles:(scene.cast??[]).map(c=>({role:c.role,poses:c.assets})),wishes:scene.notes??[]}),
   signature?'The first beat of '+ids[0]+', B01, is finished: the presenter alone in '+signature.beat.background+' is startled by What—WHAT?!. Do not return it. Your first beat of this group is B02 with the phrase "'+signature.next+'".':'',
   ...must.map(m=>'Show '+m.role+' in '+m.group+(m.quote?', with a new pose where the narrator says "'+m.quote+'"':'')+'.'),
+  scene.photos?photoRules(scene.photos):'',
   labels.length?'Label a theory while it is told: '+labels.map(t=>'the title is '+theoryLabel(theories,t)+', with at most five more words, in '+t.group).join('; ')+'.':'',
   'Pictures you can use and what was measured in them (data). "height" and "fromMiddle" of a hand are fractions of the height of the figure; "largest" is the greatest size an object can have at each place'+(pictures.some(a=>looks[a.id].fault)?'; a picture with a "fault" was drawn wrongly, use another one where you can':'')+': '+JSON.stringify(pictures.map(a=>about(a,looks[a.id],pictures.filter(p=>looks[p.id].kind==='object').map(p=>[p.id,looks[p.id]]))))].filter(Boolean);
  const shape='Return ONLY JSON {"groups":[{"id":"'+ids[0]+'","beats":[...]}]} with every group in order. The first beat of a group has phrase "" and a later beat starts at its phrase. Beat ids are B01, B02 and so on.';
@@ -120,10 +125,11 @@ export async function actScene({scene,groups,cast,context,index,words:spoken,aud
   best=await settle(name+'-change',problem?await ask(name+'-change',change(),{images}):{groups:before.groups});
  }else try{best=await settle(name,await ask(name,first,{images}))}
  catch(e){
-  if(e.constructor!==Error)throw e;log('Direct '+scene.id+' again from the beginning: '+e.message.slice(0,300));
+  if(e.constructor!==Error||limitReached(e))throw e;log('Direct '+scene.id+' again from the beginning: '+e.message.slice(0,300));
   best=await settle(name+'-again',await ask(name+'-again',first+'\nKeep it simple: one stage for each group, one or two people and at most two objects. An earlier attempt failed because of: '+e.message.slice(0,1500),{images}));
  }
  for(let round=1;stills&&round<=reviews;round++){
+  keep(best.scene);
   const s=best.timeline.scenes[0],moments=keyMoments(s,own),shots=await stills(best.timeline,moments.map(m=>m.frame));
   const seen=shots.map((p,i)=>({label:'Still '+(i+1)+', beat '+moments[i].beat+' at '+moments[i].seconds+'s, while the narrator says: '+moments[i].words,path:p}));
   const review=await ask('review-'+scene.id+'-'+round,[rules,...facts,'These stills show what the viewer sees with your directions. Look at them as a strict director who sees the play for the first time. Check: Is it clear without sound? Does each thing happen on its word? Do people look at what matters and at each other? Does anything float, hide, collide or repeat? Are the people large, or is one half of the picture empty? Is there a stretch where nothing happens? Does a pose contradict the words?',
@@ -133,14 +139,15 @@ export async function actScene({scene,groups,cast,context,index,words:spoken,aud
   for(const x of review.problems)log('Review '+scene.id+' '+round+': '+String(x).slice(0,400));
   if(!review.problems.length||!review.groups?.length)break;
   // An improvement that breaks the stage is dropped; the one before it works.
-  try{best=await settle('review-'+scene.id+'-'+round,{groups:review.groups})}catch(e){log('Kept the version before review '+round+' of '+scene.id+': '+e.message.slice(0,300));break}
+  try{best=await settle('review-'+scene.id+'-'+round,{groups:review.groups})}catch(e){if(limitReached(e))throw e;log('Kept the version before review '+round+' of '+scene.id+': '+e.message.slice(0,300));break}
  }
  return best;
 }
 
 // The scenes of one episode, directed at the same time. A finished scene is kept,
-// so a job that stopped continues with the others, and a scene whose plan or
-// recording changed starts from its earlier directions.
+// so a job that stopped continues with the others. One that stopped during its
+// review is reviewed again, and one whose plan or recording changed starts from
+// its earlier directions.
 export function director({plans,script,index,words,audio,looks,cacheDir,parallel=3,done=()=>{},...rest}){
  const {story}=script,byId=new Map(script.groups.map(g=>[g.id,g])),context=script.groups.map(({id,en})=>({id,en})),theories=story?.theories??[];
  const shown=story?[{...story.setup,quote:null},story.decision].map(({group,quote})=>({group,role:story.role,quote})):[];
@@ -150,8 +157,9 @@ export function director({plans,script,index,words,audio,looks,cacheDir,parallel
   return [plan.id,{plan,groups,cast,must,key,opening:!i,name:'acting-'+plan.id}];
  }));
  const act=async(job,more)=>{
-  const {plan,groups,cast,must,key,opening,name}=job,{scene}=await actScene({...rest,scene:plan,groups,cast,must,context,index,words,audio,looks,opening,theories,...more});
-  remember(cacheDir,name,key,{scene,basis:{plan,groups}});done(plan.id);return scene;
+  const {plan,groups,cast,must,key,opening,name}=job,save=(key,scene)=>remember(cacheDir,name,key,{scene,basis:{plan,groups}});
+  const {scene}=await actScene({...rest,scene:plan,groups,cast,must,context,index,words,audio,looks,opening,theories,keep:scene=>save('unreviewed:'+key,scene),...more});
+  save(key,scene);done(plan.id);return scene;
  };
  return {
   scenes:()=>bounded([...jobs.values()].map(job=>async()=>{

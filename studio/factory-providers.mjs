@@ -6,6 +6,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {insist} from './core.mjs';
 import {fileDigest} from './public-media.mjs';
 import {withBackup} from './ai-limits.mjs';
+import {noteUsage} from './ai-usage.mjs';
 export function run(cmd,args,options={}){
  const r=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:64*1024*1024,timeout:options.timeout??3600000,...options});
  insist(!r.error&&r.status===0,cmd+' failed: '+(r.error?.message||String(r.stderr??'').slice(-2500)||r.status));return r.stdout;
@@ -127,6 +128,7 @@ function askClaude(prompt,c,trace,requireSearch,images=[]){
  const searches=events.filter(e=>e.type==='assistant').flatMap(e=>e.message?.content??[]).filter(b=>b.type==='tool_use'&&/^Web/.test(b.name)).map(b=>({query:b.input?.query??b.input?.url??'',action:b.name}));
  const result=events.findLast(e=>e.type==='result'),models=Object.keys(result?.modelUsage??{});
  fs.writeFileSync(trace,JSON.stringify({exit:r.status,provider:'claude',requested:model,effort:c.effort??null,models,searches,sourceResults:'Claude CLI trace exposes search actions, not independent verification of result URLs'},null,2));
+ if(result?.usage)noteUsage(trace,{provider:'claude',effort:c.effort,usage:{model,input:(result.usage.input_tokens??0)+(result.usage.cache_creation_input_tokens??0)+(result.usage.cache_read_input_tokens??0),cached:result.usage.cache_read_input_tokens??0,output:result.usage.output_tokens??0,five:null,week:null,resets:null}});
  insist(!r.error&&r.status===0&&result&&!result.is_error&&typeof result.result==='string','Claude failed or its allowance is used up. '+(r.error?.message||result?.result||String(r.stderr??'').slice(-1800)));
  insist(models.some(m=>m.startsWith(model)),'Claude answered with another model: '+models.join(', '));
  if(requireSearch)insist(searches.length>0,'No actual web search events recorded');
@@ -142,6 +144,7 @@ function askCodex(prompt,c,trace,requireSearch,images=[]){
  const events=(r.stdout??'').split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
  const searches=events.filter(e=>e.type==='item.completed'&&e.item?.type==='web_search').map(e=>({query:e.item.query??'',action:e.item.action??null}));
  fs.writeFileSync(trace,JSON.stringify({exit:r.status,provider:'codex',requested:c.codexModel??null,effort:c.effort??null,searches,sourceResults:'Codex CLI trace exposes search actions, not independent verification of result URLs'},null,2));
+ noteUsage(trace,{provider:'codex',home:c.codexHome,thread:events.find(e=>e.type==='thread.started')?.thread_id,effort:c.effort});
  const reported=events.filter(e=>e.type==='turn.failed'||e.type==='error').map(e=>e.error?.message??e.message).filter(Boolean).at(-1);
  insist(!r.error&&r.status===0&&fs.existsSync(out),'Codex failed or quota exhausted. No paid fallback. '+(r.error?.message||reported||String(r.stderr??'').slice(-1800)));
  if(requireSearch)insist(searches.length>0,'No actual web search events recorded');
@@ -180,6 +183,7 @@ export async function generateGptImage(config,a,reference,file,dest){
   });
   const events=out.split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}}),thread=events.find(e=>e.type==='thread.started')?.thread_id;
   const reported=events.filter(e=>e.type==='turn.failed'||e.type==='error').map(e=>e.error?.message??e.message).filter(Boolean).at(-1);
+  noteUsage(dest,{provider:'codex',home:c.codexHome,thread,effort:c.effort});
   insist(code===0,'GPT image failed or the ChatGPT allowance is used up. No paid fallback. '+(reported||err.slice(-900)));
   insist(/^[0-9a-f-]{20,60}$/i.test(thread??''),'Codex did not report its thread');
   const folder=path.join(env.CODEX_HOME||path.join(os.homedir(),'.codex'),'generated_images',thread),made=fs.existsSync(folder)?fs.readdirSync(folder).filter(n=>/\.png$/i.test(n)):[];

@@ -46,6 +46,9 @@ test('A job that waits for a time lets others pass and starts when it has come',
  q.add({id:'a',lane:'making',episode:'a',after:5000,waiting:'later'});assert.deepEqual(started,[]);assert.ok(q.busy('a'));
  q.add(b);assert.deepEqual(started,['b']);q.ended(b);q.next();assert.deepEqual(started,['b']);now=5000;q.next();assert.deepEqual(started,['b','a']);
 });
+test('With another account nobody waits for the old allowance',()=>{
+ const s=setup();s.queue.add(s.job('a','making','a',{after:Date.now()+1e6}));assert.deepEqual(s.started,[]);s.queue.hurry();assert.deepEqual(s.started,['a']);
+});
 test('Without waiting a taken lane is refused',()=>{const s=setup();s.queue.add(s.job('a'));assert.throws(()=>s.queue.add(s.job('b'),{wait:false}),/Another local job/)});
 test('Each lane has its own lock on disk',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'lanes-'));fs.mkdirSync(path.join(root,'studio'));

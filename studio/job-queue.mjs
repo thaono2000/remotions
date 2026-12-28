@@ -24,6 +24,8 @@ export function jobQueue({launch,occupied,problem,now=Date.now}){
   },
   remove(id){const i=line.findIndex(j=>j.id===id);if(i<0)throw Error('Việc này không còn trong hàng chờ. Có thể nó đã bắt đầu chạy.');return line.splice(i,1)[0]},
   ended(job){if(active[job.lane]===job)active[job.lane]=null},
+  // Another account has its own allowance, so nobody waits for the old one.
+  hurry(){for(const j of line)delete j.after;this.next()},
   // Called when a job ends and once a minute, since memory can become free later.
   next(){
    for(const lane of lanes){

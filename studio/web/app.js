@@ -373,7 +373,7 @@ async function productionBoard(preferred,topic=null,created=null){
  if(pending&&!episodes.some(e=>e.id===pending.episode))episodes.unshift({id:pending.episode,request:{keyword:pending.keyword}});
  if(!episodes.length&&!topic){notice('Chưa có tập nào. Chọn một đề tài để bắt đầu.');return}
  const id=created?.id||[preferred,current?.worker.running&&current.worker.id,pending?.episode,factorySelected].find(x=>episodes.some(e=>e.id===x))||episodes[0]?.id;
- openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,
+ openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,gpt:current?.gpt,accounts:choice=>choice?post('/api/factory/accounts',choice):get('/api/factory/accounts'),
   saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job)},unqueue,load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
   media:(id,path)=>factoryUrl(id,{path}),
   jump:async(d,feedback)=>{

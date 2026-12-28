@@ -216,6 +216,7 @@ body:has(dialog.ask[open]){overflow:hidden}
 .ask dl div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:16px}
 .ask dt{color:var(--muted)}
 .ask dd{margin:0;overflow-wrap:anywhere}
+.ask-field{display:grid;gap:7px;margin:20px 0 0}
 .ask-warning,.ask-error{margin:18px 0 0}
 .ask-error{padding:10px 12px;border:1px solid #7d4640;border-left:3px solid var(--rose);border-radius:6px;background:#3a2222;color:#ffc4b5;font-size:14px;overflow-wrap:anywhere}
 .ask-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}

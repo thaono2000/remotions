@@ -23,6 +23,11 @@ export function codexCatalog(home=codexHome()){
  const own=key=>new RegExp('^\\s*'+key+'\\s*=\\s*["\']([^"\']+)["\']','m').exec(top)?.[1]??null;
  return {models,model:own('model'),effort:own('model_reasoning_effort')};
 }
+// An account that has just been added has no list of its own yet.
+function accountCatalog(c){
+ const own=codexCatalog(c.codexHome);
+ return own.models.length||!c.codexHome?own:{...own,models:codexCatalog().models};
+}
 function gptOptions(prefix,catalog,current,blocked){
  const own=catalog.models.find(m=>m.id===catalog.model),listed=current&&!catalog.models.some(m=>m.id===current)?[{id:current,label:current,efforts:levels,usual:null}]:[];
  const option=(value,label,m)=>({value,label,blocked,group:'GPT qua Codex',efforts:m?.efforts??levels,usual:catalog.effort??m?.usual??null});
@@ -38,7 +43,7 @@ function writer(c,step,catalog){
  return {value,effort:effortOf(c,step),options:[...[...claudeModels,...custom].map(([id,label])=>({value:'claude:'+id,label,blocked:null,group:'Claude',efforts:levels,usual:null})),
   ...gptOptions('codex',catalog,now?.agentProvider==='claude'?null:now?.codexModel,why(c.includedCodexQuota===true,'chưa xác nhận hạn mức'))]};
 }
-export function modelSettings(c,catalog=codexCatalog()){
+export function modelSettings(c,catalog=accountCatalog(c)){
  return {
   research:writer(c,'research',catalog),script:writer(c,'script',catalog),
   artwork:{value:c.imageProvider==='gpt'?'gpt'+(c.gptImageModel?':'+c.gptImageModel:''):c.imageProvider||'comfyui',effort:effortOf(c,'artwork'),options:[
@@ -48,11 +53,11 @@ export function modelSettings(c,catalog=codexCatalog()){
  };
 }
 // Send a model, a level, or both. A level the new model lacks returns to its default.
-function store(root,next){
+export function store(root,next){
  const file=path.join(root,'studio/factory.local.json'),mode=fs.existsSync(file)?fs.statSync(file).mode&0o777:0o600;
  atomic(file,next);fs.chmodSync(file,mode);
 }
-export function saveModelSettings(root,input,catalog=codexCatalog()){
+export function saveModelSettings(root,input,catalog=accountCatalog(localConfig(root))){
  const c=localConfig(root);
  // On unless it was switched off: the other AI answers while an allowance is used up.
  if(typeof input?.backup==='boolean'){const next={...c,aiBackup:input.backup};store(root,next);return modelSettings(next,catalog)}

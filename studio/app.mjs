@@ -17,6 +17,7 @@ import {memoryNeed,memoryProblem,memoryState,heavyJobs} from './v3-memory.mjs';
 import {jobQueue} from './job-queue.mjs';
 import {activeLimits,backAt,clearLimits,limitReached} from './ai-limits.mjs';
 import {modelSettings,saveModelSettings} from './model-settings.mjs';
+import {accountSignIn,gptAccounts,selectAccount} from './gpt-accounts.mjs';
 import {dailyDesk,briefFor} from './daily-news.mjs';
 import {loadVi,viDesk,withStory} from './topic-vi.mjs';
 import {episodeIndex,findOverlap,rememberEpisode} from './topic-overlap.mjs';
@@ -132,7 +133,7 @@ function episodeCard(id){
 }
 function factoryOverview(){
  const c=localConfig(ROOT),workers=factoryWorkers();
- return {episodes:factoryList().map(e=>({...e,...episodeCard(e.id)})),worker:workers[0]??{running:false},workers,models:modelSettings(c),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
+ return {episodes:factoryList().map(e=>({...e,...episodeCard(e.id)})),worker:workers[0]??{running:false},workers,models:modelSettings(c),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn(),gpt:accountNote(),configuration:{includedCodexQuota:c.includedCodexQuota===true,localArtworkConfigured:c.localImageWorkflowAudited===true&&!!c.cutoutWorkflow&&!!c.backgroundWorkflow,localAlignmentConfigured:!!c.whisperModelPath,rightsRecorded:!!c.modelLicenseEvidence&&!!c.existingArtworkLicenseEvidence,gptArtworkRightsRecorded:!!c.gptImageLicenseEvidence},note:'Configuration flags only, actual runtime checked by preparation. No API-key billing fallback.'};
 }
 function mime(file){return {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.wav':'audio/wav','.json':'application/json','.srt':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}[path.extname(file).toLowerCase()]||'application/octet-stream'}
 async function body(req){
@@ -145,6 +146,11 @@ const write=d=>d.request.scriptApproval===true&&!d.scriptReview?.approved?'write
 // Which AI is used up now and when it is back, for the page.
 const limitNote=()=>Object.entries(activeLimits()).map(([ai,x])=>({ai,back:x.back}));
 const backupOn=()=>localConfig(ROOT).aiBackup!==false;
+// Switching is always the user's own click: Studio never changes accounts by itself.
+const useAccount=id=>{const now=selectAccount(ROOT,id);clearLimits();queue.hurry();return now};
+const signIn=accountSignIn({root:ROOT,added:id=>{if(!modelsLocked())useAccount(id)}});
+process.once('exit',()=>signIn.stop());
+const accountNote=()=>({...gptAccounts(localConfig(ROOT)),signIn:signIn.view()});
 const queuedNote=id=>{const job=queue.waiting().find(j=>j.episode===id);return job?{job:job.id,waiting:job.waiting??null}:null};
 // Arguments and callbacks stay here; the jobs themselves are sent to the page.
 const work=new Map();
@@ -229,7 +235,7 @@ const server=http.createServer(async(req,res)=>{
           const running=job.status==='running',waits=job.status==='queued';
           const status={stage:running||waits?'CREATED':'BLOCKED',updatedAt:job.finished||job.started,
             message:waits?'Đang chờ tới lượt viết kịch bản':running?'Đang khởi tạo tập…':'Không thể khởi tạo tập. Xem Nhật ký để biết nguyên nhân.'};
-          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),queued:queuedNote(id),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn()});
+          return json(res,200,{...boardSnapshot({id,status,request:{keyword:job.keyword}},{id,running,startedAt:job.started},job,null),queued:queuedNote(id),models:modelSettings(localConfig(ROOT)),modelsLocked:modelsLocked(),limits:limitNote(),backup:backupOn(),gpt:accountNote()});
         }
         const d=factoryDetail(id);
         insist(d.request.engineVersion===3,'Chỉ hỗ trợ tập Factory V3');
@@ -253,7 +259,7 @@ const server=http.createServer(async(req,res)=>{
           const evidence=path.join(dir,'factory','evidence.json');
           view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);
         }
-        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();view.limits=limitNote();view.backup=backupOn();view.queued=queuedNote(id);
+        view.models=modelSettings(localConfig(ROOT));view.modelsLocked=modelsLocked();view.limits=limitNote();view.backup=backupOn();view.gpt=accountNote();view.queued=queuedNote(id);
         return json(res,200,view);
       }
       if(p==='/niches.js')return sendFile(res,path.join(WEB,'niches.js'),'text/javascript; charset=utf-8');
@@ -271,6 +277,7 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/api/research/daily')return json(res,200,dailyState());
       if(p==='/api/research/vi')return json(res,200,{...vi.state(),titles:loadVi(STUDIO).titles});
       if(p==='/api/research/overlap')return json(res,200,findOverlap({titles:[(url.searchParams.get('title')??'').slice(0,300)]},madeEpisodes()));
+      if(p==='/api/factory/accounts')return json(res,200,{...accountNote(),locked:modelsLocked()});
       if(p==='/api/channel')return json(res,200,ownChannel.state());
       if(p==='/api/breakouts')return json(res,200,breakouts.state());
       if(p==='/api/storage')return json(res,200,storage(ROOT));
@@ -337,6 +344,12 @@ const server=http.createServer(async(req,res)=>{
       return json(res,202,{id:b.id,job:factoryJob(b.id,'Approve script','approve-script',[s.key])});
     }
     // Other ideas from the same facts, or the script again around the chosen ones.
+    if(p==='/api/factory/accounts'){
+      if(b.add!==undefined)signIn.start(b.add);
+      else if(b.cancel===true)signIn.stop();
+      else{insist(!modelsLocked(),'Đang có tác vụ chạy. Đợi xong rồi đổi tài khoản.');useAccount(b.use)}
+      return json(res,200,{...accountNote(),locked:modelsLocked()});
+    }
     if(p==='/api/factory/theories'||p==='/api/factory/rewrite'){
       const d=factoryDetail(b.id),again=p.endsWith('/rewrite');
       insist(d.request.engineVersion===3&&d.scriptReview&&!d.scriptReview.approved&&!d.approved&&!d.review&&!d.output&&d.draftHash===b.draftHash,'Kịch bản đã thay đổi hoặc đã được duyệt. Mở lại trang để xem bản mới.');

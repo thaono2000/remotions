@@ -43,10 +43,18 @@ const aiNames={codex:'ChatGPT',claude:'Claude'};
 function backupRow({backup,limits=[]},locked){
  if(backup===undefined)return '';
  const said=limits.map(x=>aiNames[x.ai]+' hết hạn mức'+(x.back?', có lại lúc '+new Date(x.back).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):'')).join('. ');
- const now=!said?'':said+'. '+(limits.length>1||!backup?'Studio tự chạy tiếp khi có lại.':aiNames[limits[0].ai==='codex'?'claude':'codex']+' đang làm thay.');
- return `<label class="check rb-hint"><input type="checkbox" data-backup ${backup?'checked':''} ${locked?'disabled':''}> Hết hạn mức thì tự chuyển sang AI còn lại (GPT ↔ Claude, mức cao nhất là High). Riêng vẽ hình phải đợi hạn mức có lại.</label>`+(now?'<p class="rb-hint" role="status">'+h(now)+'</p>':'');
+ const now=!said?'':said+'. '+(limits.length>1||!backup?'Studio tự chạy tiếp khi có lại.'+(limits.some(x=>x.ai==='codex')?' Muốn chạy ngay, đổi sang tài khoản GPT khác.':''):aiNames[limits[0].ai==='codex'?'claude':'codex']+' đang làm thay.');
+ return `<label class="check rb-hint"><input type="checkbox" data-backup ${backup?'checked':''} ${locked?'disabled':''}> Hết hạn mức thì để loại AI còn lại làm thay (GPT ↔ Claude, mức cao nhất là High). Riêng vẽ hình phải đợi hạn mức có lại hoặc đổi tài khoản GPT.</label>`+(now?'<p class="rb-hint" role="status">'+h(now)+'</p>':'');
 }
-const modelHint=(locked,more={})=>'<p class="rb-hint">'+(locked?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>'+backupRow(more,locked);
+// The user's own ChatGPT accounts. Only a click changes the one in use.
+function accountRow(gpt,locked){
+ if(!gpt)return '';
+ const s=gpt.signIn,waiting=s?.status==='waiting';
+ const note=waiting?'<p role="status">Đang chờ bạn đăng nhập “'+h(s.name)+'” trên trang của OpenAI. '+(s.url?'<a target="_blank" rel="noopener noreferrer" href="'+h(s.url)+'">Mở lại trang</a> <button type="button" data-do="account-copy">Chép đường dẫn</button> ':'')+'<button type="button" data-do="account-cancel">Hủy</button></p>'
+  :s?.status==='failed'?'<p role="alert">Chưa thêm được “'+h(s.name)+'”: '+h(s.error)+'</p>':s?.status==='done'?'<p role="status">✓ Đã thêm “'+h(s.name)+'”</p>':'';
+ return `<div class="rb-hint rb-accounts"><label>Tài khoản GPT <select data-account aria-label="Tài khoản GPT đang dùng" ${locked?'disabled title="Đang có tác vụ chạy. Đợi xong rồi đổi tài khoản."':''}>${gpt.accounts.map(a=>`<option value="${h(a.id)}" ${a.id===gpt.active?'selected':''}>${h(a.name)}</option>`).join('')}</select></label>${waiting?'':'<button type="button" data-do="account-add">Thêm tài khoản</button>'}${note}</div>`;
+}
+const modelHint=(locked,more={})=>'<p class="rb-hint">'+(locked?'Đang có tác vụ chạy. Đợi xong rồi đổi model.':'Model và mức suy luận chọn ở đây dùng cho mọi tập mới và các bước chưa chạy. Phần đã làm xong được giữ nguyên.')+'</p>'+accountRow(more.gpt,locked)+backupRow(more,locked);
 const statusText={waiting:'Chưa có video',rendering:'Đang xử lý',cache:'Dùng lại',built:'Đã dựng',preview:'Chờ xem',final:'Đã xuất',seen:'Đã xem',fix:'Cần sửa'};
 const flags={done:'Đã xong',idle:'Chưa tới',run:'Đang chạy',hold:'Chờ duyệt',fail:'Bị chặn',stop:'Đã dừng'};
 // A failed step reports a Node stack trace. Say what stopped it in one sentence;
@@ -100,14 +108,14 @@ export function postedVideo(episode,videos=[]){
 // click outside means no. run() works while the box is open, so a refusal is
 // read where the question was asked.
 const signs={bin:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',pen:'M4 20l1-4L16 5l3 3L8 19z M13.5 7.5l3 3'};
-export function askDialog({title,name='',image='',tag=null,rows=[],warning='',yes,no='Giữ lại',busy='Đang xử lý…',icon='bin',run}){
+export function askDialog({title,name='',image='',tag=null,rows=[],warning='',yes,no='Giữ lại',busy='Đang xử lý…',icon='bin',field=null,run}){
  const dialog=document.createElement('dialog');
  dialog.className='ask'+(icon==='bin'?'':' calm');
  dialog.setAttribute('aria-labelledby','ask-title');
  dialog.innerHTML=`<div class="ask-box"><div class="ask-head"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${signs[icon]}"/></svg></span><h2 id="ask-title">${h(title)}</h2></div>
   ${name?`<div class="ask-item">${image?`<div class="thumb"><img alt="" src="${h(image)}"></div>`:''}<div><h3>${h(name)}</h3>${tag?`<span class="tag ${h(tag.key)}">${h(tag.label)}</span>`:''}</div></div>`:''}
   <dl>${rows.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>
-  ${warning?`<p class="ask-warning">${h(warning)}</p>`:''}<p class="ask-error" role="alert" hidden></p>
+  ${field?`<label class="ask-field">${h(field.label)}<input type="text" maxlength="40" placeholder="${h(field.placeholder)}"></label>`:''}${warning?`<p class="ask-warning">${h(warning)}</p>`:''}<p class="ask-error" role="alert" hidden></p>
   <div class="ask-actions"><button type="button" class="ask-no" autofocus>${h(no)}</button><button type="button" class="ask-yes">${h(yes)}</button></div></div>`;
  document.body.append(dialog);
  const q=x=>dialog.querySelector(x),accept=q('.ask-yes'),keep=q('.ask-no'),error=q('.ask-error');
@@ -121,7 +129,7 @@ export function askDialog({title,name='',image='',tag=null,rows=[],warning='',ye
  dialog.onclose=()=>dialog.remove();
  accept.onclick=async()=>{
   error.hidden=true;wait(true);
-  try{await run();wait(false);dialog.close()}
+  try{await run(q('.ask-field input')?.value);wait(false);dialog.close()}
   catch(e){wait(false);error.textContent=e.message;error.hidden=false;keep.focus()}
  };
  dialog.showModal();
@@ -134,7 +142,7 @@ export function overlapNote(list){
  return `<div class="overlap" role="note"><b>${list.some(x=>x.level==='same')?'Trùng với video đã làm':'Đã kể một phần trong video cũ'}</b>${list.map(x=>`<p>${h(x.title)} <small>${madeState[x.state]??''}</small></p>`).join('')}<small>Nên đổi góc kể hoặc chọn chủ đề khác. Bạn vẫn dựng được nếu muốn.</small></div>`;
 }
 
-export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null,resume=null,unqueue=null,backup,limits}){
+export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,start=null,overlap=null,models=null,modelsLocked=false,saveModel=null,resume=null,unqueue=null,backup,limits,gpt=null,accounts=null}){
  const dialog=document.createElement('dialog');
  dialog.className='rb';
  dialog.setAttribute('aria-label','Phòng sản xuất V3');
@@ -153,14 +161,14 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  <div class="rb-inspect"></div><div class="rb-actions"></div></section></div>`;
  const q=sel=>dialog.querySelector(sel),error=q('.rb-error'),pick=q('.rb-top select'),filter=q('.rb-scenes select');
  const warn=m=>{error.hidden=!m;error.textContent=m};
- let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null,resuming='';
+ let data,sceneId='',step=null,tab=0,notes={},storageKey='',timer,revision=0,last='',temporary=false,follow=true,savedStep=null,resuming='',signInTimer;
  function prepare(){
   dialog.classList.add('preparing');
   const vi=topic.vi??{};
   pick.replaceChildren(new Option(vi.title||topic.title||'Tập mới từ Đề tài','new'));
   pick.disabled=true;
   q('.rb-heading').innerHTML='<div class="rb-line"><h3>Quy trình sản xuất</h3><span class="rb-state hold">Chưa bắt đầu</span></div><div class="rb-caption">Studio viết kịch bản rồi dừng để bạn duyệt bản tiếng Việt. Sau đó mới vẽ hình, đọc giọng và dựng video 1080p.</div>';
-  q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked,{backup,limits});
+  q('.rb-graph').innerHTML=steps.map(([name,desc],i)=>`<div class="rb-node idle"><button class="rb-open" disabled><span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${desc}</em><strong>Chưa tới</strong></button>${modelRow(i,models,modelsLocked,savedStep)}</div>`).join('')+modelHint(modelsLocked,{backup,limits,gpt});watchSignIn();
   if(q('.rb-launch'))return;
   const refs=(topic.articles||[]).filter(a=>/^https:\/\//i.test(a.url));
   const text=topic.title.slice(0,300);
@@ -249,7 +257,25 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
     d.preview?'Có bản xem trước':null,d.approved?'Đã duyệt':null,d.final?'Có bản xuất':null][i];
    return `<div class="rb-node ${flag} ${step===i?'selected':''}"><button class="rb-open" data-step="${i}" aria-pressed="${step===i}">
     <span>${icon(i)} <b>${name}</b><small>${no(i)}</small></span><em>${meta||desc}</em><strong>${current<0&&!done?'Chưa xác định':flags[flag]}${flag==='run'&&percent!=null?' · '+percent+'%':''}${since?' · '+h(since):''}</strong></button>${modelRow(i,d.models,d.modelsLocked,savedStep)}</div>`;
-  }).join('')+modelHint(d.modelsLocked,d);
+  }).join('')+modelHint(d.modelsLocked,d);watchSignIn();
+ }
+ // Shows the accounts again without touching the rest of the board.
+ function showAccounts(next){
+  const {locked,...now}=next;
+  // The episode that waited goes on with the new account; its old stop is no news.
+  if(data?.queued&&now.active!==data.gpt?.active)resuming=data.updated;
+  gpt=now;if(data){data.gpt=now;data.modelsLocked=locked}else modelsLocked=locked;
+  const row=q('.rb-accounts');if(row)row.outerHTML=accountRow(now,locked);
+  watchSignIn();
+ }
+ // The sign-in happens in another window, so the board asks how it went.
+ function watchSignIn(){
+  clearTimeout(signInTimer);
+  if((data?.gpt??gpt)?.signIn?.status!=='waiting'||!accounts)return;
+  signInTimer=setTimeout(async()=>{
+   if(!dialog.open)return;
+   try{const next=await accounts();if(!dialog.open)return;showAccounts(next);if(next.signIn?.status!=='waiting'&&data)update()}catch{watchSignIn()}
+  },2000);
  }
  function tiles(){
   const scenes=data.scenes;
@@ -340,7 +366,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
    }
    if(follow&&!sceneId)step=Math.max(0,stageIndex(d));
    if(d.stage==='SCRIPT_READY'&&data?.stage!==d.stage)tab=1; // Open on the script when it is the thing to read.
-   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.models,d.modelsLocked,d.queued,d.backup,d.limits,d.scenes.map(s=>[s.id,s.media])]);
+   const signature=JSON.stringify([d.stage,d.updated,d.active,d.writing,d.review,d.final,d.log,d.error,d.finished,d.progress,d.models,d.modelsLocked,d.queued,d.backup,d.limits,d.gpt,d.scenes.map(s=>[s.id,s.media])]);
    data=d;
    if(last!==signature){last=signature;draw()}
    else if(d.active)q('.rb-heading small').textContent='Thời gian chạy '+clock(Math.max(0,(Date.now()-Date.parse(d.started))/1000))+' · '+d.updated.slice(0,10);
@@ -352,6 +378,16 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   const a=b.dataset.do;
   if(a==='close'){dialog.close();return}
   if(a==='wide'){dialog.classList.toggle('wide');return}
+  if(a==='account-add'){
+   askDialog({title:'Thêm tài khoản GPT',yes:'Mở trang đăng nhập',no:'Thôi',busy:'Đang mở…',icon:'pen',
+    field:{label:'Tên để nhận ra tài khoản này',placeholder:'Ví dụ: GPT thứ hai'},
+    rows:[['Đăng nhập','Trình duyệt mở trang của OpenAI. Bạn đăng nhập ở đó, Studio không thấy và không lưu mật khẩu.'],['Lưu ý','Nếu trang hiện sẵn tài khoản cũ, hãy đăng xuất trước, hoặc bấm “Chép đường dẫn” rồi dán vào cửa sổ ẩn danh.'],['Sau đó','Studio dùng luôn tài khoản mới nếu không có việc nào đang chạy. Tập đang chờ hạn mức sẽ chạy tiếp ngay.']],
+    warning:'Chỉ thêm tài khoản của bạn hoặc tài khoản bạn được phép dùng.',
+    run:async name=>showAccounts(await accounts({add:name}))});
+   return;
+  }
+  if(a==='account-cancel'){b.disabled=true;accounts({cancel:true}).then(showAccounts,err=>{b.disabled=false;warn(err.message)});return}
+  if(a==='account-copy'){navigator.clipboard.writeText((data?.gpt??gpt).signIn.url).then(()=>{b.textContent='✓ Đã chép'},()=>warn('Không chép được. Hãy bấm chuột phải vào “Mở lại trang” rồi chép liên kết.'));return}
   if(!data)return;
   if(a==='resume'){
    b.disabled=true;b.textContent='Đang chạy tiếp…';
@@ -377,6 +413,11 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
   }
  };
  dialog.onchange=async e=>{
+  if(e.target.matches('[data-account]')){
+   const box=e.target,before=(data?.gpt??gpt).active;box.disabled=true;
+   try{showAccounts(await accounts({use:box.value}));warn('');if(data)update()}catch(err){box.value=before;box.disabled=false;warn(err.message)}
+   return;
+  }
   if(e.target.matches('[data-backup]')){
    const box=e.target,on=box.checked;box.disabled=true;
    try{await saveModel({backup:on});backup=on;if(data)data.backup=on;warn('')}catch(err){box.checked=!on;warn(err.message)}
@@ -397,7 +438,7 @@ export function openBoard({episodes,id,load,media,jump,demo=false,topic=null,sta
  dialog.oninput=e=>{if(e.target.matches('.rb-note'))save(data.scenes.find(s=>s.id===sceneId),notes[sceneId]?.flag)};
  pick.onchange=()=>{follow=true;data=null;sceneId='';step=null;tab=0;filter.value='';for(const el of dialog.querySelectorAll('.rb-heading,.rb-graph,.rb-tiles,.rb-total,.rb-inspect,.rb-actions'))el.replaceChildren();update()};
  filter.onchange=()=>{if(data)tiles()};
- dialog.onclose=()=>{clearTimeout(timer);revision++;dialog.remove()};
+ dialog.onclose=()=>{clearTimeout(timer);clearTimeout(signInTimer);revision++;dialog.remove()};
  pick.value=id;
  if(topic)prepare();
  dialog.showModal();

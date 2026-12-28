@@ -14,6 +14,8 @@ export const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 export const digest=fileDigest;
 export function localConfig(root){const p=path.join(root,'studio/factory.local.json');return fs.existsSync(p)?read(p):{}}
 function agentEnv(){const env={...process.env};for(const k of Object.keys(env))if(/(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/i.test(k)||/^AWS_/.test(k))delete env[k];return env}
+// Each ChatGPT account has its own Codex home. Without a choice it is Codex's usual one.
+export const codexEnv=c=>({...agentEnv(),...(c.codexHome&&{CODEX_HOME:c.codexHome})});
 // The editor extension deletes its old folder on update. If the configured
 // binary is gone, use the newest installed version of that same extension.
 export function codexCommand(c){
@@ -25,7 +27,7 @@ export function codexCommand(c){
 }
 export function codexReady(c){
  insist(c.includedCodexQuota===true,'One-time setup: confirm existing ChatGPT Codex allowance, no paid credits, in factory.local.json');
- const cmd=codexCommand(c),env=agentEnv();
+ const cmd=codexCommand(c),env=codexEnv(c);
  const login=spawnSync(cmd,['login','status'],{env,encoding:'utf8',timeout:15000});
  insist(login.status===0&&/logged in using chatgpt/i.test((login.stdout??'')+' '+(login.stderr??'')),'Codex must use existing ChatGPT login, not API key');return cmd;
 }
@@ -132,7 +134,7 @@ function askClaude(prompt,c,trace,requireSearch,images=[]){
  }finally{fs.rmSync(work,{recursive:true,force:true})}
 }
 function askCodex(prompt,c,trace,requireSearch,images=[]){
- const env=agentEnv(),cmd=codexReady(c);
+ const env=codexEnv(c),cmd=codexReady(c);
  const work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-agent-'));
  try{
  const out=path.join(work,'answer.json');
@@ -156,7 +158,7 @@ async function http(c,endpoint,opts={}){const r=await fetch(origin(c)+endpoint,{
 export const imageProvider=c=>{const p=c.imageProvider||'comfyui';insist(['gpt','comfyui'].includes(p),'imageProvider must be gpt or comfyui');return p};
 export function gptImageReady(c){
  insist(typeof c.gptImageLicenseEvidence==='string'&&c.gptImageLicenseEvidence.trim(),'Record the rights basis for GPT artwork in gptImageLicenseEvidence');
- const cmd=codexReady(c),r=spawnSync(cmd,['features','list'],{env:agentEnv(),encoding:'utf8',timeout:15000});
+ const cmd=codexReady(c),r=spawnSync(cmd,['features','list'],{env:codexEnv(c),encoding:'utf8',timeout:15000});
  insist(/^image_generation\s.*\strue\s*$/m.test(r.stdout??''),'This Codex version has no enabled image_generation tool');return cmd;
 }
 const HOUSE_FACE='Channel character design, more important than any skin colour in the subject text: the whole face, ears, neck and hands are plain pure white like paper, with simple black cartoon eyes, eyebrows and mouth and a thick even black outline around the whole figure. No nose shading, no blush, no natural skin tone. Hair and clothes are coloured. Oversized head on a compact body.';
@@ -170,7 +172,7 @@ export function gptImagePrompt(a,reference={}){
 // GPT draws through the Codex login. No API key and no paid fallback. Codex
 // stores the picture under its own home, in a folder named after the thread.
 export async function generateGptImage(config,a,reference,file,dest){
- const c=gptImageConfig(config),cmd=gptImageReady(c),env=agentEnv(),work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-image-'));
+ const c=gptImageConfig(config),cmd=gptImageReady(c),env=codexEnv(c),work=fs.mkdtempSync(path.join(os.tmpdir(),'rs-factory-image-'));
  try{
   const {code,out,err}=await new Promise((done,fail)=>{
    const child=spawn(cmd,['-c','web_search="disabled"','-c','model_provider="openai"',...codexArgs(c),'-a','never','exec','--skip-git-repo-check','--sandbox','read-only','--json','-i',file,'-'],{cwd:work,env,timeout:patience(c,600000)});

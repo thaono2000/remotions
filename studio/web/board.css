@@ -32,6 +32,11 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb .rb-model label{display:flex;flex:1 1 100%;max-width:280px;align-items:center;gap:9px;margin:0;font-size:12px;color:#abc0cf;pointer-events:auto}.rb .rb-model label select{flex:1 1 0}
 .rb .rb-model small{margin:0;opacity:1;font-size:12px}.rb .rb-model small[role=status]{position:absolute;right:0;bottom:calc(100% + 11px);line-height:1;color:var(--mint);white-space:nowrap}
 .rb .rb-hint{grid-column:1/-1;font-size:13px;color:var(--muted);background:#0b151e;width:fit-content}
+.rb .rb-accounts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.rb .rb-accounts label{display:flex;align-items:center;gap:9px;margin:0}
+.rb .rb-accounts select{width:auto;max-width:280px;font-size:13px;padding:6px 10px;color:var(--text);background-color:#0f202c}
+.rb .rb-accounts button{font-size:13px;padding:6px 12px}
+.rb .rb-accounts p{flex-basis:100%;margin:0;color:var(--text)}
 .rb-node span{display:flex;gap:8px;align-items:center;line-height:1.2}
 .rb-node svg{width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;fill:none;flex:none}
 .rb-node b{color:#ecf5fa;font-size:clamp(13px,1vw,17px)}

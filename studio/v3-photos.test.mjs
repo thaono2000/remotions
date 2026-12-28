@@ -53,11 +53,16 @@ test('Photos stay with their words, never stand beside a theory and can be taken
 });
 test('The director shows a photo on its words, large enough, with nothing but its credit',()=>{
  const index=new Map([[photo.id,{credit:creditOf(photo)}]]),groups=(prop={},actions=[{kind:'prop-reveal',prop:'pic',phrase:'port of Example'}])=>[{id:'G01',beats:[{phrase:'',props:[{id:'pic',asset:photo.id,on:'wall',x:.5,y:.4,size:.3,hidden:true,text:{big:'WRONG'},...prop}],motion:{actions}}]}];
- const good=settlePhotos(groups(),[photo],index);assert.deepEqual(good.bad,[]);assert.deepEqual(good.groups[0].beats[0].props[0].text.lines,['Port of Example','Photo: Ann Other, CC BY 4.0']);
+ const good=settlePhotos(groups(),[photo],index);assert.deepEqual(good.bad,[]);assert.deepEqual(good.groups[0].beats[0].props[0].text.lines,['Port of Example','Ann Other, CC BY 4.0']);
  assert.deepEqual(settlePhotos(good.groups,[photo],index),good,'settling twice changes nothing');
  for(const [prop,actions,why] of [[{size:.1},undefined,/at least/],[{heldBy:'maya'},undefined,/nobody holds/],[{},[{kind:'prop-reveal',prop:'pic',phrase:'closed'}],/on the words/],[{},[{kind:'prop-reveal',prop:'pic',phrase:'port of'},{kind:'tag',prop:'pic',text:'X'}],/not tag/]])assert.match(settlePhotos(groups(prop,actions),[photo],index).bad.join(),why);
  assert.match(settlePhotos([{id:'G01',beats:[{phrase:'',motion:{actions:[]}}]}],[photo],index).bad.join(),/Show the photo/);
- assert.equal(creditOf({...photo,author:'an unknown author',license:'CC0 1.0'}).lines[1],'CC0 1.0');assert.deepEqual(creditOf(photo).lines,['Port of Example','Photo: Ann Other, CC BY 4.0']);assert.equal(creditOf({name:'X',author:'A very long name of an archive',license:'Public domain'}).lines[1],'Public domain, see description');
+ assert.equal(creditOf({...photo,author:'an unknown author',license:'CC0 1.0'}).lines[1],'CC0 1.0');assert.deepEqual(creditOf(photo).lines,['Port of Example','Ann Other, CC BY 4.0']);
+ // Every line has to pass the check of the stage, also one printed by an earlier version.
+ for(const [author,license,line] of [['A very long name of an archive','Public domain','Credit: see description'],['A very long name of an archive','CC BY 2.0','CC BY 2.0, see description'],['Daniel Torok','Public domain','Photo: Daniel Torok'],['Bernt Rostad','CC BY 2.0','Bernt Rostad, CC BY 2.0'],['an unknown author','CC0 1.0','CC0 1.0']]){
+  assert.equal(creditOf({name:'X',author,license}).lines[1],line);assert(line.length<=26);
+  const old=new Map([[photo.id,{license:license+' · '+author+' · https://example.org',credit:{lines:['X','Photo: '+author+', '+license],tone:'dark'}}]]);assert.equal(settlePhotos(groups(),[photo],old).groups[0].beats[0].props[0].text.lines[1],line);
+ }
  assert.match(publicDescription({description:'Text',script:{}},[photo]),/Photos:\n- Port of Example: Port, by Ann Other, CC BY 4\.0/);assert.equal(publicDescription({description:'Text',script:{}}),'Text');
 });
 test('The search makes prints, credits them and lets the AI refuse every picture',async()=>{

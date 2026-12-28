@@ -234,6 +234,39 @@ export function tagBox(s){
  const w=t.size*(Math.max(...t.rows.map(r=>wide(r)+r.length*.03))+.9),h=t.size*(t.rows.length*1.05+.44),half=(w*Math.cos(turn)+h*Math.sin(turn))/2,tall=(w*Math.sin(turn)+h*Math.cos(turn))/2;
  return {left:x-half,right:x+half,top:y-tall,bottom:y+tall};
 }
+// Where the letters of a drawing stand, as WritingView sets them, measured like
+// the stamp from the middle of the lower edge.
+function lettersBox({text:t,area:a}){
+ if(!t||!a)return null;
+ const long=(rows,size)=>Math.max(0,...(rows??[]).map(r=>wide(r)*size)),more=t.bigRows?1.2:1;
+ const width=Math.min(a.width,Math.max(long(t.headingRows,t.size),long(t.bigRows,t.size*1.7),...(t.lines??[]).map(l=>long(l.rows,t.size*more)+(l.mark?1.3*t.size*more:0))));
+ const left=t.bigRows?a.x+(a.width-width)/2:a.x,top=t.bigRows?a.y+(a.height-t.height)/2:a.y;
+ return {left,right:left+width,top,bottom:top+t.height};
+}
+// A stamp belongs beside the words of its object, not on them. Words may also be
+// written after it was put on, so everything it meets until it goes counts. It
+// moves to the free part of the object, a little smaller where that is tight.
+export function clearStamps(out,actions){
+ out.props.forEach((p,i)=>{
+  const mine=actions.filter(a=>a.prop===i&&['tag','prop-look'].includes(a.kind)),stamps=mine.filter(a=>a.kind==='tag');
+  for(const [holder,at] of [[p,0],...stamps.map(a=>[a,a.at])]){
+   if(!holder.tag)continue;
+   const end=stamps.find(a=>a!==holder&&a.at>=at&&(holder===p||mine.indexOf(a)>mine.indexOf(holder)))?.at??out.duration;
+   const looks=mine.filter(a=>a.kind==='prop-look').reduce((list,a)=>a.at<=at?[a.to]:a.at<end?[...list,a.to]:list,[p.look]),words=looks.map(lettersBox).filter(Boolean);
+   if(!words.length)continue;
+   const boxOf=tag=>tagBox({tag,x:0,y:0,angle:0}),covered=tag=>Math.max(...words.map(w=>shared(boxOf(tag),w)/area(w))),first=holder.tag;
+   if(covered(first)<.03)continue;
+   const broad=Math.min(...looks.map(l=>l.seen.width)),tall=Math.min(...looks.map(l=>l.seen.height)),under=Math.max(...words.map(w=>w.bottom)),over=Math.min(...words.map(w=>w.top)),tries=[first];
+   for(const k of [1,.85,.7]){
+    const size=round(Math.max(28,first.size*k)),half=(boxOf({...first,size,x:0,y:0}).bottom);
+    for(const y of [Math.max(under+half,Math.min(-half*.6,under/2)),-half*.6,(over-tall)/2,Math.min(over-half,-tall+half*.6),-tall+half*.2])for(const x of [0,broad*.12,-broad*.12])tries.push({...first,size,...rounded({x,y})});
+   }
+   const fits=tag=>{holder.tag=tag;return !stageProblems(out,actions).some(x=>x.includes('the tag on '+p.id+' '))},had=fits(first);
+   const best=tries.map((tag,n)=>({tag,n,cost:covered(tag)})).sort((a,b)=>(a.cost<.03?0:a.cost)-(b.cost<.03?0:b.cost)||a.n-b.n);
+   holder.tag=best.find(x=>x.tag===first||!had||fits(x.tag)).tag;
+  }
+ });
+}
 const bodyBox=s=>{const b=actorBox(s);return {left:b.visibleLeft,right:b.visibleRight,top:b.visibleTop,bottom:b.visibleBottom}};
 // The heads of this style are large: about the upper third of the figure.
 const faceBox=b=>({left:b.left+(b.right-b.left)*.15,right:b.right-(b.right-b.left)*.15,top:b.top,bottom:b.top+(b.bottom-b.top)*.34});

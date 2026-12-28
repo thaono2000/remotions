@@ -186,6 +186,17 @@ test('what is hidden, covers a face or crowds is named with its time',()=>{
  wrong({props:[{id:'box',asset:'box',on:'floor',y:.95,x:.25,size:.45}]},/box covers the face of nora/);
  wrong({props:[{id:'box',asset:'box',on:'table',x:.5,size:.12},{id:'form',asset:'form',on:'table',x:.52,size:.12}]},/cover each other/);
 });
+test('a stamp keeps off the words of its object, also off those written later',()=>{
+ const sheet=(text,actions)=>only(compile(base(actions,{props:[{id:'form',asset:'form',on:'table',x:.5,size:.24,text}]})));
+ const inked=(b,f)=>{const [p]=shows(b,f).props,{text:t,area:a}=p.looks.at(-1).look,top=p.y+a.y;return {top,bottom:top+t.height}};
+ const stamped=lively.map(a=>a.kind==='tag'?{...a,prop:'form'}:a),grown=stamped.map(a=>a.kind==='title'?{kind:'prop-look',prop:'form',text:{heading:'BOX',lines:['Nora']},phrase:'Now Nora',seconds:.3}:a);
+ for(const b of [sheet({heading:'BOX'},stamped),sheet({heading:'BOX'},grown)]){
+  const tag=b.motion.actions.find(a=>a.tag),last=b.motion.actions.find(a=>a.kind==='tag'&&!a.tag),f=last.at-1,at=tagBox(shows(b,f).props[0]),ink=inked(b,f);
+  assert.ok(tag&&(at.top>=ink.bottom-2||at.bottom<=ink.top+2),JSON.stringify({at,ink}));
+ }
+ // Without words it stays where it always was.
+ assert.deepEqual(only(compile(base(lively))).motion.actions.filter(a=>a.tag).length,1);
+});
 test('four seconds without a change are too long on a stage, and panels stay outside',()=>{
  assert.throws(()=>compile(base(lively.slice(0,1))),/Static gap over 4s/);
  assert.throws(()=>compile(base([...lively,{kind:'card',text:'x',sourceId:'S1',phrase:'Now Nora',seconds:.4}])),/card does not belong on a stage/);

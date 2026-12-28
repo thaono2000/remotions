@@ -1,7 +1,7 @@
 import {insist,resolveAsset} from './core.mjs';
 import {tokens} from './factory-core.mjs';
 import {actorState,actorBox,propState,cameraState,handPoint,panelSize} from '../packages/example/src/studio-v3/motion.mjs';
-import {openStage,stageKinds,stageProblems,holdProblems,fitCamera} from './v3-stage.mjs';
+import {openStage,stageKinds,stageProblems,holdProblems,fitCamera,clearStamps} from './v3-stage.mjs';
 export const TEMPLATES=['signature','dialogue','reaction','news','data','map','timeline','analogy','conflict','movement','explain','flow','stage'];
 export const panelKinds=['card','data-bars','timeline-steps','flow-map'];
 const semantic=new Set(['enter','exit','walk','pose','prop-reveal','prop-transfer','interaction','map-reveal','headline',...panelKinds,...stageKinds]);
@@ -252,7 +252,7 @@ export function compileMotion(plan,board,words,index,anchors,sourceIds=[],{openi
    stage.settle();
    const wrong=[...failed,...stage.wrong,...holdProblems(out,actions)],gap=maxGap([0,...changes,n].sort((x,y)=>x-y));
    // Where a hand is missing, nothing can be placed yet.
-   if(!holdProblems(out,actions).length){fitCamera(out,actions);wrong.push(...stageProblems(out,actions,stage.bad))}
+   if(!holdProblems(out,actions).length){clearStamps(out,actions);fitCamera(out,actions);wrong.push(...stageProblems(out,actions,stage.bad))}
    if(wrong.length&&gap>126)wrong.push('Nothing changes for '+(gap/30).toFixed(1)+' seconds; 4 are the limit');
    insist(!wrong.length,wrong.join('; '));
   }

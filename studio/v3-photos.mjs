@@ -50,6 +50,8 @@ export const photoCredits=photos=>photos.map(p=>'- '+p.subject+': '+p.title+', b
 // A tall print is as large as a wide one at a smaller width.
 const leastOf=p=>p.tall?.15:.2;
 export const photoRules=photos=>'REAL PHOTOS. These objects are prints of real photographs: '+JSON.stringify(photos.map(({tall,opens,...p})=>({...p,least:leastOf({tall})})))+'. Show each one in its group, once: it starts hidden and a "prop-reveal" shows it on a word of its quote, or a beat that starts with the quote shows it at once. It hangs on a wall or stands on a surface, as large as its place allows and at least as wide as its "least", beside the people and never behind or in front of anybody. It stays 2 to 4 seconds, longer if nothing replaces it, and somebody looks at it or points at it. Its name and credit are printed by themselves: give it no text and no tag, do not write its name on another object, never move it into a hand, and do not turn it into another picture.';
+// Prints made before the credit was kept to one line carry a longer one.
+const printed=({credit,license})=>{const [terms,author]=(license??'').split(' · ');return author?creditOf({name:credit.lines[0],author,license:terms}):credit};
 // Puts the credit on every print and says what is wrong with its place.
 export function settlePhotos(groups,photos,index){
  const wanted=new Map(photos.map(p=>[p.id,p])),shown=new Set(),bad=[];
@@ -66,7 +68,7 @@ export function settlePhotos(groups,photos,index){
    if(p.heldBy)bad.push('The photo '+p.asset+' hangs on a wall or stands on a surface, nobody holds it');
    if(p.hidden?b.motion.actions.some(a=>a.kind==='prop-reveal'&&a.prop===p.id&&near(a.phrase)):near(b.phrase)||!b.phrase&&photo.opens)shown.add(p.asset);
   }
-  return own.size?{...b,props:b.props.map(p=>{if(!own.has(p.id))return p;const {tag,ghost,...rest}=p;return {...rest,text:index.get(p.asset).credit}})}:b;
+  return own.size?{...b,props:b.props.map(p=>{if(!own.has(p.id))return p;const {tag,ghost,...rest}=p;return {...rest,text:printed(index.get(p.asset))}})}:b;
  })}));
  for(const p of photos)if(!shown.has(p.id))bad.push('Show the photo '+p.id+' in '+p.group+' on the words "'+p.quote+'"');
  return {groups:next,bad:[...new Set(bad)]};
@@ -182,10 +184,11 @@ export function makePrint(from,to){
  return {width:W,height:H,print:{box:{left:OUT,top:OUT,right:W-OUT,bottom:H-OUT},area:{x0:f(at+EDGE,W),y0:f(at+EDGE+h+16,H),x1:f(W-at-EDGE,W),y1:f(H-at-12,H)}}};
 }
 const NOBODY='an unknown author';
-const short=(s,max)=>s.length<=max?s:null;
 // What stands below the photo: what it is, then who made it. A long name is
 // given in full in the description.
-export const creditOf=({name,author,license})=>({lines:[name,author===NOBODY?license:short('Photo: '+author,24)?'Photo: '+author+', '+license:license+', see description'],tone:'dark'});
+// The credit has the 26 characters of any line on an object (v3-stage.mjs). What
+// does not fit stands in full in the description of the video.
+export const creditOf=({name,author,license})=>({lines:[name,(author===NOBODY?[license]:['Photo: '+author+', '+license,author+', '+license,'Photo: '+author,license+', see description']).find(s=>s.length<=26)??'Credit: see description'],tone:'dark'});
 
 // ---- The search
 

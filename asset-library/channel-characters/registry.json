@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-10T07:17:07.455Z",
+  "assets": [
+    {
+      "id": "channel_news_host_idle_v2",
+      "path": "asset-library/channel-characters/news-host/idle.png",
+      "width": 1122,
+      "height": 1402,
+      "alpha": true,
+      "sha256": "9daecf1036be1dc719e564c56d6e7a45aecfa1603b028353e8a052b727d48e5e",
+      "category": "character-cutout",
+      "styleFamily": "M-meme-cutout",
+      "identity": "news-host",
+      "pose": "idle",
+      "mapId": null,
+      "alignment": {
+        "offsetX": 0,
+        "offsetY": 0
+      },
+      "status": "approved",
+      "license": "OpenAI Terms of Use: output generated for the user; output ownership is subject to applicable law and the Terms, https://openai.com/policies/terms-of-use/.",
+      "evidence": "The user approved Host idle V2 as the canonical EP002 Host and approved the reviewed six-pose Host pack for registration and reusable channel use.",
+      "provenance": {
+        "source": "OpenAI ImageGen; exact approved Host idle V2 artwork. Source bytes were copied unchanged for registration; Britain artwork is style-only.",
+        "referenceId": "british_wwi_officer_meme_character",
+        "board": {
+          "path": "studio/projects/EP002/review/host-pose-review-v2.png",
+          "sha256": "5da3bc918a4aff38bde3456a03a2ea6753c4035441fcfeb631bbfb54e58cba62"
+        },
+        "report": {
+          "path": "studio/projects/EP002/review/host-registration-audit-v2.md",
+          "sha256": "85fa1f377d3ab4bd36621e512fba235a61d06f1083e68810c1a58ca8387d7e57"
+        }
+      },
+      "channelIdentity": "news-host"
+    },
+    {
+      "id": "channel_news_host_talk_v2",
+      "path": "asset-library/channel-characters/news-host/talk.png",
+      "width": 1122,
+      "height": 1402,
+      "alpha": true,
+      "sha256": "12e616f4903cef5bfe68605636c0121d1c43a8a77e4b014a0703d4db326df363",
+      "category": "character-cutout",
+      "styleFamily": "M-meme-cutout",
+      "identity": "news-host",
+      "pose": "talk",
+      "mapId": null,
+      "alignment": {
+        "offsetX": 0.75,
+        "offsetY": -1
+      },
+      "status": "approved",
+      "license": "OpenAI Terms of Use: output generated for the user; output ownership is subject to applicable law and the Terms, https://openai.com/policies/terms-of-use/.",
+      "evidence": "The user approved Host idle V2 as the canonical EP002 Host and approved the reviewed six-pose Host pack for registration and reusable channel use.",
+      "provenance": {
+        "source": "OpenAI ImageGen; generated with the exact approved Host idle V2 as identity anchor. No redesign.",
+        "referenceId": "host-news-idle",
+        "board": {
+          "path": "studio/projects/EP002/review/host-pose-review-v2.png",
+          "sha256": "5da3bc918a4aff38bde3456a03a2ea6753c4035441fcfeb631bbfb54e58cba62"
+        },
+        "report": {
+          "path": "studio/projects/EP002/review/host-registration-audit-v2.md",
+          "sha256": "85fa1f377d3ab4bd36621e512fba235a61d06f1083e68810c1a58ca8387d7e57"
+        }
+      },
+      "channelIdentity": "news-host"
+    },
+    {
+      "id": "channel_news_host_surprised_v2",
+      "path": "asset-library/channel-characters/news-host/surprised.png",
+      "width": 1122,
+      "height": 1402,
+      "alpha": true,
+      "sha256": "341f3eba69e028400e0e8b754df36bc8aecb17e1b460349345448f10a05e8475",
+      "category": "character-cutout",
+      "styleFamily": "M-meme-cutout",
+      "identity": "news-host",
+      "pose": "surprised",
+      "mapId": null,
+      "alignment": {
+        "offsetX": 0,
+        "offsetY": 0
+      },
+      "status": "approved",
+      "license": "OpenAI Terms of Use: output generated for the user; output ownership is subject to applicable law and the Terms, https://openai.com/policies/terms-of-use/.",
+      "evidence": "The user approved Host idle V2 as the canonical EP002 Host and approved the reviewed six-pose Host pack for registration and reusable channel use.",
+      "provenance": {
+        "source": "OpenAI ImageGen; generated with the exact approved Host idle V2 as identity anchor. No redesign.",
+        "referenceId": "host-news-idle",
+        "board": {
+          "path": "studio/projects/EP002/review/host-pose-review-v2.png",
+          "sha256": "5da3bc918a4aff38bde3456a03a2ea6753c4035441fcfeb631bbfb54e58cba62"
+        },
+        "report": {
+          "path": "studio/projects/EP002/review/host-registration-audit-v2.md",
+          "sha256": "85fa1f377d3ab4bd36621e512fba235a61d06f1083e68810c1a58ca8387d7e57"
+        }
+      },
+      "channelIdentity": "news-host"
+    },
+    {
+      "id": "channel_news_host_point_v2",
+      "path": "asset-library/channel-characters/news-host/point.png",
+      "width": 1122,
+      "height": 1402,
+      "alpha": true,
+      "sha256": "77679355299fbf76ed27a27db2d96cba6db1c661a1aed65caf43e3e8b0ce7c8c",
+      "category": "character-cutout",
+      "styleFamily": "M-meme-cutout",
+      "identity": "news-host",
+      "pose": "point",
+      "mapId": null,
+      "alignment": {
+        "offsetX": 39.75,
+        "offsetY": 0
+      },
+      "status": "approved",
+      "license": "OpenAI Terms of Use: output generated for the user; output ownership is subject to applicable law and the Terms, https://openai.com/policies/terms-of-use/.",
+      "evidence": "The user approved Host idle V2 as the canonical EP002 Host and approved the reviewed six-pose Host pack for registration and reusable channel use.",
+      "provenance": {
+        "source": "OpenAI ImageGen; generated with the exact approved Host idle V2 as identity anchor. Measured runtime offset preserves face and ground alignment.",
+        "referenceId": "host-news-idle",
+        "board": {
+          "path": "studio/projects/EP002/review/host-pose-review-v2.png",
+          "sha256": "5da3bc918a4aff38bde3456a03a2ea6753c4035441fcfeb631bbfb54e58cba62"
+        },
+        "report": {
+          "path": "studio/projects/EP002/review/host-registration-audit-v2.md",
+          "sha256": "85fa1f377d3ab4bd36621e512fba235a61d06f1083e68810c1a58ca8387d7e57"
+        }
+      },
+      "channelIdentity": "news-host"
+    },
+    {
+      "id": "channel_news_host_explain_open_hand_v2",
+      "path": "asset-library/channel-characters/news-host/explain_open_hand.png",
+      "width": 1122,
+      "height": 1402,
+      "alpha": true,
+      "sha256": "1be52a0c41dfc21ff802535131433ee47d1f811ab39c0dde9ff05e9cdccdb441",
+      "category": "character-cutout",
+      "styleFamily": "M-meme-cutout",
+      "identity": "news-host",
+      "pose": "explain-open-hand",
+      "mapId": null,
+      "alignment": {
+        "offsetX": 20.75,
+        "offsetY": 0
+      },
+      "status": "approved",
+      "license": "OpenAI Terms of Use: output generated for the user; output ownership is subject to applicable law and the Terms, https://openai.com/policies/terms-of-use/.",
+      "evidence": "The user approved Host idle V2 as the canonical EP002 Host and approved the reviewed six-pose Host pack for registration and reusable channel use.",
+      "provenance": {
+        "source": "OpenAI ImageGen; generated with the exact approved Host idle V2 as identity anchor. Measured runtime offset preserves face and ground alignment.",
+        "referenceId": "host-news-idle",
+        "board": {
+          "path": "studio/projects/EP002/review/host-pose-review-v2.png",
+          "sha256": "5da3bc918a4aff38bde3456a03a2ea6753c4035441fcfeb631bbfb54e58cba62"
+        },
+        "report": {
+          "path": "studio/projects/EP002/review/host-registration-audit-v2.md",
+          "sha256": "85fa1f377d3ab4bd36621e512fba235a61d06f1083e68810c1a58ca8387d7e57"
+        }
+      },
+      "channelIdentity": "news-host"
+    },
+    {
+      "id": "channel_news_host_skeptical_v2",
+      "path": "asset-library/channel-characters/news-host/skeptical.png",
+      "width": 1122,
+      "height": 1402,
+      "alpha": true,
+      "sha256": "cee182317a8f420ca2ae731f4697ccf17da4d16a2c79e2ecc8710ad473727aca",
+      "category": "character-cutout",
+      "styleFamily": "M-meme-cutout",
+      "identity": "news-host",
+      "pose": "skeptical",
+      "mapId": null,
+      "alignment": {
+        "offsetX": 0.25,
+        "offsetY": 0
+      },
+      "status": "approved",
+      "license": "OpenAI Terms of Use: output generated for the user; output ownership is subject to applicable law and the Terms, https://openai.com/policies/terms-of-use/.",
+      "evidence": "The user approved Host idle V2 as the canonical EP002 Host and approved the reviewed six-pose Host pack for registration and reusable channel use.",
+      "provenance": {
+        "source": "OpenAI ImageGen; generated with the exact approved Host idle V2 as identity anchor. No redesign.",
+        "referenceId": "host-news-idle",
+        "board": {
+          "path": "studio/projects/EP002/review/host-pose-review-v2.png",
+          "sha256": "5da3bc918a4aff38bde3456a03a2ea6753c4035441fcfeb631bbfb54e58cba62"
+        },
+        "report": {
+          "path": "studio/projects/EP002/review/host-registration-audit-v2.md",
+          "sha256": "85fa1f377d3ab4bd36621e512fba235a61d06f1083e68810c1a58ca8387d7e57"
+        }
+      },
+      "channelIdentity": "news-host"
+    }
+  ]
+}

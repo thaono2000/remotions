@@ -26,8 +26,9 @@ function leftovers(dir){
  }
  return found;
 }
+const freeSpace=root=>{try{const d=fs.statfsSync(root);return d.bavail*d.bsize}catch{return null}};
 export function storage(root){
- return {episodes:Object.fromEntries(episodes(root).map(id=>{const dir=path.join(projects(root),id);return [id,{bytes:size(dir),leftover:leftovers(dir).reduce((n,p)=>n+fs.statSync(p).size,0)}]}))};
+ return {free:freeSpace(root),episodes:Object.fromEntries(episodes(root).map(id=>{const dir=path.join(projects(root),id);return [id,{bytes:size(dir),leftover:leftovers(dir).reduce((n,p)=>n+fs.statSync(p).size,0)}]}))};
 }
 export function cleanLeftovers(root){
  let bytes=0,files=0;

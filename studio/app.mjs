@@ -135,7 +135,7 @@ const workerOf=(id,list=factoryWorkers())=>list.find(w=>w.id===id)??{running:fal
 function episodeCard(id){
  const dir=path.join(PROJECTS,id,'factory'),has=n=>fs.existsSync(path.join(dir,n)),load=n=>{try{return read(path.join(dir,n))}catch{return null}};
  const review=load('review.json');
- return {title:load('draft.json')?.title??null,seconds:review?.seconds??null,thumbnail:review?.media?.find(m=>m.path.endsWith('/factory-publish/THUMBNAIL.png'))?.path??null,approved:has('approval.json')};
+ return {title:load('draft.json')?.title??null,seconds:review?.seconds??null,thumbnail:review?.media?.find(m=>m.path.endsWith('/factory-publish/THUMBNAIL.png'))?.path??null,approved:has('approval.json'),lastStage:readTimings(dir).at(-1)?.stages?.at(-1)?.name??null};
 }
 function factoryOverview(){
  const c=localConfig(ROOT),workers=factoryWorkers();

@@ -1,9 +1,9 @@
 body:has(dialog.rb[open]){overflow:hidden}
 .rb{--mint:var(--green);
- margin:0;padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:var(--bg);color:var(--text);color-scheme:dark;font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+ margin:0;padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif}
 .rb[open]{display:flex;flex-direction:column}.rb::backdrop{background:var(--bg)}
 .rb *{box-sizing:border-box;min-width:0}.rb :is(button,select,textarea){font:inherit;color:inherit;background-color:var(--panel2);border:1px solid var(--control);border-radius:8px;padding:8px 12px;cursor:pointer;width:auto;margin:0}
-.rb button:disabled{opacity:.38;cursor:default}.rb button:hover:not(:disabled),.rb select:hover{border-color:var(--accent);background-color:var(--line)}
+.rb button:disabled{opacity:.38;cursor:default}.rb button:hover:not(:disabled),.rb select:hover{border-color:var(--faint);background-color:var(--surface)}
 .rb button:focus-visible,.rb select:focus-visible,.rb textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rb h2,.rb h3,.rb p{margin:0;color:inherit}.rb h2{font-size:clamp(19px,1.55vw,27px);line-height:1.25;margin:12px 0 16px}
 .rb h3{font-size:17px;font-weight:700;letter-spacing:-.3px}.rb small,.rb-total,.rb-caption{font-size:13px;color:var(--muted)}
@@ -34,9 +34,9 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb-usage{display:grid;gap:8px;margin:12px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface);font-size:13px}
 .rb-usage.rb-usage p{margin:0;color:var(--text)}.rb-new-usage{grid-column:1/-1}.rb-new-usage:empty{display:none}
 .rb-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 22px}
-.rb-meter{display:grid;gap:5px}.rb-meter progress{width:100%;height:7px;accent-color:var(--green)}
-.rb-meter.near progress{accent-color:var(--gold)}.rb-meter.near b{color:var(--gold)}.rb-meter.low progress{accent-color:var(--rose)}.rb-meter.low b{color:var(--rose)}
-.rb-usage.rb-usage .rb-alert{padding:9px 11px;border:1px solid var(--warn-line);border-left:3px solid var(--gold);border-radius:6px;background:var(--warn);color:#f6e3bf}
+.rb-meter{display:grid;gap:5px}.rb-meter progress{height:7px}
+.rb-meter.near progress{--fill:var(--warning)}.rb-meter.near b{color:var(--gold)}.rb-meter.low progress{--fill:var(--danger)}.rb-meter.low b{color:var(--rose)}
+.rb-usage.rb-usage .rb-alert{padding:9px 11px;border:1px solid var(--warn-line);border-left:3px solid var(--gold);border-radius:6px;background:var(--warn);color:var(--gold)}
 .rb .rb-accounts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .rb .rb-accounts label{display:flex;align-items:center;gap:9px;margin:0}
 .rb .rb-accounts select{width:auto;max-width:280px;font-size:13px;padding:6px 10px;color:var(--text);background-color:var(--panel2)}
@@ -56,7 +56,7 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb .rb-node.run{border-color:var(--accent);background:var(--tint)}
 .rb .rb-node.selected{box-shadow:0 0 0 2px var(--accent)}
 .rb-node:nth-child(4){grid-area:2/3}.rb-node:nth-child(5){grid-area:2/2}.rb-node:nth-child(6){grid-area:2/1}
-.rb-node:not(:nth-child(9)):after{position:absolute;content:"";width:clamp(16px,1.9vw,42px);height:10px;left:calc(100% + 3px);top:calc(50% - 5px);background:#7d838a;clip-path:polygon(0 42%,70% 42%,70% 0,100% 50%,70% 100%,70% 58%,0 58%)}
+.rb-node:not(:nth-child(9)):after{position:absolute;content:"";width:clamp(16px,1.9vw,42px);height:10px;left:calc(100% + 3px);top:calc(50% - 5px);background:var(--control);clip-path:polygon(0 42%,70% 42%,70% 0,100% 50%,70% 100%,70% 58%,0 58%)}
 .rb-node:is(:nth-child(4),:nth-child(5)):after{left:auto;right:calc(100% + 3px);transform:rotate(180deg)}
 .rb-node:is(:nth-child(3),:nth-child(6)):after{width:17px;top:calc(100% + 6px);left:calc(50% - 8px);transform:rotate(90deg)}
 .rb-state{padding:5px 9px;background:var(--surface);border-radius:14px}
@@ -64,11 +64,11 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb .rb-tile{aspect-ratio:1.58;position:relative;overflow:hidden;padding:0;border-radius:8px;background:var(--surface)}
 .rb-tile img{width:100%;height:100%;object-fit:cover;display:block}.rb-tile span{color:var(--muted);font-weight:600}
 .rb .rb-tile.selected{outline:3px solid var(--accent);outline-offset:2px}
-.rb-tile b,.rb-tile small{position:absolute;left:5px;background:#0a0b0ce6;padding:2px 5px;border-radius:4px;font-size:12px;font-weight:650}
-.rb-tile b{top:5px;color:var(--text)}.rb-tile small{bottom:5px;left:auto;right:5px;color:inherit}
+.rb-tile b,.rb-tile small{position:absolute;left:5px;background:#0a0b0ce6;color:#fff;padding:2px 5px;border-radius:4px;font-size:12px;font-weight:650}
+.rb-tile b{top:5px}.rb-tile small{bottom:5px;left:auto;right:5px}
 .rb-tabs,.rb-actions{padding:13px 18px;border-bottom:1px solid var(--line);gap:5px;flex-wrap:wrap}
 .rb-tabs button{background:transparent;border-color:transparent;color:var(--muted);font-weight:600}
-.rb-tabs button[aria-pressed=true]{background:var(--tint);border-color:#5275a8;color:var(--accent-strong)}
+.rb-tabs button[aria-pressed=true]{background:var(--tint);border-color:var(--tint-line);color:var(--accent-text)}
 .rb-tabs button:last-child{margin-left:auto;font-size:21px;padding:0 5px}
 .rb-inspect{padding:clamp(16px,1.6vw,32px);flex:1;overflow:auto;overflow-wrap:anywhere}
 .rb-inspect .rb-line button{font-size:19px;line-height:1;padding:4px 10px}
@@ -84,8 +84,8 @@ body:has(dialog.rb[open]){overflow:hidden}
 .rb-actions{border-top:1px solid var(--line);border-bottom:none;justify-content:flex-end;gap:10px;background:var(--panel)}
 .rb .rb-gold,.rb .rb-gold:hover:not(:disabled){color:var(--on-accent);background:var(--accent);font-weight:700;border-color:var(--accent)}
 .rb .rb-gold:hover:not(:disabled){background:var(--accent-strong)}
-.rb .rb-goto{display:block;margin-top:10px;text-align:left;width:100%;color:var(--accent)}.rb pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 monospace}
-.rb a{color:var(--text)}.rb a:hover{color:var(--accent)}.rb-error{color:#ffd3cf;background:var(--bad);border-bottom:1px solid var(--bad-line);padding:10px 16px;max-height:16vh;overflow:auto;overflow-wrap:anywhere}
+.rb .rb-goto{display:block;margin-top:10px;text-align:left;width:100%;color:var(--accent-text)}.rb pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 monospace}
+.rb a{color:var(--text)}.rb a:hover{color:var(--accent-text)}.rb-error{color:var(--rose);background:var(--bad);border-bottom:1px solid var(--bad-line);padding:10px 16px;max-height:16vh;overflow:auto;overflow-wrap:anywhere}
 .rb-empty{grid-column:1/-1;padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px}
 @media(max-width:1250px){.rb-tiles{grid-template-columns:repeat(4,1fr)}.rb-flow,.rb-scenes{padding:16px}.rb-tabs button{padding:7px}.rb-node span{gap:5px}.rb-node small{display:none}}
 @media(max-width:920px){
@@ -98,8 +98,8 @@ body:has(dialog.rb[open]){overflow:hidden}
 }
 @media(max-width:560px){.rb-tiles{grid-template-columns:repeat(3,1fr)}.rb-top b{font-size:15px}.rb-heading small{margin:0}.rb-node strong{font-size:12px}.rb-flow,.rb-scenes{padding:12px}.rb-total{font-size:12px}.rb .rb-node{padding:7px}}
 .rb-progress{display:flex;gap:12px;align-items:center;margin:-8px 0 16px}
-.rb-progress progress{appearance:none;display:block;flex:1;height:5px;border:none;border-radius:5px;overflow:hidden;background:#42464b;accent-color:var(--mint)}
-.rb-progress progress::-webkit-progress-bar{background:#42464b}
+.rb-progress progress{appearance:none;display:block;flex:1;height:5px;border:none;border-radius:5px;overflow:hidden;background:var(--track);accent-color:var(--mint)}
+.rb-progress progress::-webkit-progress-bar{background:var(--track)}
 .rb-progress progress::-webkit-progress-value{background:var(--mint)}
 .rb-progress progress::-moz-progress-bar{background:var(--mint)}
 .rb-progress b{color:var(--mint);font-size:20px}

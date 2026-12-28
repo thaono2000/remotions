@@ -119,6 +119,16 @@ function stageIndex(d){
  return steps.findIndex(s=>s[2].includes(d.stage));
 }
 
+// The five steps shown for an episode in the list. A stopped one stands where its last run
+// ended; without that record only a finished script is known.
+export const listSteps=['Nghiên cứu','Kịch bản','Duyệt','Dựng video','Đăng'];
+const listStages=[['CREATED','PREFLIGHT','RESEARCH'],['WRITING','SCRIPT_REPAIR'],['SCRIPT_READY'],['ASSETS_AND_VOICE','VOICE_REPAIR','ALIGNMENT','ALIGNMENT_REPAIR','DIRECTOR_QA','REVIEW_RENDER','RENDER_REPAIR','REVISING'],['REVIEW_READY','PRODUCING','COMPLETED']];
+export function listStep(e,key){
+ if(key==='posted')return {at:listSteps.length,sure:true,flag:'done'};
+ const stage=e.status.stage==='BLOCKED'?e.lastStage:e.status.stage,found=listStages.findIndex(x=>x.includes(stage));
+ return {at:found>=0?found:e.title?3:0,sure:found>=0,flag:key==='stopped'?'stop':['running','queued'].includes(key)?'run':'wait'};
+}
+
 // A title is often reworded for YouTube. Accept that only when nearly all its
 // words agree and the video appeared after this episode was exported.
 const plainTitle=x=>String(x??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();

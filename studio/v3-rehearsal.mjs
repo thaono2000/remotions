@@ -13,7 +13,18 @@ export function compileDraft({draft,words,audio,index,project,measure,looks={},o
  const base=planTimeline(project,draft.script,board,audio,index,{allowReviewCandidates:true});
  const compiled=compileMotion(base,board,words,index,anchors,draft.sources.map(s=>s.id),{opening,looks});
  if(activity)requireActivity(compiled.timeline);
+ markChapters(compiled.timeline,draft.script);
  return {board,...compiled};
+}
+// Shows the viewer which chapter of the story this is. It changes only at the
+// beginning of a chapter, so a still picture stays still.
+export function markChapters(timeline,{groups,story}){
+ const order=new Map(groups.map((g,i)=>[g.id,i])),starts=(story?.phases??[]).map(p=>order.get(p.group)).filter(i=>i!==undefined).sort((a,b)=>a-b).filter((v,i,l)=>!i||v>l[i-1]);
+ if(starts.length<3||starts.length>10)return;
+ for(const s of timeline.scenes)for(const b of s.beats){
+  const at=order.get(s.audio.find(c=>b.id.startsWith(c.id+'-'))?.id);
+  if(at!==undefined)b.marker={index:Math.max(1,starts.filter(v=>v<=at).length),count:starts.length};
+ }
 }
 export function actorIds(board){
  const ids=new Set();

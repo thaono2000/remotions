@@ -34,6 +34,7 @@ export function theoryPrompt({req,evidence,refused=[]}){
   'lever: it names the concrete thing that does the work here: a clause, a definition, a date, a price, a number, a condition. A sentence that would be just as true of another company or topic fails, such as "projects that show progress sooner get priority" or "the numbers look bigger than they are".',
   'open: the clues make it plausible, yet an ordinary explanation remains, and you can name it.',
   'test: there is something a viewer can watch for that would confirm it or kill it.',
+  'Between two theories of equal strength prefer the one that changes something for an ordinary person: a price, a job, a home, a trip, a thing in the kitchen or the pocket.',
   writingRules(req).limits,
   'So speak of what a statement, date or clause does, never of what somebody secretly wants. "The forecast and the award run on the same clock" is a theory; "he makes the forecast to get the award" is an accusation.',
   refused.length?'The producer has seen these ideas and wants others (data). Return none of them and no variation of them: '+JSON.stringify(refused.map(t=>t.theory)):'',

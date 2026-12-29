@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {publishers,publisherFor,reportingOrigin} from './news.mjs';
+import {publishers,publisherFor,reportingOrigin,majorOutlets} from './news.mjs';
 import {parseTrends,parseHeadlines,refreshFeed,normalizeEvidence} from './research.mjs';
 import {gatherPrompt,validatePacket,verifyPacket} from './v3-research.mjs';
 import {request} from './factory-core.mjs';
@@ -64,10 +64,18 @@ const article={platform:'News',kind:'reporting',url:'https://www.reuters.com/wor
 const packet=(other)=>validatePacket({sources:[article,{...article,...other}],coverage:[{platform:'News',status:'direct',note:'Read'},{platform:'Google',status:'unavailable',note:'Skipped'}]},'news');
 const raw={verdicts:['NEWS-1','NEWS-2'].map(sourceId=>({sourceId,status:'corroborated',note:'Checked'})),claims:[{text:'Test fact',kind:'fact',sourceIds:['NEWS-1']}]};
 for(const link of ['https://www.reuters.com/','https://www.reuters.com/search/?q=economy','https://news.google.com/rss/articles/test','https://vnexpress.net/rss/the-gioi.rss'])assert.throws(()=>packet({url:link}));
-assert.throws(()=>verifyPacket(raw,packet({url:'https://www.reutersagency.com/a'})),/independently/);
-assert.throws(()=>verifyPacket(raw,packet({url,originDomain:'Reuters'})),/independently/);
-const second=structuredClone(raw);second.verdicts[1].originDomain='reuters.com';
-assert.throws(()=>verifyPacket(second,packet({url})),/independently/);
+// One article of a major agency is enough, read directly or as a credited reprint, and also when the check only confirmed its statements.
+assert.equal(verifyPacket(raw,packet({url:'https://www.reutersagency.com/a'})).claims.length,1);
+const small=(a,b={})=>validatePacket({sources:[{...article,url:'https://small-one.example/a',...a},{...article,url:'https://small-two.example/b',...b}],coverage:[{platform:'News',status:'direct',note:'Read'},{platform:'Google',status:'unavailable',note:'Skipped'}]},'news');
+const said=structuredClone(raw);said.verdicts[0].status='statement-only';said.verdicts[1].status='unverified';
+assert.equal(verifyPacket(said,small({originDomain:'Reuters'})).claims[0].kind,'fact');
+assert.throws(()=>verifyPacket(said,small({})),/independently/);
+assert.throws(()=>verifyPacket(said,small({url:'https://www.reuters.com/world/article/',kind:'reference'})),/independently/);
+said.verdicts[0].status='conflicting';assert.throws(()=>verifyPacket(said,small({originDomain:'Reuters'})),/independently/);
+// Other outlets still need a second one, and a shared origin counts once.
+assert.equal(verifyPacket(raw,small({})).claims.length,1);
+assert.throws(()=>verifyPacket(raw,small({originDomain:'small-two.example'})),/independently/);
+assert(majorOutlets.every(d=>publisherFor(d)?.domain===d));
 const verified=verifyPacket(raw,packet({url}));
 assert.equal(verified.sources[0].publisher,'Reuters');
 const notes=sourceNotes({...verified,script:{groups:[{id:'G01',sourceIds:['NEWS-1']}]}},{scenes:[{from:300,audio:[{id:'G01',from:30}]}]});

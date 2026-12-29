@@ -12,6 +12,7 @@ import {request as factoryRequest,approveReview} from './factory-core.mjs';
 import {localConfig} from './factory-providers.mjs';
 import {boardSnapshot,recordStages,topicKeyword,topicLeads,trendingBrief} from './render-board.mjs';
 import {addProgress} from './board-progress.mjs';
+import {addSceneWork,sceneShot} from './scene-work.mjs';
 import {readTimings} from './v3-timing.mjs';
 import {memoryNeed,memoryProblem,memoryState,heavyJobs} from './v3-memory.mjs';
 import {jobQueue} from './job-queue.mjs';
@@ -200,17 +201,17 @@ function startJob(label,args,{onSuccess=null,wait=false,keyword,after,waiting}={
 }
 // A Factory job that finds its lane taken waits in line.
 const factoryJob=(id,label,command,rest,more={})=>startJob(id+' · '+label,[path.join(STUDIO,'factory.mjs'),command,id,...rest],{wait:true,...more});
-// A job that stopped because no allowance was left goes on by itself when it is
-// back. Without a time in the message it asks again after an hour.
-function goOnLater(job,args){
+// When no allowance is left the episode pauses. The user hears of it, changes the
+// account or the model and presses Continue; nothing starts again by itself.
+const paused=new Map();
+function pauseForUser(job,args){
   if(job.status!=='failed'||!job.episode||!fs.existsSync(path.join(PROJECTS,job.episode,'factory','status.json')))return;
   const d=factoryDetail(job.episode),s=d.status;
-  if(s.stage!=='BLOCKED'||!limitReached(s.message)||d.request.engineVersion!==3||d.approved||d.review||d.output)return;
-  const command=args[1].replace(/^write-/,''),back=backAt(s.message,Date.parse(s.updatedAt)),after=back>Date.now()?back+60000:Date.now()+3600000;
+  if(s.stage!=='BLOCKED'||!limitReached(s.message)||d.request.engineVersion!==3)return;
+  const command=args[1].replace(/^write-/,''),back=backAt(s.message,Date.parse(s.updatedAt)),name=/Claude failed/.test(s.message)?'Claude':'GPT';
   // What the user asked for is asked again as long as the draft is the same.
-  const again=['revise','theories'].includes(command)&&JSON.parse(args[3]).draftHash===d.draftHash;
-  const time=new Date(after).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',...(new Date(after).toDateString()===new Date().toDateString()?{}:{day:'numeric',month:'numeric'})});
-  factoryJob(d.id,'Resume',again?args[1]:write(d)+'resume',again?args.slice(3):[],{after,waiting:(back>Date.now()?'Hết hạn mức AI. Tự chạy tiếp lúc ':'Hết hạn mức AI, chưa rõ giờ có lại. Thử lại lúc ')+time});
+  if(['revise','theories'].includes(command))paused.set(d.id,{command:args[1],rest:args.slice(3),draftHash:d.draftHash});
+  tell('Hết hạn mức '+name+', tập đã tạm dừng',(back>Date.now()?'Có lại lúc '+clockTime(back)+'. ':'')+'Mở Studio, đổi tài khoản hoặc model rồi bấm Chạy tiếp.');
 }
 function launch(job){
   const {args,onSuccess}=work.get(job.id);
@@ -224,7 +225,7 @@ function launch(job){
     child.stdout.on('data',chunk=>{pending=recordStages(job.stages,pending+chunk)});
   }
   child.stdout.on('data',append);child.stderr.on('data',append);
-  const ended=()=>{job.finished=new Date().toISOString();work.delete(job.id);queue.ended(job);try{goOnLater(job,args)}catch(e){append('\n'+e.message)}queue.next()};
+  const ended=()=>{job.finished=new Date().toISOString();work.delete(job.id);queue.ended(job);try{pauseForUser(job,args)}catch(e){append('\n'+e.message)}queue.next()};
   child.on('error',e=>{append(e.message);job.status='failed';ended()});
   child.on('close',code=>{if(job.status==='failed')return;if(job.stopping&&code!==0){append('\nĐã dừng theo yêu cầu của bạn. Phần đã xong được giữ nguyên.');job.status='stopped';return ended()}try{if(code!==0)throw Error('Exit code '+code);if(onSuccess)onSuccess();job.status='completed'}catch(e){append('\n'+e.message);job.status='failed'}finally{ended()}});
 }
@@ -286,7 +287,7 @@ const server=http.createServer(async(req,res)=>{
         const view=boardSnapshot(d,worker,job,plan);
         // A run from the command line has no dashboard job; its stage times are on disk.
         if(!view.stages.length)view.stages=(readTimings(path.join(dir,'factory')).at(-1)?.stages??[]).map(s=>({stage:s.name,at:s.at}));
-        addProgress(view,dir,d,plan,ROOT);
+        addSceneWork(addProgress(view,dir,d,plan,ROOT),dir);
         if(d.status.stage==='RESEARCH'&&!d.draft){
           const evidence=path.join(dir,'factory','evidence.json');
           view.writing=fs.existsSync(evidence)&&fs.statSync(contained(dir,evidence)).mtimeMs>=Date.parse(d.status.updatedAt);
@@ -306,6 +307,10 @@ const server=http.createServer(async(req,res)=>{
         const id=decodeURIComponent(p.slice('/api/factory/media/'.length)),name=url.searchParams.get('path');
         const file=factoryFile(id,name);insist(/\.(png|jpg|jpeg|webp|mp4|wav|srt|txt|md|json)$/i.test(file),'Unsupported factory media');
         return sendFactoryMedia(req,res,file,mime(file));
+      }
+      if(p.startsWith('/api/factory/shot/')){
+        const id=decodeURIComponent(p.slice('/api/factory/shot/'.length)),scene=url.searchParams.get('scene');safeId(id);insist(/^SC\d+$/.test(scene??''),'Unknown scene');
+        const dir=episodeDir(id),file=sceneShot(dir,scene);insist(file,'Cảnh này chưa có hình');return sendFile(res,contained(dir,file),'image/jpeg');
       }
       if(p.startsWith('/api/factory/photo/')){const file=photoFile(decodeURIComponent(p.slice('/api/factory/photo/'.length)),url.searchParams.get('photo'));return sendFile(res,file,mime(file))}
       if(p.startsWith('/api/factory/episode/'))return json(res,200,factoryDetail(decodeURIComponent(p.slice('/api/factory/episode/'.length))));
@@ -381,7 +386,9 @@ const server=http.createServer(async(req,res)=>{
       const d=factoryDetail(b.id);
       insist(d.request.engineVersion===3&&!d.approved&&!d.review&&!d.output,'Review exists; use Approve & Produce');
       clearLimits(); // The user may have more allowance than Studio last saw.
-      return json(res,202,{id:b.id,job:factoryJob(b.id,'Resume',write(d)+'resume',[])});
+      const held=paused.get(b.id),again=held&&held.draftHash===d.draftHash?held:null;
+      const job=again?factoryJob(b.id,'Resume',again.command,again.rest):factoryJob(b.id,'Resume',write(d)+'resume',[]);
+      paused.delete(b.id);return json(res,202,{id:b.id,job});
     }
     if(p==='/api/factory/revise'){
       const d=factoryDetail(b.id);

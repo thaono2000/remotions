@@ -40,7 +40,9 @@ export function cameraState(
 	base: any,
 	a: any[],
 	f: number,
-): {scale: number; x: number; y: number};
+): {scale: number; x: number; y: number; tilt?: number};
+export type Light = {mood: string; opacity: number};
+export function lightState(a: any[], f: number): Light[] | null;
 export function panelSize(kind: string): {width: number; height: number};
 export function panelItemState(
 	action: any,
@@ -57,7 +59,9 @@ export type PanelState = Shown & {
 	items: {amount: number; active: boolean; text?: string}[];
 };
 export type PictureState = {
-	camera: {scale: number; x: number; y: number};
+	camera: {scale: number; x: number; y: number; tilt?: number};
+	light?: Light[];
+	marker?: {index: number; count: number};
 	title: {text: string; opacity: number};
 	overlays: number[];
 	props: (any | null)[];

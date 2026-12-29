@@ -133,6 +133,8 @@ assert.equal(told(stack(used.replace('session','weekly').replace('3:40pm','Jan 2
 assert.equal(told(stack(used.replace(/ · .*/,''))).said,'Claude hết hạn mức phiên.');
 assert.deepEqual(told(stack("Codex failed or quota exhausted. No paid fallback. You've hit your usage limit. Try again at Dec 28th, 2026 9:05 AM.")),{limited:true,back:false,other:'Claude',said:'ChatGPT hết hạn mức, 09:05 ngày 28/12 mới có lại.'});
 assert.deepEqual(told(stack("GPT image failed or the ChatGPT allowance is used up. No paid fallback. You've hit your usage limit. Try again at 4:05 PM.")),{limited:true,back:false,other:null,said:'ChatGPT hết hạn mức, 16:05 mới có lại.'});
+// A team account says it in another way, and another scene may have failed before it.
+assert.deepEqual(told("Cannot read properties of null (reading 'x'); "+stack('Codex failed or quota exhausted. No paid fallback. Your workspace is out of credits. Add credits to continue.')),{limited:true,back:false,other:'Claude',said:'ChatGPT hết hạn mức.'});
 // The same tool can fail for another reason, and most failures are not about an allowance.
 assert.deepEqual(told(stack('Claude failed or its allowance is used up. Connection closed')),{limited:false,back:false,other:null,said:'Bước này bị lỗi: Connection closed'});
 assert.equal(told('Traceback (most recent call last): voice.py ValueError: No audio').said,'Bước này bị lỗi: No audio');

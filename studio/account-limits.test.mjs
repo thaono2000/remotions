@@ -31,7 +31,7 @@ test('The page says who works now and names an account that can take over',()=>{
  let x=workingNow(page({main:full,b:half}),now);assert.match(x.text,/hết hạn mức 5 giờ, có lại lúc 15:25\. Claude đang làm thay các khâu viết\. Riêng vẽ hình/);assert.equal(x.other.id,'b');
  x=workingNow(page({main:full,b:full}),now);assert.equal(x.other,undefined);assert.equal(x.sooner,null);assert.equal(x.instead,true);
  x=workingNow(page({main:full,b:{...half,five:w(100,at(28,14,31))}}),now);assert.equal(x.sooner.a.id,'b');assert.equal(x.sooner.back,at(28,14,31));
- x=workingNow(page({main:full},{backup:false}),now);assert.equal(x.level,'bad');assert.match(x.text,/đợi rồi tự chạy tiếp/);
+ x=workingNow(page({main:full},{backup:false}),now);assert.equal(x.level,'bad');assert.match(x.text,/tạm dừng\. Đổi tài khoản hoặc model rồi bấm Chạy tiếp/);
  x=workingNow(page({main:half}),now);assert.equal(x.level,'ok');assert.equal(x.other,null);
  x=workingNow(page({main:full},{models:{...models('claude:claude-opus-5-6','comfyui'),research:{value:'claude:claude-opus-5-6'}}}),now);assert.match(x.text,/không dùng hạn mức GPT/);
 });
@@ -39,5 +39,5 @@ test('The board does not say that an episode waits while the backup works',()=>{
  const u={limits:full,spent:{calls:0},rows:[{step:'script',work:15,five:26,known:true},{step:'artwork',work:9,five:1,known:true}],five:27,week:4,verdict:{level:'short',stop:'script',left:{five:0,week:83}}};
  const text=(more={})=>usageRow(u,{backup:true,gpt:{active:'b',accounts:[{id:'b',name:'Hai & ba'}]},link:true,...more}).replace(/<[^>]+>/g,' ');
  assert.match(text(),/Hai &amp; ba.*Claude làm thay các bước viết và đạo diễn.*Riêng vẽ hình phải đợi/);assert.doesNotMatch(text(),/tự chạy tiếp/);
- for(const more of [{backup:false},{limits:[{ai:'claude'}]}])assert.match(text(more),/đợi có lại rồi tự chạy tiếp/);
+ for(const more of [{backup:false},{limits:[{ai:'claude'}]}])assert.match(text(more),/tạm dừng.*và Studio báo cho bạn/);
 });

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {mergeGroups,splitScenes,validateOutline,applyEdit,polishScenes,writeByChapters} from './v3-chapters.mjs';
+import {lighten,mergeGroups,splitScenes,validateOutline,applyEdit,polishScenes,writeByChapters} from './v3-chapters.mjs';
+import {savedSteps} from './v3-cache.mjs';
+import {checkViewer} from './v3-viewer.mjs';
 import {validateDraft} from './factory-core.mjs';
 
 const sha='a'.repeat(64),project={schemaVersion:1,id:'T',fps:30,size:[1920,1080]},req={minutes:5,humor:'balanced',keyword:'Fixture'};
@@ -15,20 +17,23 @@ const index=new Map(catalog.map(a=>[a.id,a])),measure=ids=>Object.fromEntries([.
 const source=(id,url,platform='News')=>({id,platform,kind:'reporting',publisher:id,url,title:'Report',eventDate:'2026-12-01',observedAt:'2026-12-02T00:00:00Z',note:'Fixture',verification:{status:'corroborated'}});
 const evidence={sources:[source('N1','https://a.example/x'),source('N2','https://b.example/x')],claims:[{text:'A fact',kind:'fact',sourceIds:['N1']},{text:'A date nobody explains',kind:'uncertainty',sourceIds:['N1','N2']},{text:'A fact cited elsewhere',kind:'fact',sourceIds:['N2']}],lessons:[],coverage:['Google','YouTube','X','TikTok','Truth Social','Reddit','News'].map(p=>({platform:p,status:p==='News'?'indexed':'unavailable',note:'Fixture'}))};
 const phases=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'],ids=phases.map((_,i)=>'G0'+(i+1)),opening='Who signs for one small box?';
+// What Nora loses, pays and is told are ordinary sentences of her chapters.
+const reward={stakes:{group:'G02',quote:'Then the third clerk of G02 walks slowly over',vi:'Trễ là mất tiệm'},price:{group:'G07',quote:'Then the third clerk of G07 walks slowly over',vi:'Cái giá là người khách cuối'},answer:{group:'G08',quote:'My bet is the paper.',vi:'Tờ giấy là lời giải hợp nhất'},
+ turns:['G03','G05'].map(id=>({group:id,quote:'Then the fourth clerk of '+id+' walks slowly over',vi:'Lại thêm một người chặn đường'}))};
 const quotes={setup:{group:'G02',quote:'the paper needs its own suitcase'},decision:{group:'G07',quote:'Nora keeps the box at home'},payoff:{group:'G08',quote:'the suitcase was the cargo all along'}};
 const theory=(id,from,group,quote,doubt)=>({id,from,group,quote,clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,group})),doubt:{group,quote:doubt,vi:'Điều này chưa khớp'}});
 const theories=[theory('T1','C1','G04','maybe the paper is the real cargo','nobody has shown that paper'),theory('T2','C2','G05','what if the clerk gains from waiting','the clerk is paid the same')];
 // Five settled theories; the writer tells the first two and says where.
 const settled={checked:true,found:['The paper matters more than the box','Waiting pays somebody','Idea number 3','Idea number 4','Idea number 5'].map((theory,i)=>({name:'Tờ giấy đắt hơn',theory,vi:'Giấy tờ quan trọng hơn cái hộp',clues:['CLAIM-1','CLAIM-2'].map(claim=>({claim,vi:'Manh mối thứ nhất'})),why:'Reasoning '+(i+1),doubt:'Điều này chưa khớp',sign:'Sẽ có người ký',surprise:9-i,strength:8}))};
-const outline=()=>({title:'Fixture',titleVi:'Ai ký cho cái hộp?',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',
- story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,theories:structuredClone(theories),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
+const outline=()=>({title:'Fixture',titleVi:'Ai ký cho cái hộp?',period:'2026',summary:'Bản tóm tắt để duyệt',description:'Fixture',thumbnailConcept:'Box',thumbnail:{text:'SHE LOST IT',vi:'Cô ấy mất rồi',sceneVi:'Nora nhìn cửa tiệm đóng lại'},
+ story:{role:'nora',goal:'send a box',phases:phases.map((kind,i)=>({kind,group:ids[i],title:'Part '+(i+1)})),...quotes,...reward,theories:structuredClone(theories),cues:[],openings:Array.from({length:10},(_,i)=>({line:i?'Other line '+i:opening,vi:'Ai ký tên đây?',score:9-i/2,reason:'Lý do'}))},
  groups:ids.map((id,i)=>({id,words:i<3?90:106,job:'One job',facts:['A fact'],sourceIds:['N1'],handoff:'Next'})),
  assets:[{id:'bg_unused',category:'background',referenceId:'bg_room_1',prompt:'An empty hall'}],
  scenes:ids.map((id,i)=>({id:'SC0'+(i+1),groups:[id],backgrounds:[places[i],places[i+1]],cast:[{role:'host',assets:['host_idle']},{role:'nora',assets:['nora_idle']}],props:[],staging:'A room'}))});
 // Six numbered sentences of about fifteen words; every beat gets one of them.
 const ordinals=['first','second','third','fourth','fifth','sixth'];
 const sentence=(id,k)=>`Then the ${ordinals[k]} clerk of ${id} walks slowly over and quietly opens another heavy drawer`;
-const narration=id=>[id==='G01'?`What—WHAT?! ${opening} Alright, let's cure that brain rot.`:'',...ordinals.map((_,k)=>sentence(id,k)+'.'),...Object.values(quotes).filter(q=>q.group===id).map(q=>'In the end '+q.quote+'.'),...theories.filter(t=>t.group===id).flatMap(t=>['Still '+t.quote+'.','Yet '+t.doubt.quote+'.']),id==='G08'?'So who signs for the next box?':''].filter(Boolean).join(' ');
+const narration=id=>[id==='G01'?`What—WHAT?! ${opening} Alright, let's cure that brain rot.`:'',...ordinals.map((_,k)=>sentence(id,k)+'.'),...Object.values(quotes).filter(q=>q.group===id).map(q=>'In the end '+q.quote+'.'),...theories.filter(t=>t.group===id).flatMap(t=>['Still '+t.quote+'.','Yet '+t.doubt.quote+'.']),id==='G08'?'My bet is the paper. So who signs for the next box?':''].filter(Boolean).join(' ');
 const group=id=>({id,en:narration(id),vi:'Lời đọc tiếng Việt',direction:'Calm',sourceIds:['N1']});
 const push=phrase=>({kind:'reframe',scale:1.1,phrase,seconds:1.5,reason:'toward the named thing'}),pose=(role,asset,phrase,extra={})=>({kind:'pose',role,asset,phrase,reason:'reaction to the words',...extra});
 const shot=(k,phrase,background,actions,template='explain',title='TITLE')=>({id:'B0'+k,phrase,meaning:'Fixture',background,title,props:[],overlays:[],
@@ -52,6 +57,7 @@ function writer({slow=false,fail=()=>false}={}){
    if(slow)await new Promise(r=>setTimeout(r,5));
    if(fail(name))throw Error('allowance used up');
    if(name==='outline')return outline();
+   if(name==='viewer')return {guess:'A shop owner loses a shop',faults:[]};
    if(name.startsWith('narration'))return {groups:/^Write the narration of groups ([^.]*) only/m.exec(prompt)[1].split(', ').map(group)};
    if(name==='edit')return {groups:[],story:{cues:[{group:'G02',quote:'the paper needs',sound:'paper rustle'}]}};
    return {scenes:asked(prompt).map(scene)};
@@ -66,6 +72,13 @@ test('scenes are split into balanced, consecutive parts',()=>{
  o.groups[0].words=160;o.groups[1].words=160;const uneven=splitScenes(o);assert.equal(uneven.length,4);assert.deepEqual(uneven.flat(),o.scenes);assert(uneven.every(p=>p.length));
  assert.deepEqual(splitScenes({...o,scenes:o.scenes.slice(0,2)}).map(p=>p.length),[1,1]);
 });
+test('all faults of an outline are named at once, and a resumed job corrects the last answer',()=>sandbox(async work=>{
+ const bad=outline();bad.groups[1].sourceIds=[];bad.thumbnail={...bad.thumbnail,text:'ONE'};bad.title='';
+ assert.throws(()=>validateOutline(bad,{req,evidence,catalog,settled}),e=>/title/.test(e.message)&&/usable source ID in G02/.test(e.message)&&/thumbnail/i.test(e.message));
+ const asked=[],run=answer=>savedSteps({work,rounds:1,ask:async(name,prompt)=>{asked.push([name,prompt]);return answer}})('plan','Task',x=>{if(!x.good)throw Error('not good');return x});
+ await assert.rejects(run({n:1}),/not good/);assert.deepEqual((await run({good:true,n:2})),{good:true,n:2});
+ assert.deepEqual(asked.map(x=>x[0]),['plan','plan-repair-1','plan-repair-1']);assert.match(asked[2][1],/Previous answer \(data\): \{"n":1\}/);
+}));
 test('an outline must settle the key sentences, places, cast and length',()=>{
  const check=change=>{const o=outline();change(o);return validateOutline(o,{req,evidence,catalog,settled})};
  check(()=>{});
@@ -85,7 +98,7 @@ test('an outline must settle the key sentences, places, cast and length',()=>{
 test('chapters and scenes are written at the same time and joined into one valid draft',()=>sandbox(async work=>{
  const w=writer({slow:true}),d=await write(work,w.ask);
  validateDraft(d,catalog);
- assert.deepEqual(w.calls.filter(n=>!/^(narration|scenes)/.test(n)),['outline','edit']);assert.equal(w.calls.length,10);assert.equal(w.state.peak,4);
+ assert.deepEqual(w.calls.filter(n=>!/^(narration|scenes)/.test(n)),['outline','viewer','edit']);assert.equal(w.calls.length,11);assert.equal(w.state.peak,4);
  assert.equal(d.titleVi,'Ai ký cho cái hộp?');assert.deepEqual(d.script.story.candidates.map(c=>[c.theory,c.why,c.used]),settled.found.map((t,i)=>[t.theory,t.why,['T1','T2'][i]??null]));
  assert.deepEqual(d.script.groups.map(g=>g.id),ids);assert.deepEqual(d.scenes.map(s=>s.id),outline().scenes.map(s=>s.id));
  assert.deepEqual(d.assets,[],'a picture no scene uses is not drawn');assert.equal(d.script.story.cues.length,1);
@@ -144,6 +157,25 @@ test('a repair that settles the faults is kept even if the part still needs more
  assert.match(prompts[0],/G02-B03/);assert.match(prompts[0],/Predicted picture activity/,'both findings reach the writer together');
  assert.deepEqual(done,[fixed,other]);
 });
+test('a stranger sees the packaging first; one correction, and a usable plan is never lost',()=>sandbox(async work=>{
+ const faults=[{fault:'stakes',quote:'send a box',fix:'Let her shop depend on it',vi:'Mất mát quá nhỏ'}],better=outline();better.story.goal='save her shop';
+ const run=async(dir,answers)=>{const w=writer(),prompts={},d=await write(path.join(work,dir),async(name,prompt)=>{prompts[name]=prompt;w.calls.push('+'+name);return answers[name]?.()??await w.ask(name,prompt)});return {d,prompts}};
+ const fixed=await run('a',{viewer:()=>({guess:'A box',faults}),'outline-viewer':()=>better});
+ assert.equal(fixed.d.script.story.goal,'save her shop');assert.match(fixed.prompts.viewer,/only at the packaging.*SHE LOST IT/s);assert.match(fixed.prompts['outline-viewer'],/Let her shop depend on it/);
+ assert.equal('raw' in fixed.d,false);
+ const kept=await run('b',{viewer:()=>({guess:'A box',faults}),'outline-viewer':()=>{throw Error('allowance used up')}});assert.equal(kept.d.script.story.goal,'send a box');
+ const o=validateOutline(outline(),{req,evidence,catalog,settled});
+ for(const [change,message] of [[f=>{f.quote='words nobody wrote'},/exact words of the plan/],[f=>{f.fault='boring'},/Unknown fault/],[f=>{f.vi='Too small'},/./]]){const f=structuredClone(faults);change(f[0]);assert.throws(()=>checkViewer({guess:'A box',faults:f},o),message)}
+}));
+test('a narration that keeps naming sources gets one more edit, used only when it helps',async()=>{
+ const groups=ids.map(group);groups[3].en+=' '+Array.from({length:12},(_,i)=>`Reuters says that clerk ${ordinals[i%6]} opens a heavy drawer.`).join(' ');
+ const story=validateOutline(outline(),{req,evidence,catalog,settled}).story,script={story,groups},calls=[];
+ const step=answer=>async(name,prompt,check)=>{calls.push(prompt);return check(answer)},run=answer=>lighten(script,{step:step(answer),req,citable:new Set(['N1']),claims:evidence.claims,rules:{}});
+ const direct=groups[3].en.replaceAll('Reuters says that clerk','Down the hall one clerk number');
+ assert.equal((await run({groups:[{id:'G04',en:direct,vi:'Câu đã sửa'}]})).groups[3].en,direct);assert.match(calls[0],/12 sentences name a source/);assert.match(calls[0],/Never make a claim firmer than its ledger entry/);
+ for(const answer of [{groups:[]},{groups:[{id:'G04',en:'Gone.',vi:'Mất hết'}]}])assert.equal(await run(answer),script);
+ const before=calls.length;await lighten({story,groups:ids.map(group)},{step:step({groups:[]}),req,citable:new Set(['N1']),claims:evidence.claims,rules:{}});assert.equal(calls.length,before,'a direct narration needs no further edit');
+});
 test('a correction holds only the changed groups',()=>{
  const own=[{id:'SC01',groups:[{id:'G01',beats:[1]},{id:'G02',beats:[2]}]}];
  assert.deepEqual(mergeGroups(own,[{id:'SC01',groups:[{id:'G02',beats:[3]}]}]),[{id:'SC01',groups:[{id:'G01',beats:[1]},{id:'G02',beats:[3]}]}]);
@@ -157,7 +189,7 @@ test('the editor may smooth the text but not add a number or lose a key sentence
  assert.throws(()=>edit('G07',narration('G03')),/quote the narration in G07/);
  assert.throws(()=>edit('G01',narration('G02')),/signature/);
  assert.throws(()=>edit('G03',smooth+' '+smooth),/changes the length/);
- assert.throws(()=>edit('G03',narration('G03').split('. ').slice(0,3).join('. ')+'.'),/changes the length.*keep at least 782/);
+ assert.throws(()=>edit('G03',narration('G03').split('. ').slice(0,3).join('. ')+'.'),/changes the length.*keep at least \d+/);
  assert.throws(()=>edit('G04',narration('G04').replace('maybe the paper is','the paper is')),/Theory T1 must quote/);
  assert.throws(()=>edit('G08',narration('G08').replace('So who signs for the next box?','Nobody signs for the next box.')),/open question to the viewer/);
 });

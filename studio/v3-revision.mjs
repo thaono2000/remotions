@@ -1,5 +1,5 @@
 import {insist,safeId} from './core.mjs';
-import {validateStory,validateTheories} from './v3-story.mjs';
+import {validateStory,validateTheories,validateReward,validateThumbnail} from './v3-story.mjs';
 import {validateDraft} from './factory-core.mjs';
 import {placeholders} from './v3-plans.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -35,8 +35,9 @@ export function applyRevision(d,patch,catalog,claims=null){
   Object.assign(own,{prompt,referenceId});changed.assets.push(a.id)}
  for(const a of patch.addAssets??[]){insist(!assetMap.has(a.id)&&!catalog.some(x=>x.id===a.id),'New asset ID collides');next.assets.push(a);assetMap.set(a.id,a);changed.assets.push(a.id)}
  if(patch.metadata){
-  only(patch.metadata,['title','titleVi','summary','description','thumbnailConcept']);for(const [k,v] of Object.entries(patch.metadata)){next[k]=v;changed.metadata.push(k)}
+  only(patch.metadata,['title','titleVi','summary','description','thumbnailConcept','thumbnail']);for(const [k,v] of Object.entries(patch.metadata)){next[k]=v;changed.metadata.push(k)}
   const own=patch.metadata.titleVi;insist(own===undefined||typeof own==='string'&&own.trim()&&own.length<=300,'titleVi is the title in one Vietnamese line');
+  if(patch.metadata.thumbnail)validateThumbnail(next);
   // The old meaning would describe another title.
   if(own===undefined&&next.title!==d.title)delete next.titleVi;
  }
@@ -45,14 +46,16 @@ export function applyRevision(d,patch,catalog,claims=null){
   // The ideas that were weighed stay on the review page unless the patch brings
   // new ones, and keep their reasoning when it only repeats them. A theory that is
   // gone or tells something else is no longer used.
-  const {openings,candidates,theories=[]}=d.script.story,kept=id=>theories.some(t=>t.id===id&&patch.story.theories?.some(n=>n.id===id&&n.theory===t.theory));
+  const {openings,candidates,stakes,price,answer,turns,theories=[]}=d.script.story,reward=stakes?{stakes,price,answer,...(turns?{turns}:{})}:{},kept=id=>theories.some(t=>t.id===id&&patch.story.theories?.some(n=>n.id===id&&n.theory===t.theory));
   const own=patch.story.candidates&&{candidates:patch.story.candidates.map(c=>({...candidates?.find(x=>x.theory===c.theory),...c}))};
-  next.script.story={...(openings&&{openings}),...(candidates&&{candidates:candidates.map(c=>({...c,used:kept(c.used)?c.used:null}))}),...patch.story,...own};
+  next.script.story={...(openings&&{openings}),...reward,...(candidates&&{candidates:candidates.map(c=>({...c,used:kept(c.used)?c.used:null}))}),...patch.story,...own};
   changed.metadata.push('story');
  }
  if(d.plans)next.scenes=placeholders(next.plans,next.script.story);
  validateStory(next.script);
  if(d.script.story?.theories)validateTheories(next.script,{claims});
+ if(d.script.story?.stakes)validateReward(next.script);
+ for(const t of next.script.story?.turns??[])insist(next.script.groups.find(g=>g.id===t.group)?.en.includes(t.quote),'Keep this trouble word for word in '+t.group+', or bring a complete story with other turns: '+t.quote);
  insist(before!==JSON.stringify(next),'No actual revision changes');validateDraft(next,catalog);
  return {draft:next,changed,explanation:patch.explanation};
 }

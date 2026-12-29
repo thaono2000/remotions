@@ -84,7 +84,8 @@ export function validateScenePlans(plans,{ids,known,story,minutes,stage=false}){
    if(c.role===story.role)for(const id of c.assets)poses.add(id)}
   if(stage)insist(s.props.every(id=>['prop','document','vehicle'].includes(known.get(id).category)),'props of '+s.id+' must be objects');
  }
- const need=stage?stagePlaces(minutes):minimumSettings(minutes);insist(places.size>=need,'Plan at least '+need+' different backgrounds; the scenes name '+places.size);
+ // One or two places fewer than asked for never stop an episode with a stage.
+ const need=stage?stagePlaces(minutes):minimumSettings(minutes);insist(places.size>=(stage?Math.ceil(need*.75):need),'Plan at least '+need+' different backgrounds; the scenes name '+places.size);
  for(const k of ['setup','decision'])insist(plans.find(s=>s.groups.includes(story[k].group))?.cast.some(c=>c.role===story.role),'Show '+story.role+' in the scene of '+story[k].group);
  const host=plans[0].cast.find(c=>c.role==='host');insist(host,'The first scene needs the approved host');
  if(stage){

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {run} from './factory-providers.mjs';
-import {allPhotos,archive,creditOf,findPhotos,fromOpenverse,fromWiki,keepPhoto,licence,photoCredits,photoLook,settlePhotos,shownPhotos,timesSaid,withPhotos} from './v3-photos.mjs';
+import {allPhotos,archive,creditOf,drawPhotos,pictureOf,findPhotos,fromOpenverse,fromWiki,keepPhoto,licence,makePrint,photoCredits,photoLook,settlePhotos,shownPhotos,timesSaid,withPhotos} from './v3-photos.mjs';
 import {publicDescription} from './v3-export.mjs';
 
 const page=(more={},meta={})=>({title:'File:Port of Example.jpg',imageinfo:[{mime:'image/jpeg',width:3000,height:2000,url:'https://upload.wikimedia.org/a/b.jpg',thumburl:'https://upload.wikimedia.org/thumb/a/1280px-b.jpg',descriptionurl:'https://commons.wikimedia.org/wiki/File:Port.jpg',
@@ -43,10 +43,11 @@ test('An archive that refuses is not asked again',async()=>{
 });
 test('Photos stay with their words, never stand beside a theory and can be taken out',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'photos-'));
- fs.writeFileSync(path.join(dir,'photos.json'),JSON.stringify({photos:[photo,{...photo,id:'p2',group:'G02',quote:'mayor of Example'},{...photo,id:'p3',quote:'the port'},{...photo,id:'p4',quote:'old words'},{...photo,id:'p5',group:'G00'}]}));
+ fs.writeFileSync(path.join(dir,'photos.json'),JSON.stringify({photos:[{...photo,drawn:true},{...photo,id:'p2',group:'G02',quote:'mayor of Example'},{...photo,id:'p3',quote:'the port'},{...photo,id:'p4',quote:'old words'},{...photo,id:'p5',group:'G00'}]}));
  assert.deepEqual(allPhotos(dir,script).map(p=>p.id),[photo.id]);
  keepPhoto(dir,photo.id,false);assert.deepEqual(shownPhotos(dir,script),[]);assert.equal(allPhotos(dir,script).length,1);
  keepPhoto(dir,photo.id,true);assert.equal(shownPhotos(dir,script).length,1);assert.throws(()=>keepPhoto(dir,'x',true));
+ const at=path.join(dir,'photos.json'),saved=JSON.parse(fs.readFileSync(at));delete saved.photos[0].drawn;fs.writeFileSync(at,JSON.stringify(saved));assert.deepEqual(shownPhotos(dir,script),[],'the photograph itself is never shown');
  const plans=[{id:'SC01',groups:['G01'],props:['box']},{id:'SC02',groups:['G02'],props:[]}],next=withPhotos(plans,[photo]);
  assert.deepEqual(next[0].props,['box',photo.id]);assert.equal(next[1],plans[1],'other scenes keep their directions');
  assert.equal(timesSaid('The port, the port!','the port'),2);
@@ -64,6 +65,12 @@ test('The director shows a photo on its words, large enough, with nothing but it
   const old=new Map([[photo.id,{license:license+' · '+author+' · https://example.org',credit:{lines:['X','Photo: '+author+', '+license],tone:'dark'}}]]);assert.equal(settlePhotos(groups(),[photo],old).groups[0].beats[0].props[0].text.lines[1],line);
  }
  assert.match(publicDescription({description:'Text',script:{}},[photo]),/Photos:\n- Port of Example: Port, by Ann Other, CC BY 4\.0/);assert.equal(publicDescription({description:'Text',script:{}}),'Text');
+ // A drawing names whom it was made after, on the print and in the description.
+ for(const [author,license,line] of [['Ann Other','CC BY 4.0','Drawn after Ann Other'],['An','CC BY 4.0','Drawn after An, CC BY 4.0'],['A very long name of an archive','CC BY 2.0','Drawn after a photograph'],['an unknown author','CC0 1.0','Drawn after a photograph']]){
+  const credit=creditOf({name:'X',author,license,drawn:true});assert.equal(credit.lines[1],line);assert(line.length<=26);
+  assert.equal(settlePhotos(groups(),[photo],new Map([[photo.id,{drawn:true,credit,license:license+' · '+author+' · x'}]])).groups[0].beats[0].props[0].text.lines.length,1);
+ }
+ assert.match(photoCredits([{...photo,drawn:true}]),/cartoon drawing made for this video after the photograph "Port", by Ann Other, CC BY 4\.0/);
 });
 test('The search makes prints, credits them and lets the AI refuse every picture',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'photos-')),jpg=path.join(dir,'in.jpg');run('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc=s=1200x800','-frames:v','1',jpg]);
@@ -83,4 +90,22 @@ test('The search makes prints, credits them and lets the AI refuse every picture
  const out=photos.map(p=>({...p,removed:true})),again=await go('c',true,out);assert.deepEqual(again.photos,[],'a refused picture does not come back');assert.deepEqual(again.asked,['photo-subjects']);assert.deepEqual(allPhotos(again.folder,script),out,'it can still be taken back');
  await assert.rejects(go('e',true,photos),/exact words that occur once in a listed group/,'the group of a photo in use is taken');
  await assert.rejects(go('f',true,[1,2,3,4].map(n=>({...photos[0],id:'p'+n}))),/all its photographs/);
+});
+test('Every photograph in use is drawn once, at its own size, and a refused drawing is not shown',async()=>{
+ const make=(file,size,color)=>run('ffmpeg',['-v','error','-y','-f','lavfi','-i','color='+color+':s='+size,'-frames:v','1','-f','image2','-c:v','png',file]);
+ for(const [name,size,judge,want] of [['wide','1200x800',()=>true,1],['tall','800x1000',n=>n>1,1],['bad','1200x800',()=>false,0]]){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'photos-')),raw=path.join(dir,'raw.png'),print=path.join(dir,photo.id+'.png'),made=[],asked=[];
+  make(raw,size,'red');const was=makePrint(raw,print);assert.deepEqual(pictureOf(print,path.join(dir,'cut.png')),{width:Number(size.split('x')[0]),height:Number(size.split('x')[1])});
+  const at=path.join(dir,'photos.json');fs.writeFileSync(at,JSON.stringify({photos:[{...photo,path:print},{...photo,id:'gone',path:'missing',removed:true}]}));
+  const go=()=>drawPhotos({folder:dir,out:dir,relative:p=>p,fileOf:p=>p,script,work:path.join(dir,'work'),known:id=>({id,sha256:'old',category:'prop',styleFamily:'real-photo',description:'Print of a real photograph: A port',license:'x',provenance:{source:'s'}}),register:a=>made.push(a),log(){},
+   draw:async(a,from,to)=>{assert.ok(fs.existsSync(from));asked.push(a);make(to,'1536x1024',asked.length>1?'green':'blue')},ask:async(step,prompt,{images})=>{assert.equal(images.length,2);const good=judge(asked.length);return {drawings:[{id:photo.id,good,problem:good?'':'The crane is missing'}]}}});
+  assert.equal(await go(),want,name);assert.equal(shownPhotos(dir,script).length,want,name);
+  if(!want){assert.equal(asked.length,3);assert.equal(asked[1].problem,'The crane is missing');continue}
+  const [a]=made;assert.deepEqual({width:a.width,height:a.height,print:a.print},was,'directions made for the print still fit');assert.equal(a.drawn,true);assert.match(a.description,/^Cartoon drawing made after a photograph: A port$/);assert.equal(a.provenance.source,'s');
+  assert.notEqual(shownPhotos(dir,script)[0].path,print);assert.equal(shownPhotos(dir,script)[0].photograph,print);
+  const n=asked.length;assert.equal(await go(),0);assert.equal(asked.length,n,'a finished drawing is kept');
+ }
+ // A used-up allowance stops the step, so that the episode waits and goes on later.
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'photos-')),print=path.join(dir,'p.png');make(path.join(dir,'raw.png'),'1200x800','red');makePrint(path.join(dir,'raw.png'),print);fs.writeFileSync(path.join(dir,'photos.json'),JSON.stringify({photos:[{...photo,path:print}]}));
+ await assert.rejects(drawPhotos({folder:dir,out:dir,relative:p=>p,fileOf:p=>p,script,work:path.join(dir,'work'),known(){},register(){},log(){},ask(){},draw:async()=>{throw Error("GPT image failed or the ChatGPT allowance is used up. No paid fallback. You've hit your usage limit.")}}),/usage limit/);
 });

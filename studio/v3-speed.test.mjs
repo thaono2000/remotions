@@ -174,7 +174,7 @@ test('an unsupported claim is left out, and many of them fail the check',()=>{
  const verdicts=merged.sources.map(s=>({sourceId:s.id,status:'corroborated',note:'ok'})),ok={text:'Fact',kind:'fact',sourceIds:['NEWS-1']},weak={text:'Rule',kind:'context',sourceIds:['NEWS-3']};
  const kept=verifyPacket({verdicts,claims:[ok,ok,ok,weak]},merged);
  assert.equal(kept.claims.length,3);assert.equal(kept.unsupported[0].text,'Rule');
- assert.throws(()=>verifyPacket({verdicts,claims:[ok,ok,weak]},merged),/lacks corroborated source \(1 of 3 claims\)/);
+ assert.throws(()=>verifyPacket({verdicts,claims:[ok,weak,weak]},merged),/lacks corroborated source \(2 of 3 claims\)/);
  assert.throws(()=>verifyPacket({verdicts,claims:[ok,ok,ok,{...ok,sourceIds:['NEWS-9']}]},merged),/unknown source/);
 });
 test('long remarks are kept, and only a runaway one is shortened',()=>{

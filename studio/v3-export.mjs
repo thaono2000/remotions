@@ -54,7 +54,14 @@ export function sourceNotes(d,plan){
 }
 // Viewers read here as well that a theory is only a theory.
 // Whoever took a photo is named where the video is published, as its licence asks.
-export const publicDescription=(d,photos=[])=>d.description+(photos.length?'\n\nPhotos:\n'+photoCredits(photos):'')+(d.script.story?.theories?'\n\nThe facts in this video come from published sources. The theories are labelled as theories, not established facts.':'');
+// The narration names few sources aloud, so the ones it rests on are listed here.
+// YouTube takes 5000 characters without angle brackets; SOURCES.md has them all.
+export function publicSources(d,room=2600){
+ const used=(d.sources??[]).filter(s=>d.script.groups?.some(g=>g.sourceIds?.includes(s.id))),lines=[];
+ for(const s of used){const line='- '+s.publisher+': '+String(s.title).replace(/[<>]/g,'').slice(0,110)+' '+s.url;if(line.length+1>room)break;room-=line.length+1;lines.push(line)}
+ return lines.length?'\n\nSources:\n'+lines.join('\n'):'';
+}
+export const publicDescription=(d,photos=[])=>d.description+publicSources(d)+(photos.length?'\n\nPhotos:\n'+photoCredits(photos):'')+(d.script.story?.theories?'\n\nThe facts in this video come from published sources. The theories are labelled as theories, not established facts.':'');
 export function exportDraft(plan,words,d,video,out,record,photos=[]){
  fs.mkdirSync(out,{recursive:true});
  const captions=path.join(out,'SUBTITLES_EN.srt'),chapter=path.join(out,'CHAPTERS.txt'),meta=path.join(out,'TITLE_DESCRIPTION.md'),source=path.join(out,'SOURCES.md'),thumb=path.join(out,'THUMBNAIL.png');

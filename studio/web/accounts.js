@@ -22,7 +22,7 @@ export function workingNow(d,now=Date.now()){
  if(!picks.length)return {level:claude.can?'ok':'bad',text:claude.can?'Mọi khâu đang chọn AI khác, không dùng hạn mức GPT.':'Claude: '+claude.label.toLowerCase()+(claude.back?', có lại lúc '+clockOf(claude.back,now):'')+'.',other:null};
  if(gpt.can)return {level:gpt.key==='review'?'near':'ok',text:'Studio đang dùng “'+nameOf(active)+'”. '+(gpt.key==='review'?'Hạn mức sắp hết.':'Hạn mức còn dùng được.'),other:gpt.key==='review'?other:null};
  const why='“'+nameOf(active)+'”: '+gpt.label.toLowerCase()+(gpt.back?', có lại lúc '+clockOf(gpt.back,now):'')+'. ';
- const help=d.backup&&claude.can?'Claude đang làm thay các khâu viết.'+(pictures?' Riêng vẽ hình phải đợi hoặc đổi tài khoản GPT.':''):gpt.back?'Tập đang làm sẽ đợi rồi tự chạy tiếp.':'Hãy đăng nhập lại hoặc chọn tài khoản khác.';
+ const help=d.backup&&claude.can?'Claude đang làm thay các khâu viết.'+(pictures?' Riêng vẽ hình phải đợi hoặc đổi tài khoản GPT.':''):gpt.back?'Tập đang làm sẽ tạm dừng. Đổi tài khoản hoặc model rồi bấm Chạy tiếp.':'Hãy đăng nhập lại hoặc chọn tài khoản khác.';
  // With every account used up, one of them may still return before the one in use.
  const sooner=other||!gpt.back?null:d.gpt.accounts.filter(a=>a.id!==active.id).map(a=>({a,back:accountState(d.limits[a.id]).back})).filter(x=>x.back&&x.back<gpt.back).sort((x,y)=>x.back-y.back)[0]??null;
  return {level:d.backup&&claude.can?'near':'bad',text:why+help,other,sooner,instead:!!(d.backup&&claude.can)};
@@ -50,7 +50,7 @@ export function mountAccounts(root,{get,post,esc,notice,changed=()=>{}}){
    return card({id:a.id,name:nameOf(a),kind:'ChatGPT',x,active,action,note:out&&a.id==='main'?'Mở Codex trên máy này và đăng nhập lại.':''});
   }).join('');
   const onClaude=steps.filter(([k])=>d.models[k]?.value.startsWith('claude')).map(([,n])=>n);
-  const claude=card({id:'claude',name:'Tài khoản trên máy',kind:'Claude',x:d.limits.claude,active:onClaude.length>0,action:'',note:onClaude.length?'Dùng cho: '+onClaude.join(', ')+'.':d.backup?'Dự phòng: làm thay khi GPT hết hạn mức.':'Đang không dùng. Bật dự phòng ở dưới quy trình để Claude làm thay khi GPT hết.'});
+  const claude=card({id:'claude',name:'Tài khoản trên máy',kind:'Claude',x:d.limits.claude,active:onClaude.length>0,action:'',note:onClaude.length?'Dùng cho: '+onClaude.join(', ')+'.':d.backup?'Dự phòng: làm thay khi GPT hết hạn mức.':'Đang không dùng. Muốn dùng, chọn model Claude cho một khâu ở quy trình.'});
   const rows=steps.map(([k,n])=>{
    const m=d.models[k],o=m?.options.find(o=>o.value===m.value),group=!m?'':m.value.startsWith('claude')?'Claude':/^(codex|gpt)/.test(m.value)?'ChatGPT · '+nameOf(d.gpt.accounts.find(a=>a.id===d.gpt.active)??d.gpt.accounts[0]):'Trên máy';
    return `<div class="fixed"><strong>${n}</strong><span>${esc((o?.label??'Chưa rõ')+(m?.effort?' · '+effortName(o,m.effort):''))}</span><span>${esc(group)}${now.instead&&k!=='artwork'&&/^codex/.test(m?.value??'')?'<br><small>Claude đang làm thay</small>':''}</span></div>`;

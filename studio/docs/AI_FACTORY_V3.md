@@ -9,7 +9,7 @@ New episodes are AUTO-V3-*. V2 AUTO episodes remain read-only for V3. Setup once
 
 ## Choosing the AI providers
 
-Choose the model and the reasoning level of each step inside its box on the production board ("Phòng sản xuất"): research, script, artwork, and directing with QA. A choice is saved at once to the git-ignored `studio/factory.local.json` (`stepModels`, `stepEfforts`, `imageProvider` and `gptImageModel` only) and is refused while a job runs; you can also edit that file by hand. A step without a choice uses `agentProvider` and `claudeModel`. The director choice also covers scene repairs; the script choice covers targeted revisions. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
+Choose the model and the reasoning level of each step under its name in the "AI làm phim" panel on the right of the production board ("Phòng sản xuất"): research, script, artwork, and directing with QA. A choice is saved at once to the git-ignored `studio/factory.local.json` (`stepModels`, `stepEfforts`, `imageProvider` and `gptImageModel` only) and is refused while a job runs; you can also edit that file by hand. A step without a choice uses `agentProvider` and `claudeModel`. The director choice also covers scene repairs; the script choice covers targeted revisions. Where AI_FACTORY.md describes only Codex and ComfyUI, this section takes precedence for V3.
 
 | Setting | Value | Does the work | Needs |
 | --- | --- | --- | --- |
@@ -52,14 +52,25 @@ A new episode stops at `SCRIPT_READY` once its script has passed every check. Th
 
 The approval is kept in `factory/script-approval.json` and covers the title, the narration in both languages and the theories. If a later revision changes any of them, the episode waits for you again. Delivery notes, scenes and pictures can change without a new approval. Approving the script does not replace the review of the finished video. Episodes started before this step existed have no `scriptApproval` in `factory/request.json` and never stop here.
 
-## Real photographs
+## Picture language
 
-A few real pictures stand between the drawings: the person, the place or the machine that the narrator speaks of, for two to four seconds on the word that names it. `studio/v3-photos.mjs` looks for them once the script is finished and before it waits for you, so you approve them with the words. Episodes from five minutes aim for four photos, from twelve minutes for five, shorter ones for two. The step asks the script AI twice and takes one to two minutes.
+New episodes are directed with four limits (`v3-acting.mjs`, `v3-stage.mjs`):
+
+- One short line of words at a time, at most four words, on one object. `wordProblems` names every moment with more. Boards with dates or effects are not used.
+- `{"kind":"reframe","closeup":"role or object id","cut":true}` is a close-up. The size and place are measured, it lasts 1 to 5 seconds, and a scene of more than 15 seconds needs one. `tilt` turns it by up to 4 degrees.
+- `{"kind":"light","mood":"day|warm|cold|dark|alarm"}` changes the light with the feeling of the story.
+- The dots at the top left show the chapter (`markChapters`). They move only where a chapter begins, so a still picture is still drawn once.
+
+Sources are not read out or shown; the description of the video lists them.
+
+## Drawings after real photographs
+
+A few pictures of real things stand in the film: the person, the place or the machine that the narrator speaks of, for two to four seconds on the word that names it. `studio/v3-photos.mjs` looks for them once the script is finished and before it waits for you, so you approve them with the words. Episodes from five minutes aim for four photos, from twelve minutes for five, shorter ones for two. The step asks the script AI twice and takes one to two minutes.
 
 - **Where they come from.** The English Wikipedia article about the subject, then Wikimedia Commons, then Openverse for Flickr. One question at a time; an archive that is busy or refuses is not asked again in that run. At most two pictures of a subject come from one archive, the main picture of the article first. Files are loaded only from `upload.wikimedia.org`, `thumb.wikimedia.org` and `live.staticflickr.com`.
 - **Which ones.** Only CC0, public domain and CC BY. Share-alike, non-commercial, no-derivatives and unclear terms are refused, and so are pictures from Flickr that only carry its public domain mark, because anybody can set it. The AI then looks at up to three pictures of each subject and takes one or none. This is a careful filter, not legal advice: open the original page before you publish.
 - **Where they never stand.** Not in the opening, and never in a group that tells a theory, where a real picture would look like a proof.
-- **How they look.** The photo is scaled and otherwise unchanged, printed on white paper with its own name, the photographer and the licence below. The full credit goes into the description, `SOURCES.md` and the review package.
+- **How they look.** GPT draws every photo anew in the style of the film, with white faces for people; the photograph itself never appears in the video. The AI compares each drawing with its photo and has a wrong one drawn again, at most twice; a photo without a good drawing is left out. The drawing keeps the size and the id of the photo, so a scene that was already directed stays as it is. It is printed on white paper with the name of the subject and whom it was drawn after. This does not replace the licence: a drawing made after a photograph can still need the photographer's permission, so only the free ones above are used and named. The full credit goes into the description, `SOURCES.md` and the review package.
 - **Your choice.** The script page shows each photo with its source. **Bỏ ảnh này** takes one out, **Tìm thêm ảnh** keeps those in use and looks for the missing ones, without those you took out. The section also appears on an episode whose script is already approved, until its video is finished. Changing a photo directs only its own scene again. `"realPhotos": false` in `studio/factory.local.json` turns the step off.
 
 ## Acting on a stage
@@ -266,15 +277,21 @@ A freshness check does not extend the three days, and a source that no claim cit
 
 **Timing.** Each run is recorded in `factory/timings.json` and shown in the Factory panel. The time a script waits for your approval is not counted. `node studio/v3-timing.mjs AUTO-V3-…` prints the same table.
 
-## Two lanes, a queue and a backup AI
+## Which sources are trusted
+
+One opened article of a major agency or newsroom (`majorOutlets` in `news.mjs`: Reuters, AP, AFP, BBC, Al Jazeera and others, also in a credited reprint) is enough for a fact. Any other outlet needs a second, independent one. A page that could not be opened, or that another report contradicts, is still not used, and an accusation or a motive keeps the name of whoever said it. A claim without support is left out; the research fails only when more than half of the claims have none.
+
+## Two lanes, a queue and a pause when an allowance ends
 
 The dashboard runs two jobs side by side: one in the writing lane (`write-start`, `write-resume`, `write-revise`, `write-theories`, `write-rewrite`), which stops at the script, and one in the making lane, which draws, speaks and renders. Each lane has its own lock, `factory-writer.lock` and `factory-worker.lock`. A request that finds its lane taken waits in line (`job-queue.mjs`) and starts when the lane is free and, for the making lane, when there is enough memory. The line lives in the dashboard process: after a restart it is empty and every episode waits where it stood.
 
+On the home board you drag an episode between four equal columns: a stopped one to "Đang làm" continues it, a running one to "Cần bạn" stops it after a question, and a queued one to "Cần bạn" leaves the queue. A script or a video that waits for approval only opens for reading; dragging never approves it. The production board shows five steps on one line and the scenes in story order in an even grid, with a filter for their state. During the review the scenes stand in three equal columns, and you drag one to "Cần sửa" or "Đã xem". While scenes are directed, `scene-work.mjs` reads the kept answers in `factory/acting/` to tell which scenes are finished, which are in work and how often one was corrected, and `/api/factory/shot/<episode>?scene=SC05` serves the frame drawn for the check.
+
 "Dừng" on the production board ends the running job with every program it started (`stop-job.mjs`). Finished parts stay, and "Chạy tiếp" continues from there. Models and accounts can be changed while nothing runs.
 
-The strip above the steps shows how much of the ChatGPT allowance is left and what the rest of the episode is expected to need (`ai-forecast.mjs`); a new episode shows it for the chosen length. Every GPT and Claude call adds its token counts, without any text, to `factory/ai-usage.jsonl` (`ai-usage.mjs`), and later forecasts learn from them. The percentages come from the free `account/rateLimits/read` request of `codex app-server`. They are estimates: retries and corrections vary, and other use of the same account counts too. While a job runs, the dashboard checks once a minute and sends a macOS notification at 80% and 95%, or when the rest will not fit. `STUDIO_NOTIFY=0` turns the notifications off. Voice, alignment and the Remotion render run on this Mac and need no tokens.
+The "AI làm phim" panel of the production board shows how much of the ChatGPT allowance is left and what the rest of the episode is expected to need (`ai-forecast.mjs`); a new episode shows it for the chosen length. Every GPT and Claude call adds its token counts, without any text, to `factory/ai-usage.jsonl` (`ai-usage.mjs`), and later forecasts learn from them. The percentages come from the free `account/rateLimits/read` request of `codex app-server`. They are estimates: retries and corrections vary, and other use of the same account counts too. While a job runs, the dashboard checks once a minute and sends a macOS notification at 80% and 95%, or when the rest will not fit. `STUDIO_NOTIFY=0` turns the notifications off. Voice, alignment and the Remotion render run on this Mac and need no tokens.
 
-When the allowance of Claude or ChatGPT is used up, the text steps ask the other one until it is back (`ai-limits.mjs`), at the High level at most. `aiBackup: false`, or the box under the steps on the production board, switches this off. Pictures have no backup. When no AI is left, the job goes back into the line and continues by itself at the time the message names, or after an hour when it names none. What is known about used-up allowances is in `ai-limits.local.json`; continuing by hand, changing a model or changing the GPT account clears it.
+When the allowance of Claude or ChatGPT is used up, the episode pauses and keeps what is finished. macOS shows a notice, and the board says when the allowance returns. The user changes the account or the model of a step and presses "Chạy tiếp"; nothing starts again by itself. A revision that was interrupted is asked again with the same notes while the dashboard runs. `aiBackup: true` in `factory.local.json` would let the other AI answer instead (`ai-limits.mjs`, at the High level at most); `false` is what this Studio uses.
 
 The same place on the board lists the user's own ChatGPT accounts (`gpt-accounts.mjs`). "Thêm tài khoản" runs the official `codex login` with a separate `CODEX_HOME` in `~/.codex-accounts/`; the user signs in on OpenAI's page. `factory.local.json` keeps the name and folder of each account in `codexAccounts` and the folder in use in `codexHome`; without `codexHome` it is Codex's usual login. Studio never reads the login files and never changes the account by itself. After a change, episodes that waited for an allowance go on at once.
 
@@ -315,9 +332,24 @@ Verified facts, the signature and the story rules below take priority.
 
 Text that only explains the work, such as source notes and reasons, has no practical length limit. Text that viewers read or hear keeps one.
 
+## What keeps a viewer
+
+Rules in `writingRules()`, with checks in `v3-story.mjs`, for every new script:
+
+| Weak point | What the Studio does |
+|---|---|
+| A story far from daily life | The producer picks the topic; the Studio does not rank it. Research looks for the effect on ordinary people, and the first minute says what it changes for them. |
+| Small risk | `story.stakes`: a loss that hurts, with a deadline, spoken before the setup. `story.price`: what the choice costs. |
+| Narration that keeps stopping itself | `brakes()` counts sentences that name a source or say that something is unknown. Above one in 200 words, one more edit takes them out; statements, accusations and motives keep their source. |
+| People beside papers | The plan and the director play things instead of writing them: at most two written objects at a time, written scenes in at most a third. |
+| No answer at the end | `story.answer`: which explanation fits best, spoken as a judgement, never as proof. |
+| Thumbnail nobody understands | `thumbnail`: two to four words that name what happens and do not only ask or repeat the title. |
+
+From five minutes, `v3-viewer.mjs` also shows the plan to a reader who knows nothing about the topic, first the packaging alone. Its faults go back to the writer once; a usable plan is never lost to it. The approval page shows the stakes, the price, the answer and the thumbnail in Vietnamese. Earlier drafts keep their old form.
+
 ## Open episodes and their theories
 
-A new episode does not hand down a verdict. It tells verified facts as facts and offers labelled theories that follow from them: one or two in a 45-second pilot, two or three from five minutes, two to four from twelve. The last sentence leaves a question to the viewer. They are found first, by `studio/v3-theories.mjs`, and only then does anybody write.
+A new episode does not present a theory as proven, but the narrator says at the end which one the clues fit best and what would change that. It tells verified facts as facts and offers labelled theories that follow from them: one or two in a 45-second pilot, two or three from five minutes, two to four from twelve. The last sentence leaves a question to the viewer. They are found first, by `studio/v3-theories.mjs`, and only then does anybody write.
 
 **Finding them.** One call does nothing but reason over the evidence ledger. A theory here answers a question that the public story leaves open about something that has already happened: why now, why this number, who needed it. A forecast, an if-then calculation or a summary does not count. The call returns five, best first, each with
 

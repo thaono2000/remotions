@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {validateStory,validateTheories,validateNewStory,settleTheories,theoryBrief,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
+import {validateStory,validateTheories,validateNewStory,validateReward,validateTurns,validateThumbnail,brakes,brakeLimit,settleTheories,theoryBrief,storyReport,storyInstructions,writingInstructions} from './v3-story.mjs';
 import {chapters,publicDescription} from './v3-export.mjs';
 import {reviewBoard} from './v3-director.mjs';
 import {compileMotion} from './v3-motion.mjs';
@@ -101,6 +101,35 @@ for(const [change,message] of [
  [d=>{d.story.openings[2].vi=''},/Opening 3 needs line/],
  [d=>{d.story.openings[4].reason='Nobody knows'},/every vi and reason of story.openings in Vietnamese/]
 ])assert.throws(()=>shown(change),message);
+// What keeps a viewer: a real loss early, a price and an answer at the end.
+const paid=()=>{const s=open(),vi='Mất cả tiệm';s.groups[0].en+=' Miss it and the shop is gone.';s.groups[2].en='We wait. It costs a season. Free advice. My bet is the lights. So who really pays for a free shop?';
+ Object.assign(s.story,{stakes:{group:'G0',quote:'Miss it and the shop is gone.',vi},price:{group:'G2',quote:'It costs a season.',vi},answer:{group:'G2',quote:'My bet is the lights.',vi}});return s};
+validateReward(paid());
+for(const [change,message] of [
+ [s=>{delete s.story.stakes},/story\.stakes must quote/],
+ [s=>{s.story.stakes={...s.story.price}},/early/],
+ [s=>{s.story.answer.quote='We wait.'},/as a judgement/],
+ [s=>{s.story.answer={...s.story.answer,group:'G1',quote:'One theory: the street needs lights in the windows.'}},/story\.answer belongs in the payoff/],
+ [s=>{s.story.price.vi='A season'},/./]
+])assert.throws(()=>{const s=paid();change(s);validateReward(s)},message);
+// Something new goes wrong again and again; two and a half minutes without it are too many.
+const eventful=()=>{const kinds=['hook','conflict','setup','explanation','escalation','twist','payoff','outro'],groups=kinds.map((_,i)=>({id:'G'+i,en:'Trouble number '+i+' arrives. '+'word '.repeat(120)}));
+ return {groups,story:{phases:kinds.map((kind,i)=>({kind,group:'G'+i,title:kind})),turns:[2,4,5].map(i=>({group:'G'+i,quote:'Trouble number '+i+' arrives.',vi:'Thêm một rắc rối'}))}}};
+validateTurns(eventful(),15);validateTurns({groups:[],story:{}},.75);
+for(const [change,message] of [
+ [s=>{delete s.story.turns},/Add story\.turns/],
+ [s=>{s.story.turns.splice(1,1);s.groups[3].en+='word '.repeat(60)},/Nothing goes wrong for \d+ words before G5/],
+ [s=>{s.story.turns[0].group='G3';s.story.turns[0].quote='Trouble number 3 arrives.'},/words before G3|no later than the setup/],
+ [s=>{s.story.turns[1].quote='Trouble number 9 arrives.'},/word for word/],
+ [s=>{s.story.turns.push({group:'G6',quote:'Trouble number 6 arrives.',vi:'Thêm một rắc rối'})},/before the payoff/],
+ [s=>{s.story.turns.splice(1)},/before the payoff phase/]
+])assert.throws(()=>{const s=eventful();change(s);validateTurns(s,15)},message);
+assert.match(longWriting,/every one to two minutes something new goes wrong/);assert.doesNotMatch(pilotWriting,/every one to two minutes/);
+const face={title:'Who pays for a free shop?',thumbnail:{text:'LOST HER SHOP',vi:'Mất tiệm',sceneVi:'Chủ tiệm nhìn cửa cuốn sập xuống'}};validateThumbnail(face);
+for(const [text,message] of [['WHO SAYS NO?',/not only ask/],['FREE SHOP',/repeats the title/],['GONE',/use 2 to 4/],['SHE LOST HER ONLY SHOP',/use 2 to 4/]])assert.throws(()=>validateThumbnail({...face,thumbnail:{...face.thumbnail,text}}),message);
+assert.deepEqual(brakes([{id:'G1',en:"According to Reuters, rents fell. The shop is empty. We don't know why. AFP reported on it. She says goodbye."}]).map(b=>b.sentence),['According to Reuters, rents fell.',"We don't know why.",'AFP reported on it.']);
+assert.deepEqual([.75,15].map(m=>brakeLimit(m*167)),[2,13]);
+for(const rules of [pilotWriting,longWriting]){assert.match(rules,/something that hurts/);assert.match(rules,/which theory the clues fit best/);assert.match(rules,/Never drop who said it when it is an accusation/);assert.match(rules,/It never only asks/)}
 const plan={duration:1350,scenes:[
  {from:0,audio:[{id:'G0',from:0,duration:450},{id:'G1',from:450,duration:450}],beats:[{title:'Intro'}]},
  {from:900,audio:[{id:'G2',from:0,duration:450}],beats:[{title:'End'}]}
@@ -155,7 +184,10 @@ assert.throws(()=>validateDraft(guess,catalog),/SC: Put the word THEORY in a bea
 guess.scenes[0].groups[1].beats[0].title='THEORY 1: LIGHTS';validateDraft(guess,catalog);
 const edit=(theories,sources=claims)=>applyRevision(guess,{explanation:'Shorter',metadata:{title:'Who pays?'},story:{...guess.script.story,theories}},catalog,sources);
 assert.equal(edit(guess.script.story.theories).draft.title,'Who pays?');
-assert.match(publicDescription(guess),/^Example\n\n.*labelled as theories, not established facts\.$/s);assert.equal(publicDescription(draft),'Example');
+assert.match(publicDescription(guess),/^Example\n\n.*labelled as theories, not established facts\.$/s);assert.equal(publicDescription(draft),'Example\n\nSources:\n- b.org: Test https://b.org');
+// Sources that the narration uses are listed for the viewer, in the room YouTube gives.
+const listed={...draft,script:{...draft.script,groups:[{id:'G1',sourceIds:['A','B']}]},sources:[{id:'A',publisher:'Paper',title:'A <b> title',url:'https://a.example/1'},{id:'C',publisher:'Unused',title:'x',url:'https://c.example'},...Array.from({length:40},(_,i)=>({id:'B',publisher:'Agency '+i,title:'t'.repeat(200),url:'https://b.example/'+i}))]};
+assert.match(publicDescription(listed),/Sources:\n- Paper: A b title https:\/\/a\.example\/1\n- Agency 0/);assert.doesNotMatch(publicDescription(listed),/Unused/);assert.ok(publicDescription(listed).length<2700);
 assert.throws(()=>edit(undefined),/needs 1 to 4 theories/);
 assert.throws(()=>edit([{...guess.script.story.theories[0],clues:[{claim:'CLAIM-1',group:'G1',vi:'Miễn tiền thuê'},{claim:'CLAIM-7',group:'G1',vi:'Không có thật'}]}]),/not in the ledger/);
 // The weighed ideas stay beside a changed story. A theory that tells something else

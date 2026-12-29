@@ -51,6 +51,12 @@ export function reportingOrigin(s){
  return originDomain(s.originDomain)??outlet(s.url);
 }
 
+// The producer trusts what the staff of these agencies and newsrooms report: one
+// of them is enough for a fact. Every other outlet needs a second one.
+const major=new Set(['reuters.com','apnews.com','afp.com','bbc.com','aljazeera.com','bloomberg.com','nytimes.com','wsj.com','washingtonpost.com','theguardian.com','ft.com','economist.com','cnn.com','npr.org','pbs.org','cbsnews.com','nbcnews.com','abcnews.go.com','cnbc.com','dw.com','france24.com','lemonde.fr','spiegel.de','dpa.com','efe.com','ansa.it','kyodonews.net','nhk.or.jp','yna.co.kr','thecanadianpress.com']);
+export const majorOutlets=[...major];
+export const trustedReport=s=>s.kind==='reporting'&&major.has(reportingOrigin(s));
+
 // Keep the existing single news worker. Pass a compact directory, not the
 // full JSON, so it can search local-language outlets for any market.
 export function newsGuidance(preferred){

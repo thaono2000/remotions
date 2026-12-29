@@ -133,6 +133,16 @@ function baseOf(prop, look, place, actions, frame, actors) {
 	);
 	const hand = handAt(actor, place.hand),
 		angle = actor.leanDegrees;
+	// Once the object is hidden, the person may take a pose without that hand.
+	// A visible object without a hand is refused before anything is drawn.
+	if (!hand)
+		return {
+			x: actor.x * 1920,
+			y: actor.ground * 1080,
+			angle: 0,
+			opacity: 0,
+			depth: actor.ground,
+		};
 	const offset = rotate(
 		{
 			x: (0.5 - prop.hold.x) * look.seen.width,
@@ -349,14 +359,30 @@ export function cameraState(base, actions, frame) {
 	let s = {...base};
 	for (const a of actions.filter((a) => a.kind === 'reframe'))
 		if (frame >= a.at) {
-			const t = progress(frame, a);
+			// A cut shows the new view at once.
+			const t = a.cut ? 1 : progress(frame, a);
+			const tilt = lerp(a.from.tilt ?? 0, a.to.tilt ?? 0, t);
 			s = {
 				scale: lerp(a.from.scale, a.to.scale, t),
 				x: lerp(a.from.x, a.to.x, t),
 				y: lerp(a.from.y, a.to.y, t),
+				...(tilt ? {tilt} : {}),
 			};
 		}
 	return s;
+}
+// The light of the place follows the feeling of the story.
+export function lightState(actions, frame) {
+	const all = actions.filter((x) => x.kind === 'light' && frame >= x.at);
+	const a = all.at(-1);
+	if (!a) return null;
+	const amount = progress(frame, a),
+		before = all.at(-2)?.mood ?? 'day';
+	const layers = [
+		{mood: before, opacity: 1 - amount},
+		{mood: a.mood, opacity: amount},
+	].filter((x) => x.mood !== 'day' && x.opacity > 0);
+	return layers.length ? layers : null;
 }
 
 // Screen-space sizes are shared with the compiler's safe-area checks.
@@ -393,7 +419,10 @@ export function pictureState(beat, frame) {
 	const visible = (s) => (s.opacity > 0 ? s : null);
 	const started = (kinds) =>
 		actions.filter((a) => kinds.includes(a.kind) && frame >= a.at);
+	const light = lightState(actions, frame);
 	return {
+		...(light ? {light} : {}),
+		...(beat.marker ? {marker: beat.marker} : {}),
 		camera: cameraState(beat.camera, actions, frame),
 		title: titleState(beat.title, actions, frame),
 		overlays: beat.overlays.map((o, i) => mapOpacity(o, i, actions, frame)),

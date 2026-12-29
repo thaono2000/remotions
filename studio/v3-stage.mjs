@@ -5,6 +5,8 @@ import {actorBox,actorState,cameraState,handPoint,propState,titleState} from '..
 // is said is shown by what they do. This file turns the objects a director names
 // into measured drawings and checks that nothing floats, hides or covers a face.
 export const stageKinds=['prop-look','tag','prop-move','prop-hide','title'];
+// The light of a stage. "day" is the picture as it was painted.
+export const MOODS=['day','warm','cold','dark','alarm'];
 export const TONES=['dark','red','green','amber'];
 const round=v=>Math.round(v*100)/100,rounded=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,round(v)]));
 const line=(v,max,name)=>{insist(typeof v==='string'&&v.trim()&&v.length<=max,name+' needs 1 to '+max+' characters');return v.trim()};
@@ -272,10 +274,22 @@ const bodyBox=s=>{const b=actorBox(s);return {left:b.visibleLeft,right:b.visible
 const faceBox=b=>({left:b.left+(b.right-b.left)*.15,right:b.right-(b.right-b.left)*.15,top:b.top,bottom:b.top+(b.bottom-b.top)*.34});
 
 // A push-in may not cut anything off or lift it into the title. It pans just
-// enough, or stays a little wider.
+// enough, or stays a little wider. A close-up is meant to leave things out: it is
+// set on the face or the object it names, wherever that is by then.
 export function fitCamera(out,actions){
- const moves=actions.filter(a=>a.kind==='reframe');let from={...out.camera};
+ const moves=actions.filter(a=>a.kind==='reframe'),problems=[];let from={...out.camera};
  for(const [i,a] of moves.entries()){
+  if(a.closeup){
+   const end=moves[i+1]?.at??out.duration,length=(end-a.at)/30,name=a.closeup.role??out.props[a.closeup.prop].id,boxes=[];
+   for(let f=a.at;f<end;f+=3){
+    const s=a.closeup.role!==undefined?actorState(out.actors.find(x=>x.role===a.closeup.role),actions,f):propState(out.props[a.closeup.prop],a.closeup.prop,actions,f,out.actors);
+    if(s.opacity>.5)boxes.push(a.closeup.role!==undefined?faceBox(bodyBox(s)):propBox(s));
+   }
+   if(length<1||length>5)problems.push('the close-up of '+name+' at '+(a.at/30).toFixed(1)+'s lasts '+length.toFixed(1)+'s; 1 to 5 seconds are right. End it with the next reframe');
+   if(!boxes.length){problems.push('the close-up of '+name+' at '+(a.at/30).toFixed(1)+'s shows nothing: '+name+' is not visible then');a.from=from;a.to=from;continue}
+   const b={left:Math.min(...boxes.map(b=>b.left)),right:Math.max(...boxes.map(b=>b.right)),top:Math.min(...boxes.map(b=>b.top)),bottom:Math.max(...boxes.map(b=>b.bottom))};
+   a.from=from;a.to=closeView(b,a.closeup.role!==undefined,a.tilt??0);from=a.to;continue;
+  }
   const seen=[];
   for(let f=a.at;f<=(moves[i+1]?.at??out.duration-1);f+=3){
    const title=titleState(out.title,actions,f);
@@ -288,6 +302,30 @@ export function fitCamera(out,actions){
   // At the plain picture nothing can be gained by moving the camera.
   a.from=from;a.to=scale>1?{scale:round(scale),x:round(between(a.to.x,...x)),y:round(between(a.to.y,...y))}:{scale:1,x:0,y:0};from=a.to;
  }
+ return problems;
+}
+// The camera for one box, a little below the middle so that the title stays off
+// it. A tilted picture still has to cover the corners of the screen.
+function closeView(b,face,tilt){
+ const w=b.right-b.left,h=b.bottom-b.top,scale=round(between(face?Math.min(500/h,900/w):Math.min(600/h,1100/w),face?1.5:1.3,2.1)),r=tilt*Math.PI/180,c=Math.cos(r),s=Math.sin(r),q=Math.abs(s);
+ const hw=(960*c+540*q)/scale+1,hh=(540*c+960*q)/scale+1,x=between((b.left+b.right)/2,hw,1920-hw)-960,y=between((b.top+b.bottom)/2-24/scale,hh,1080-hh)-540;
+ return {scale,x:round(-scale*(x*c-y*s)),y:round(-scale*(x*s+y*c)),...(tilt?{tilt}:{})};
+}
+// One short line at a time, wherever it stands. Every finding says when.
+export function wordProblems(out,actions){
+ const found=new Map(),say=(key,f,message)=>{const x=found.get(key);if(x)x.last=f;else found.set(key,{first:f,last:f,message})};
+ for(let f=0;f<out.duration;f+=3){
+  const carry=[];
+  for(const [i,p] of out.props.entries()){
+   const s=propState(p,i,actions,f,out.actors);if(s.opacity<=.5||!s.looks)continue;
+   const t=[...s.looks].sort((a,b)=>b.opacity-a.opacity)[0].look.text,rows=[t?.headingRows,t?.bigRows,...(t?.lines??[]).map(l=>l.rows),s.tag&&s.tag.opacity>.5?s.tag.rows:null].filter(r=>r?.length).map(r=>r.join(' '));
+   if(rows.length)carry.push(p.id);
+   if(rows.length>1)say('rows '+p.id,f,p.id+' carries '+rows.length+' lines ('+rows.join(' / ')+'). Keep the one that matters, or show the rest with things');
+   for(const r of rows)if(r.split(' ').length>4)say('long '+p.id+r,f,'"'+r+'" on '+p.id+' is too long; four words are the limit');
+  }
+  if(carry.length>1)say('two '+carry.join(),f,carry.join(' and ')+' carry words at the same time. Take the words off one of them ("text":null or an empty tag) before the other one speaks');
+ }
+ return [...found.values()].filter(x=>x.last-x.first>=12).map(x=>out.id+' from '+(x.first/30).toFixed(1)+'s: '+x.message);
 }
 
 // Looks at the finished stage as the viewer sees it. Every problem says when it
@@ -297,14 +335,16 @@ export function stageProblems(out,actions,skip=new Set()){
  for(let f=0;f<n;f+=3){
   const people=out.actors.map(a=>actorState(a,actions,f)).filter(s=>s.opacity>.9).map(s=>({role:s.role,ground:s.ground,box:bodyBox(s),pose:s.art})),c=cameraState(out.camera,actions,f);
   const title=titleState(out.title,actions,f),things=out.props.map((p,i)=>({id:p.id,s:propState(p,i,actions,f,out.actors)})).filter(x=>x.s.opacity>.5&&!skip.has(x.id)).map(x=>({...x,box:propBox(x.s)}));
+  // A close-up may cut off what is not its subject.
+  const near=c.scale>1.2;
   const screen=b=>({left:(b.left-960)*c.scale+960+c.x,right:(b.right-960)*c.scale+960+c.x,top:(b.top-540)*c.scale+540+c.y,bottom:(b.bottom-540)*c.scale+540+c.y});
   for(const t of things){
    const r=screen(t.box);
-   if(r.left<4||r.right>1916||r.top<4||r.bottom>1076)say('frame '+t.id,f,t.id+' leaves the picture. Move it in, make it smaller, or pan less');
-   if(title.text&&title.opacity>.5&&r.top<TITLE-4&&underTitle(r.left,r.right))say('title '+t.id,f,t.id+' touches the title at the top. Lower it or make it smaller');
+   if(!near&&(r.left<4||r.right>1916||r.top<4||r.bottom>1076))say('frame '+t.id,f,t.id+' leaves the picture. Move it in, make it smaller, or pan less');
+   if(!near&&title.text&&title.opacity>.5&&r.top<TITLE-4&&underTitle(r.left,r.right))say('title '+t.id,f,t.id+' touches the title at the top. Lower it or make it smaller');
    if(t.s.tag){
     const b=tagBox(t.s),e=screen(b);
-    if(e.left<4||e.right>1916||e.top<4||e.bottom>1076)say('stamp '+t.id,f,'the tag on '+t.id+' is cut off at the edge. Move '+t.id+' towards the middle or use a shorter tag');
+    if(!near&&(e.left<4||e.right>1916||e.top<4||e.bottom>1076))say('stamp '+t.id,f,'the tag on '+t.id+' is cut off at the edge. Move '+t.id+' towards the middle or use a shorter tag');
     for(const p of people)if(t.s.holder===p.role||t.s.depth>=p.ground){if(shared(b,faceBox(p.box))>.12*area(faceBox(p.box)))say('stamp '+t.id+p.role,f,'the tag on '+t.id+' covers the face of '+p.role+'. Move them apart or use a shorter tag')}
      else if(shared(b,p.box)>.3*area(b))say('stamp '+t.id+p.role,f,'the tag on '+t.id+' ('+across(b)+') is hidden behind '+p.role+', who covers '+across(p.box)+'. Move one of them');
    }

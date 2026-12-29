@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {compileDraft,estimatedSpeech} from './v3-rehearsal.mjs';
+import {compileDraft,estimatedSpeech,markChapters} from './v3-rehearsal.mjs';
 import {visibleBox,onHand,emptyArea,middleArea,closeHoles,lookAt} from './v3-look.mjs';
-import {largest,tagBox} from './v3-stage.mjs';
+import {largest,tagBox,wordProblems} from './v3-stage.mjs';
 import {actScene,director,keyMoments} from './v3-acting.mjs';
 import {visualPaths} from './v3-cache.mjs';
 import {validateMotionMedia} from './v3-render.mjs';
@@ -73,6 +73,12 @@ test('a held paper follows the measured hand, also while the body leans',()=>{
  assert.throws(()=>compile(base(lively.filter(a=>a.kind!=='tag'),{props:[{id:'form',asset:'form',heldBy:'nora',hand:'right',size:.1}]})),/idle of nora has no free right hand/);
  const carry=[...lively.filter(a=>a.kind!=='tag'&&a.phrase!=='the name'),{kind:'pose',role:'nora',asset:'carry',phrase:'the name'}];
  assert.throws(()=>compile(base(carry,{props:[{id:'form',asset:'form',heldBy:'nora',hand:'left',size:.1}]})),/carry of nora has no free left hand/);
+});
+test('a person may take a pose without that hand once the object is hidden',()=>{
+ const rest=lively.filter(a=>a.kind!=='tag'&&a.phrase!=='the name'),end={kind:'pose',role:'nora',asset:'carry',phrase:'the name'},held={props:[{id:'form',asset:'form',heldBy:'nora',hand:'left',size:.1}]};
+ const pose=rest.find(a=>a.kind==='pose'),b=only(compile(base([{kind:'prop-hide',prop:'form',phrase:pose.phrase,seconds:.3},...rest,end],held)));
+ for(let f=0;f<b.duration;f++)assert.ok(shows(b,f).props.every(p=>!p||Number.isFinite(p.x)&&Number.isFinite(p.y)));
+ assert.throws(()=>compile(base([...rest,end],held)),/carry of nora has no free left hand/);
 });
 test('a mirrored figure has its left hand on the other side',()=>{
  const flipped=hand=>base(lively.filter(a=>a.kind!=='tag'),{actors:[{...people()[0],flip:true},people()[1]],props:[{id:'form',asset:'form',heldBy:'nora',hand,size:.1}]});
@@ -258,6 +264,39 @@ test('every picture is looked at once; the answer is checked and kept for that f
   await assert.rejects(lookAt([{...list[1],sha256:'d'.repeat(64)}],{...order,ask:async()=>({pictures:[{...good[1],fault:{...fault,reference:'open_box'}}]})}),/choose the new reference from the list/);
   await assert.rejects(look([{...list[1],sha256:'c'.repeat(64)}],async()=>({pictures:[]})),/Return exactly the pictures box/);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('a close-up cuts to the face, stays inside the painted picture and cuts back',()=>{
+ const near={kind:'reframe',closeup:'nora',cut:true,tilt:3,phrase:'says no'},back={kind:'reframe',scale:1,x:0,y:0,cut:true,phrase:'the name'};
+ const b=only(compile(base([...lively,near,back]))),[a,z]=b.motion.actions.filter(x=>x.kind==='reframe'),view=f=>shows(b,f).camera;
+ assert.deepEqual(view(a.at-1),{scale:1,x:0,y:0});assert.ok(view(a.at).scale>=1.5&&view(a.at).tilt===3);assert.deepEqual(view(z.at),{scale:1,x:0,y:0});
+ // The corners of the screen, taken back into the picture, still lie on it.
+ const {scale,x,y,tilt}=view(a.at),r=-tilt*Math.PI/180;
+ for(const u of [-960,960])for(const v of [-540,540]){const p=(u-x)/scale,q=(v-y)/scale,px=p*Math.cos(r)-q*Math.sin(r),py=p*Math.sin(r)+q*Math.cos(r);assert.ok(Math.abs(px)<=960&&Math.abs(py)<=540,[u,v,px,py].join())}
+ // The head is on the screen and below the title.
+ const face={x:.25*1920,y:.93*1080-.6*1080*.85},q=(face.x-960),w=(face.y-540),t=tilt*Math.PI/180;
+ const sx=scale*(q*Math.cos(t)-w*Math.sin(t))+x+960,sy=scale*(q*Math.sin(t)+w*Math.cos(t))+y+540;assert.ok(sx>300&&sx<1620&&sy>200&&sy<900,sx+' '+sy);
+ assert.ok(only(compile(base([...lively,{...near,closeup:'box',tilt:0},back]))).motion.actions.some(x=>x.closeup?.prop===0));
+ assert.throws(()=>compile(base([...lively,near,{...back,phrase:'Now Nora'}])),/lasts 0\.\ds; 1 to 5 seconds/);
+ assert.throws(()=>compile(base([...lively,{...near,closeup:'stranger'},back])),/unknown person or object: stranger/);
+});
+test('the light turns on its word and is still in between',()=>{
+ const b=only(compile(base([...lively,{kind:'light',mood:'cold',phrase:'says no',seconds:.5},{kind:'light',mood:'day',phrase:'the name',seconds:.5}]))),[a,z]=b.motion.actions.filter(x=>x.kind==='light');
+ assert.equal(shows(b,a.at-1).light,undefined);assert.deepEqual(shows(b,a.at+a.frames).light,[{mood:'cold',opacity:1}]);assert.equal(shows(b,z.at+z.frames).light,undefined);
+ assert.throws(()=>compile(base([...lively,{kind:'light',mood:'pink',phrase:'says no'}])),/mood must be one of/);
+});
+test('the picture carries one short line of words at a time',()=>{
+ const found=(props,actions=lively)=>{const b=only(compile(base(actions,{props})));return wordProblems(b,b.motion.actions).join(' | ')},box={id:'box',asset:'box',on:'table',x:.5,size:.12},form={id:'form',asset:'form',on:'floor',x:.5,y:.95,size:.14};
+ assert.equal(found([box]),'');assert.match(found([box,{...form,text:{big:'NO'}}]),/box and form carry words at the same time/);
+ assert.match(found([box,{...form,text:{heading:'RULES',lines:[{text:'One'}]}}]),/form carries 2 lines \(RULES \/ One\)/);
+ assert.match(found([box,{...form,text:{lines:[{text:'A b c d e'}]}}]),/four words are the limit/);
+ // Words that are gone before the next ones come are fine.
+ assert.equal(found([box,{...form,text:{big:'NO'}}],[{kind:'prop-look',prop:'form',text:null,phrase:'on the table',seconds:.2},...lively]),'');
+});
+test('the chapter marker moves only where a chapter begins',()=>{
+ const groups=['G01','G02','G03','G04'].map(id=>({id})),phases=[{group:'G01'},{group:'G02'},{group:'G04'}],timeline={scenes:[{audio:groups.map(g=>({id:g.id})),beats:groups.map(g=>({id:g.id+'-B01'}))}]};
+ markChapters(timeline,{groups,story:{phases}});assert.deepEqual(timeline.scenes[0].beats.map(b=>b.marker.index),[1,2,2,3]);
+ const plain={scenes:[{audio:[{id:'G01'}],beats:[{id:'G01-B01'}]}]};markChapters(plain,{groups});assert.equal(plain.scenes[0].beats[0].marker,undefined);
 });
 
 // ---- the director's loop ----

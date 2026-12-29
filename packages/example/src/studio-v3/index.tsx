@@ -797,6 +797,44 @@ const InformationPanel: React.FC<{state: PanelState}> = ({state}) => {
 		</div>
 	);
 };
+// Laid over the scene, under the title: the middle keeps its colours.
+const lights: Record<string, string> = {
+	warm: 'radial-gradient(circle at 50% 42%,#fffaf0 0%,#fff1d6 45%,#ffd894 100%)',
+	cold: 'radial-gradient(circle at 50% 42%,#f6f9ff 0%,#eef4fd 45%,#9db9de 100%)',
+	dark: 'radial-gradient(circle at 50% 45%,#ffffff 0%,#b9c0d6 38%,#3f4663 100%)',
+	alarm:
+		'radial-gradient(circle at 50% 45%,#ffffff 0%,#fff1ee 48%,#ff9c8b 100%)',
+};
+// Where the viewer is in the story: one dot for each chapter.
+const MarkerView: React.FC<{marker: {index: number; count: number}}> = ({
+	marker,
+}) => (
+	<div
+		style={{
+			position: 'absolute',
+			left: 36,
+			top: 36,
+			display: 'flex',
+			alignItems: 'center',
+			gap: 9,
+			padding: '11px 14px',
+			background: '#17212bd9',
+			borderRadius: 18,
+		}}
+	>
+		{Array.from({length: marker.count}, (_, i) => (
+			<div
+				key={i}
+				style={{
+					width: i + 1 === marker.index ? 38 : 13,
+					height: 13,
+					borderRadius: 7,
+					background: i < marker.index ? '#ffae55' : '#fff2ca4d',
+				}}
+			/>
+		))}
+	</div>
+);
 const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 	// The only place that reads the frame. See pictureState.
 	const picture = pictureState(beat, useCurrentFrame()),
@@ -862,7 +900,8 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 						camera.y +
 						'px) scale(' +
 						camera.scale +
-						')',
+						')' +
+						(camera.tilt ? ' rotate(' + camera.tilt + 'deg)' : ''),
 					transformOrigin: 'center',
 				}}
 			>
@@ -892,6 +931,17 @@ const BeatView: React.FC<{beat: Beat}> = ({beat}) => {
 				).map((x) => x.view)}
 				{beat.props.map((p, i) => p.insert && drawProp(p, i))}
 			</AbsoluteFill>
+			{picture.light?.map(({mood, opacity}) => (
+				<AbsoluteFill
+					key={mood}
+					style={{
+						background: lights[mood],
+						opacity,
+						mixBlendMode: 'multiply',
+					}}
+				/>
+			))}
+			{picture.marker ? <MarkerView marker={picture.marker} /> : null}
 			{picture.title.text ? (
 				<div
 					style={{

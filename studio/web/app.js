@@ -1,40 +1,34 @@
 import {mountNiches} from './niches.js';
 import {mountBreakouts} from './breakouts.js';
-import {askDialog,effortName,listStep,listSteps,openBoard,overlapNote,postedVideo,stopReason,usageRow} from './board.js';
+import {askDialog,effortName,listStep,listSteps,meters,openBoard,overlapNote,postedVideo,roleList,roleOf,roleSign,stopReason,usageRow} from './board.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let factoryState=null,factorySelected='',factoryEpisode=null;
 let state=null,section='Factory',polling=false;
-let deskTab='today',research=null,trendQuery='',channel=null,publishing='',disk=null;
+let allowance=null,deskTab='today',research=null,trendQuery='',channel=null,publishing='',disk=null;
 const tabs=['Factory','Trending','Channel'];
 const labels={Factory:'Sản xuất',Trending:'Đề tài',Channel:'Kênh'};
 const subtitles={Trending:'Tìm, chấm điểm và lưu ý tưởng cho tập tiếp theo.',Channel:'Chuẩn bị gói đăng và theo dõi lượt xem trên YouTube.'};
 const paths={
  Factory:'M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z',Trending:'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6',Channel:'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM10 9l5 3-5 3z',
- sun:'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4',moon:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z',
  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2',alert:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 8v4M12 16h.01',warn:'M21.7 18l-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01',
  page:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 15l2 2 4-4',check:'M20 6L9 17l-5-5',disk:'M21 5c0 1.7-4 3-9 3S3 6.7 3 5s4-3 9-3 9 1.3 9 3zM3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3',
  search:'M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M21 21l-4.3-4.3',list:'M8 6h13M8 12h13M8 18h13M4 6h.01M4 12h.01M4 18h.01',cards:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
- play:'M7 5l12 7-12 7z',pause:'M8 5v14M16 5v14',box:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',chart:'M12 20V10M18 20V4M6 20v-4',more:'M12 5h.01M12 12h.01M12 19h.01',copy:'M9 9h12v12H9zM5 15H3V3h12v2',bin:'M3 6h18M19 6l-1 15H6L5 6M8 6V3h8v3',close:'M18 6L6 18M6 6l12 12'
+ board:'M4 5h5v14H4zM11 5h4v9h-4zM17 5h3v6h-3z',back:'M15 5l-7 7 7 7',
+ plus:'M12 5v14M5 12h14',play:'M7 5l12 7-12 7z',pause:'M8 5v14M16 5v14',box:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',chart:'M12 20V10M18 20V4M6 20v-4',more:'M12 5h.01M12 12h.01M12 19h.01',copy:'M9 9h12v12H9zM5 15H3V3h12v2',bin:'M3 6h18M19 6l-1 15H6L5 6M8 6V3h8v3',close:'M18 6L6 18M6 6l12 12'
 };
 const svg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
-const stageNames={CREATED:'Chuẩn bị',PREFLIGHT:'Kiểm tra máy',RESEARCH:'Tìm và kiểm chứng nguồn',WRITING:'Viết kịch bản',SCRIPT_REPAIR:'Sửa kịch bản',SCRIPT_READY:'Chờ duyệt kịch bản',ASSETS_AND_VOICE:'Vẽ hình và đọc giọng',VOICE_REPAIR:'Đọc lại câu cuối',ALIGNMENT:'Khớp lời',ALIGNMENT_REPAIR:'Sửa cảnh',DIRECTOR_QA:'Soát nội dung',REVIEW_RENDER:'Dựng video 1080p',RENDER_REPAIR:'Sửa và dựng lại',REVIEW_READY:'Chờ duyệt',REVISING:'Lên phương án sửa',PRODUCING:'Đóng gói video',COMPLETED:'Đã xuất 1080p',BLOCKED:'Bị dừng'};
+const stageNames={CREATED:'Chuẩn bị',PREFLIGHT:'Kiểm tra máy',RESEARCH:'Tìm và kiểm chứng nguồn',WRITING:'Viết kịch bản',SCRIPT_REPAIR:'Sửa kịch bản',SCRIPT_READY:'Chờ duyệt kịch bản',ASSETS_AND_VOICE:'Vẽ hình và đọc giọng',VOICE_REPAIR:'Đọc lại câu cuối',ALIGNMENT:'Khớp lời',ALIGNMENT_REPAIR:'Sửa cảnh',DIRECTOR_QA:'Đạo diễn từng cảnh',REVIEW_RENDER:'Dựng video 1080p',RENDER_REPAIR:'Sửa và dựng lại',REVIEW_READY:'Chờ duyệt',REVISING:'Lên phương án sửa',PRODUCING:'Đóng gói video',COMPLETED:'Đã xuất 1080p',BLOCKED:'Bị dừng'};
 const localTime=t=>new Date(t).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
 const clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
 const duration=s=>s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây';
-// Light unless the user chose dark; the choice stays in this browser.
+// Dark unless the user chose light; the choice stays in this browser.
 function setTheme(theme,keep=true){
  document.documentElement.dataset.theme=theme;if(keep)try{localStorage.setItem('rs-studio-theme',theme)}catch{/* The choice then lasts until the page closes. */}
- document.querySelectorAll('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.themeSet===theme)));
- $('theme-toggle').innerHTML=svg(theme==='dark'?'sun':'moon');
 }
-{let saved=null;try{saved=localStorage.getItem('rs-studio-theme')}catch{/* No storage: light. */}
- document.querySelectorAll('[data-theme-set]').forEach(b=>{b.innerHTML=svg(b.dataset.themeSet==='dark'?'moon':'sun')+b.textContent;b.onclick=()=>setTheme(b.dataset.themeSet)});
- $('theme-toggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');setTheme(saved==='dark'?'dark':'light',false)}
-// On a narrow screen the sidebar slides in over the page.
-function openMenu(on){$('sidebar').classList.toggle('open',on);$('scrim').hidden=!on;$('menu-open').setAttribute('aria-expanded',String(on));if(on)$('nav').querySelector('button')?.focus()}
-$('menu-open').onclick=()=>openMenu(true);$('scrim').onclick=()=>openMenu(false);
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sidebar').classList.contains('open')){openMenu(false);$('menu-open').focus()}});
+const flipTheme=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+{let saved=null;try{saved=localStorage.getItem('rs-studio-theme')}catch{/* No storage: dark. */}
+ $('theme-toggle').onclick=flipTheme;setTheme(saved==='light'?'light':'dark',false)}
 let toastTimer;function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true},2600)}
 // Draws a part again only when it differs, so focus and pictures stay as they are.
 const drawn=new WeakMap();
@@ -65,14 +59,16 @@ const isBusy=id=>!!jobOf(id)||workers().some(w=>w.id===id);
 const queued=()=>state?.jobs.filter(j=>j.status==='queued').reverse()??[];
 function nav(){
  const waiting=(factoryState?.episodes??[]).filter(e=>urgent(episodeState(e))).length;
- $('nav').innerHTML=tabs.map(t=>'<button data-tab="'+t+'" class="'+(section===t?'active':'')+'"'+(section===t?' aria-current="page"':'')+'>'+svg(t)+labels[t]+(t==='Factory'&&waiting?'<b class="badge" aria-label="'+waiting+' việc đang chờ bạn">'+waiting+'</b>':'')+'</button>').join('');
- $('nav').querySelectorAll('button').forEach(b=>b.onclick=async()=>{openMenu(false);await navigate(b.dataset.tab);scrollTo(0,0)});
+ $('nav').innerHTML=tabs.map(t=>'<button data-tab="'+t+'" class="'+(section===t?'active':'')+'"'+(section===t?' aria-current="page"':'')+'>'+svg(t)+'<span>'+labels[t]+'</span>'+(t==='Factory'&&waiting?'<b class="badge" aria-label="'+waiting+' việc đang chờ bạn">'+waiting+'</b>':'')+'</button>').join('');
+ $('nav').querySelectorAll('button').forEach(b=>b.onclick=async()=>{factorySelected='';await navigate(b.dataset.tab);scrollTo(0,0)});
  const busy=(factoryState?.episodes??[]).filter(e=>episodeState(e).key==='running');
  $('machine').textContent=busy.length?busy.length>1?'Đang chạy '+busy.length+' tập':'Đang dựng · '+(stageNames[busy[0].status.stage]??busy[0].status.stage):isRunning()?'Đang chạy một tác vụ':'Máy đang rảnh';
  $('machine-dot').classList.toggle('busy',isRunning());diskBox();
 }
 async function navigate(t){
- section=t;notice('');nav();$('heading').textContent=$('crumb').textContent=labels[t];$('subtitle').textContent=t==='Factory'?factoryState?waitingText():'':subtitles[t];
+ section=t;notice('');nav();$('page-tools').replaceChildren();
+ const one=t==='Factory'&&factoryState?.episodes.find(e=>e.id===factorySelected);
+ $('heading').textContent=one?nameOf(one):labels[t];$('page-back').hidden=!one;$('subtitle').textContent=t!=='Factory'?subtitles[t]:one?episodeState(one).label:factoryState?waitingText():'';
  try{
   if(t==='Factory'||t==='Channel'){
    // An older dashboard process has no channel figures; the rest still works.
@@ -105,6 +101,8 @@ function episodeState(e){
  if(busy)return {key:'running',label:'Đang dựng · '+(stageNames[stage]??stage),action:'Theo dõi'};
  if(stage==='COMPLETED')return posted(e)?{key:'posted',label:'Đã đăng',action:'Xem gói đăng'}:{key:'publish',label:'Đã xuất 1080p · chờ đăng',action:'Chuẩn bị đăng'};
  if(stage==='SCRIPT_READY')return {key:'script',label:'Chờ bạn duyệt kịch bản',action:'Đọc và duyệt'};
+ // Its review no longer holds, for instance after the picture rules changed.
+ if(stage==='REVIEW_READY'&&!e.approved&&e.seconds==null)return {key:'stopped',label:'Cần dựng lại hình',action:'Xem và chạy tiếp'};
  if(stage==='REVIEW_READY'&&!e.approved)return {key:'review',label:'Chờ bạn duyệt',action:'Xem và duyệt'};
  return {key:'stopped',label:stage==='BLOCKED'?'Bị dừng':'Dừng giữa chừng ở bước '+(stageNames[stage]??stage),action:e.approved?'Xem lỗi':'Xem và chạy tiếp'};
 }
@@ -113,7 +111,7 @@ function openEpisode(id){
  if(key==='publish'||key==='posted'){publishing=id;return navigate('Channel').then(()=>scrollTo(0,0))}
  return key==='script'||key==='stopped'&&e.approved||e.request.engineVersion!==3?showDetail(id):productionBoard(id);
 }
-async function showDetail(id){factorySelected=id;await navigate('Factory');$('factory-detail').scrollIntoView({block:'start'})}
+async function showDetail(id){factorySelected=id;await navigate('Factory');scrollTo(0,0)}
 const space=b=>b>=1e9?(b/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+'\u00a0GB':Math.max(1,Math.round(b/1e6))+'\u00a0MB';
 async function removeEpisode(id){
  const e=factoryState.episodes.find(x=>x.id===id),d=disk?.episodes[id];
@@ -143,8 +141,7 @@ const diskSum=k=>Object.values(disk?.episodes??{}).reduce((n,d)=>n+d[k],0);
 function diskBox(){
  const used=diskSum('bytes'),old=diskSum('leftover'),box=$('disk-mini');box.hidden=!disk;if(!disk)return;
  // The free space comes from the dashboard process; one from before does not send it.
- fill('disk-mini','<div><span>Các tập trên máy</span><b>'+(used?space(used):'0 MB')+'</b></div>'+(disk.free?'<progress max="'+(used+disk.free)+'" value="'+used+'" aria-label="Phần ổ đĩa các tập đang dùng"></progress>':'')+
-  '<div><span>'+(disk.free?'Ổ đĩa còn '+space(disk.free):(factoryState?.episodes.length??0)+' tập đang lưu')+'</span>'+(old?'<button type="button" id="clean-disk" title="'+esc(space(old))+' là cảnh của các bản dựng trước" '+buttonsDisabled()+'>Dọn cảnh cũ</button>':'')+'</div>');
+ fill('disk-mini','<span>Các tập '+(used?space(used):'0 MB')+(disk.free?' · ổ đĩa còn '+space(disk.free):'')+'</span>'+(old?'<button type="button" id="clean-disk" title="'+esc(space(old))+' là cảnh của các bản dựng trước" '+buttonsDisabled()+'>Dọn cảnh cũ</button>':''));
  if($('clean-disk'))$('clean-disk').onclick=()=>cleanDisk();
 }
 function waitingText(){
@@ -161,12 +158,12 @@ async function stopEpisode(id){await post('/api/factory/stop',{id});await refres
 async function unqueue(job){await post('/api/factory/unqueue',{job});await refresh();if(section==='Factory')await navigate('Factory')}
 function bindQueue(){document.querySelectorAll('[data-unqueue]').forEach(b=>b.onclick=()=>unqueue(b.dataset.unqueue).catch(e=>notice(e.message)))}
 // What the list shows now. It stays while the list is drawn again.
-const show={group:'all',words:'',cards:false};
-try{show.cards=localStorage.getItem('rs-studio-view')==='cards'}catch{/* No storage: rows. */}
+const show={group:'all',words:'',rows:false};
+try{show.rows=localStorage.getItem('rs-studio-look')==='rows'}catch{/* No storage: columns. */}
 const groups=[['all','Tất cả'],['active','Đang chạy'],['stopped','Bị dừng'],['review','Chờ duyệt'],['publish','Chờ đăng'],['posted','Đã đăng']];
 const groupOf=s=>({running:'active',queued:'active',script:'review'})[s.key]??s.key;
 const nameOf=e=>e.title||e.request.keyword;
-const whyOf=e=>e.status.stage==='BLOCKED'?stopReason(e.status.message,e.status.updatedAt).said:'Chưa chạy xong bước này. Phần đã làm được giữ nguyên.';
+const whyOf=e=>e.status.stage==='REVIEW_READY'?'Bản duyệt cũ không còn dùng được. Kịch bản và giọng đọc giữ nguyên.':e.status.stage==='BLOCKED'?stopReason(e.status.message,e.status.updatedAt).said:'Chưa chạy xong bước này. Phần đã làm được giữ nguyên.';
 const actIcon=s=>svg({stopped:'play',running:'chart',queued:'clock',publish:'box',posted:'box'}[s.key]??'page');
 const stateTag=(e,s)=>'<span class="tag state-tag '+s.key+'">'+esc(s.label)+'</span>';
 const actButton=(e,s)=>'<button type="button" class="act '+s.key+'" data-open="'+esc(e.id)+'">'+actIcon(s)+'<span>'+esc(s.action)+'</span></button>';
@@ -185,44 +182,98 @@ function episodeRow(e,s){
   (s.key==='stopped'?'<p class="why">'+svg('warn')+'<span>'+esc(whyOf(e))+'</span></p>':'')+stepBar(e,s)+'</div>'+
   '<div class="ep-actions">'+actButton(e,s)+'<button type="button" data-drawer="'+esc(e.id)+'">Chi tiết</button><button type="button" class="icon-button" aria-haspopup="true" data-more="'+esc(e.id)+'" aria-label="Thao tác khác với tập '+esc(nameOf(e))+'">'+svg('more')+'</button></div></article>';
 }
-function episodeList(){
- return '<div class="kpis" id="kpis"></div><section class="queue-card" id="todo"><div class="queue-bar"><div class="groups" id="groups" role="group" aria-label="Lọc theo trạng thái"></div><div class="queue-tools"><label class="search">'+svg('search')+'<input type="search" id="episode-search" aria-label="Tìm tập video" placeholder="Tìm tập video…" value="'+esc(show.words)+'"></label>'+
-  '<div class="segment view-switch" role="group" aria-label="Cách xem"><button type="button" data-view="rows" aria-label="Xem danh sách" title="Xem danh sách">'+svg('list')+'</button><button type="button" data-view="cards" aria-label="Xem dạng lưới" title="Xem dạng lưới">'+svg('cards')+'</button></div></div></div>'+
-  '<div class="queue-sub"><span>Việc cần làm · Sắp xếp theo mức độ ưu tiên</span><span id="shown-count"></span></div><div id="queue"></div><div id="episodes"></div><div class="queue-foot"><span id="episodes-sum"></span><span class="key"><span>Bị dừng</span><span class="review">Chờ bạn</span><span class="posted">Xong</span></span></div></section>';
+// Columns an episode moves through. What needs the user is amber.
+const columns=[['queued','Chờ tới lượt','Tập xếp hàng sẽ tự chạy lần lượt.'],['running','Đang làm','Máy đang rảnh. Kéo tập bị dừng vào đây để chạy tiếp.'],['you','Cần bạn','Không có việc nào chờ bạn.'],['posted','Đã đăng','Chưa có tập nào lên kênh.']];
+// What dropping a card on another column does. Each has a button too, for the keyboard and the phone.
+// Nothing skips your approval: a script or a video still opens for you to read or watch.
+const resumeEpisode=async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job);if(x.job.status!=='queued')toast('Tập đang chạy tiếp')};
+function movesOf(e,s){
+ const open=()=>openEpisode(e.id),job=jobOf(e.id);
+ if(s.key==='stopped'&&!e.approved&&e.request.engineVersion===3){const go=()=>resumeEpisode(e.id);return {running:['Thả để chạy tiếp',go],queued:['Thả để chạy khi tới lượt',go]}}
+ if(s.key==='script')return {running:['Thả để đọc và duyệt',open]};
+ if(s.key==='review')return {posted:['Thả để xem và duyệt',open]};
+ if(s.key==='publish')return {posted:['Thả để chuẩn bị đăng',open]};
+ if(s.key==='queued'&&job)return {you:['Thả để bỏ khỏi hàng chờ',()=>unqueue(job.id)]};
+ if(s.key==='running')return {you:['Thả để dừng',()=>askDialog({title:'Dừng tập này?',name:nameOf(e),yes:'Dừng',no:'Để chạy tiếp',busy:'Đang dừng…',icon:'pause',rows:[['Giữ lại','Những phần đã xong. Phần đang làm dở sẽ làm lại khi chạy tiếp.'],['Hàng chờ','Nếu có tập đang chờ, tập đó sẽ chạy ngay sau khi dừng.']],run:()=>stopEpisode(e.id)})]};
+ return {};
 }
-// Fills the figures, the filters and the rows from the latest state.
+let lifted=null;
+const columnOf=s=>['queued','running','posted'].includes(s.key)?s.key:'you';
+function episodeCard(e,s){
+ const role=s.key==='running'?roleOf(e.status.stage):null;
+ return '<article class="ep-card '+s.key+'" data-row="'+esc(e.id)+'"'+(Object.keys(movesOf(e,s)).length?' draggable="true"':'')+'>'+(e.thumbnail?thumb(e,s):'')+'<div class="ep-top"><h3>'+esc(nameOf(e))+'</h3><button type="button" class="icon-button" aria-haspopup="true" data-more="'+esc(e.id)+'" aria-label="Thao tác khác với tập '+esc(nameOf(e))+'">'+svg('more')+'</button></div>'+
+  '<p class="ep-now">'+(role?roleSign(role):'')+'<span>'+esc(s.key==='running'?(stageNames[e.status.stage]??e.status.stage):s.key==='stopped'?whyOf(e):s.label)+'</span></p>'+stepBar(e,s)+
+  (s.key==='posted'?'':'<div class="ep-foot"><small>'+esc(localTime(e.status.updatedAt))+'</small>'+actButton(e,s)+'</div>')+'</article>';
+}
+// A new episode in line has no folder yet, so its job stands for it.
+const jobCard=j=>'<article class="ep-card queued"><div class="ep-top"><h3>'+esc(j.keyword||j.label)+'</h3></div><p class="ep-now"><span>'+esc(j.waiting||'Tự chạy khi máy rảnh')+'</span></p></article>';
+function teamPanel(){
+ const now={};for(const e of factoryState.episodes)if(episodeState(e).key==='running'){const k=roleOf(e.status.stage);if(k)now[k]=[...now[k]??[],e]}
+ const model=k=>{const m=factoryState.models?.[k],o=m?.options.find(x=>x.value===m.value);return o?o.label+(m.effort?' · '+effortName(o,m.effort):''):'Chưa chọn model'};
+ return '<h2>Đội làm phim</h2>'+roleList(k=>now[k]?{on:true,text:(stageNames[now[k][0].status.stage]??'')+' · '+nameOf(now[k][0])}:{text:k==='mac'?'Đọc giọng, khớp lời, dựng video':model(k)})+
+  '<h2>Hạn mức GPT</h2><div class="team-limits">'+(allowance?meters(allowance):'<p class="muted">Đang đọc…</p>')+'</div><button type="button" id="team-ai">Đổi AI hoặc tài khoản</button>';
+}
+function episodeList(){
+ return '<div class="desk"><aside class="team" id="team" aria-label="Đội làm phim"></aside><section id="todo"><div class="groups" id="groups" role="group" aria-label="Lọc theo trạng thái"></div><div id="queue"></div><div id="episodes"></div></section></div>';
+}
+// Fills the columns or the rows from the latest state.
 function drawEpisodes(){
- const box=$('episodes');if(!box)return;
- const order=['running','queued','stopped','script','review','publish','posted'],all=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
- const count=g=>g==='all'?all.length:all.filter(x=>groupOf(x.s)===g).length,used=diskSum('bytes');
- if(!count(show.group))show.group='all';
+ const box=$('episodes');if(!box||lifted)return; // A card in the hand keeps its place.
+ const order=['running','queued','script','review','publish','stopped','posted'],all=factoryState.episodes.map(e=>({e,s:episodeState(e)})).sort((a,b)=>order.indexOf(a.s.key)-order.indexOf(b.s.key));
+ const count=g=>g==='all'?all.length:all.filter(x=>groupOf(x.s)===g).length;
+ if(!show.rows||!count(show.group))show.group='all';
  const plain=x=>String(x??'').normalize('NFC').toLowerCase(),words=plain(show.words).trim();
  const rows=all.filter(({e,s})=>(show.group==='all'||groupOf(s)===show.group)&&(!words||plain(nameOf(e)+' '+e.request.keyword+' '+s.label+' '+(s.key==='stopped'?whyOf(e):'')).includes(words)));
- const kpi=(g,icon,label,note)=>'<button type="button" class="kpi '+g+'" data-group="'+g+'" aria-pressed="'+(show.group===g)+'"><span>'+label+'<i>'+svg(icon)+'</i></span><div><strong>'+count(g)+'</strong><small>'+(count(g)?note:'')+'</small></div></button>';
- fill('kpis',kpi('stopped','alert','Bị dừng','Cần xem lại')+kpi('review','page','Chờ duyệt','Chờ bạn')+kpi('posted','check','Đã đăng','Trên YouTube')+
-  '<div class="kpi"><span>Tổng dung lượng<i>'+svg('disk')+'</i></span><div><strong>'+(disk?used?space(used):'0 MB':'—')+'</strong><small>'+(disk?.free?'còn '+space(disk.free)+' trống':'')+'</small></div></div>');
- fill('groups',groups.filter(([g])=>!['active','publish'].includes(g)||count(g)).map(([g,l])=>'<button type="button" data-group="'+g+'" aria-pressed="'+(show.group===g)+'">'+l+' <span>'+count(g)+'</span></button>').join(''));
- document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.view==='cards')===show.cards)));
- $('shown-count').textContent=rows.length+' tập';$('subtitle').textContent=waitingText();
- $('episodes-sum').textContent=all.length+' tập'+(used?' chiếm '+space(used):'')+' · Tệp nằm trên máy này';
- fill('queue',queueList());bindQueue();
- box.className=show.cards&&rows.length?'ep-grid':'';
- fill('episodes',rows.map(({e,s})=>episodeRow(e,s)).join('')||'<div class="none"><h3>'+(all.length?'Không tìm thấy tập phù hợp':'Chưa có tập nào')+'</h3><p>'+(all.length?'Thử xóa bộ lọc hoặc đổi từ khóa tìm kiếm.':'Bấm “Video mới” để làm tập đầu tiên.')+'</p>'+(all.length?'<button type="button" data-reset>Xem tất cả tập</button>':'')+'</div>');
+ $('subtitle').textContent=waitingText();
+ fill('page-tools','<div class="segment view-switch" role="group" aria-label="Cách xem"><button type="button" data-view="board" aria-pressed="'+!show.rows+'">'+svg('board')+'Bảng</button><button type="button" data-view="rows" aria-pressed="'+show.rows+'">'+svg('list')+'Danh sách</button></div>');
+ fill('team',teamPanel());
+ const none='<div class="none"><h3>'+(all.length?'Không tìm thấy tập phù hợp':'Chưa có tập nào')+'</h3><p>'+(all.length?'Thử đổi từ khóa tìm kiếm hoặc bỏ bộ lọc.':'Bấm “Video mới” để làm tập đầu tiên.')+'</p>'+(all.length?'<button type="button" data-reset>Xem tất cả tập</button>':'')+'</div>';
+ $('groups').hidden=!show.rows;
+ if(show.rows){
+  fill('groups',groups.filter(([g])=>!['active','publish'].includes(g)||count(g)).map(([g,l])=>'<button type="button" data-group="'+g+'" aria-pressed="'+(show.group===g)+'">'+l+' <span>'+count(g)+'</span></button>').join(''));
+  fill('queue',queueList());bindQueue();box.className='rows';fill('episodes',rows.map(({e,s})=>episodeRow(e,s)).join('')||none);return;
+ }
+ fill('queue','');box.className=rows.length||!all.length?'columns':'rows';
+ const jobs=words?[]:queued().filter(j=>!all.some(x=>x.e.id===j.episode));
+ fill('episodes',!rows.length&&all.length?none:columns.map(([key,name,empty])=>{
+  const list=rows.filter(x=>columnOf(x.s)===key),cards=list.map(({e,s})=>episodeCard(e,s)).join('')+(key==='queued'?jobs.map(jobCard).join(''):''),n=list.length+(key==='queued'?jobs.length:0);
+  return '<section class="column '+key+(n?'':' bare')+'" data-column="'+key+'"><h2>'+name+'<span>'+n+'</span></h2><div>'+(cards||'<p>'+empty+'</p>')+(key==='queued'?'<button type="button" class="add" data-new>'+svg('plus')+'Video mới</button>':'')+'</div></section>';
+ }).join(''));
 }
 function bindEpisodes(){
- $('episode-search').oninput=e=>{show.words=e.target.value;drawEpisodes()};
- $('kpis').onclick=$('todo').onclick=e=>{
+ const box=$('todo'),columnAt=e=>{const c=e.target.closest?.('[data-column]');return lifted?.moves[c?.dataset.column]?c:null};
+ const put=()=>{box.querySelectorAll('[data-hint]').forEach(c=>{delete c.dataset.hint;c.classList.remove('over')});box.querySelector('.lifted')?.classList.remove('lifted');box.classList.remove('moving');lifted=null};
+ box.ondragstart=e=>{
+  const row=e.target.closest?.('.ep-card[draggable]'),x=row&&factoryState.episodes.find(x=>x.id===row.dataset.row);if(!x)return;
+  lifted={moves:movesOf(x,episodeState(x))};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',x.id);row.classList.add('lifted');
+  // The page may only change once the browser has taken its picture of the card.
+  setTimeout(()=>{if(!lifted)return;box.classList.add('moving');for(const [key,[hint]] of Object.entries(lifted.moves))box.querySelector('[data-column="'+key+'"]')?.setAttribute('data-hint',hint)});
+ };
+ box.ondragover=e=>{const c=columnAt(e);box.querySelectorAll('[data-column]').forEach(x=>x.classList.toggle('over',x===c));if(c){e.preventDefault();e.dataTransfer.dropEffect='move'}};
+ box.ondrop=e=>{const c=columnAt(e);if(!c)return;e.preventDefault();const act=lifted.moves[c.dataset.column][1];put();notice('');Promise.resolve().then(act).catch(err=>{notice(err.message);scrollTo(0,0)}).finally(drawEpisodes)};
+ box.ondragend=()=>{if(lifted){put();drawEpisodes()}};
+ $('team').onclick=e=>{if(e.target.closest('#team-ai'))productionBoard(null,null,null,'accounts').catch(err=>notice(err.message))};
+ $('todo').onclick=$('page-tools').onclick=e=>{
   const b=e.target.closest('button'),fail=err=>notice(err.message);
   if(!b){const row=e.target.closest('[data-row]');if(row&&!getSelection().toString())openDrawer(row.dataset.row);return}
   const {group,view,open,drawer,more}=b.dataset;
   if(group){show.group=show.group===group?'all':group;drawEpisodes()}
-  else if(view){show.cards=view==='cards';try{localStorage.setItem('rs-studio-view',view)}catch{/* Lasts until the page closes. */}drawEpisodes()}
+  else if(view){show.rows=view==='rows';try{localStorage.setItem('rs-studio-look',view)}catch{/* Lasts until the page closes. */}drawEpisodes()}
+  else if('new' in b.dataset)newVideo();
   else if('reset' in b.dataset){show.group='all';show.words=$('episode-search').value='';drawEpisodes()}
   else if(open)Promise.resolve(openEpisode(open)).catch(fail);
   else if(drawer)openDrawer(drawer);
   else if(more)rowMenu(b,more)
  };
 }
+// The search field stands above every page and always searches the episodes.
+$('search').innerHTML=svg('search')+'<input type="search" id="episode-search" aria-label="Tìm tập video" placeholder="Tìm tập video…">';
+$('episode-search').oninput=async e=>{
+ show.words=e.target.value;
+ if(section!=='Factory'||factorySelected){if(typing())return;factorySelected='';await navigate('Factory')}
+ drawEpisodes();
+};
+$('page-back').innerHTML=svg('back');$('page-back').onclick=()=>{factorySelected='';navigate('Factory').then(()=>scrollTo(0,0))};
 // A press outside closes the menu before the click arrives, so the button that had it open is remembered.
 let menuPressed='';addEventListener('pointerdown',()=>{const m=$('row-menu');menuPressed=m.matches(':popover-open')?m.dataset.id:''},true);
 function rowMenu(button,id){
@@ -524,18 +575,17 @@ function startTopic(topic){
 }
 async function startProduction(input){
  const x=await post('/api/factory/start',input);
- factorySelected=x.id;
  watchJob(x.job);
  return {id:x.id,request:{keyword:input.keyword,engineVersion:3}};
 }
-async function productionBoard(preferred,topic=null,created=null){
+async function productionBoard(preferred,topic=null,created=null,open=''){
  const current=created?null:await get('/api/factory');
  const episodes=created?[created]:topic?[]:current.episodes.filter(e=>e.request.engineVersion===3);
  const pending=current&&!topic&&state.jobs.find(j=>['running','queued'].includes(j.status)&&j.episode&&j.keyword);
  if(pending&&!episodes.some(e=>e.id===pending.episode))episodes.unshift({id:pending.episode,request:{keyword:pending.keyword}});
  if(!episodes.length&&!topic){notice('Chưa có tập nào. Chọn một đề tài để bắt đầu.');return}
  const id=created?.id||[preferred,current?.worker.running&&current.worker.id,pending?.episode,factorySelected].find(x=>episodes.some(e=>e.id===x))||episodes[0]?.id;
- openBoard({episodes,id,topic,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,gpt:current?.gpt,accounts:choice=>choice?post('/api/factory/accounts',choice):get('/api/factory/accounts'),accountPane,
+ openBoard({episodes,id,topic,open,flipTheme,shot:(id,scene,at)=>'/api/factory/shot/'+encodeURIComponent(id)+'?scene='+encodeURIComponent(scene)+'&at='+at,start:startProduction,overlap:compareTopic,models:current?.models,modelsLocked:current?.modelsLocked,backup:current?.backup,limits:current?.limits,gpt:current?.gpt,accounts:choice=>choice?post('/api/factory/accounts',choice):get('/api/factory/accounts'),accountPane,
   saveModel:choice=>post('/api/factory/models',choice),resume:async id=>{const x=await post('/api/factory/resume',{id});watchJob(x.job)},unqueue,stop:stopEpisode,estimate:minutes=>get('/api/factory/forecast?minutes='+encodeURIComponent(minutes)),load:value=>get('/api/factory/board/'+encodeURIComponent(value)),
   media:(id,path)=>factoryUrl(id,{path}),
   jump:async(d,feedback)=>{
@@ -608,7 +658,7 @@ function scriptPage(d){
  const openings=openingList(story?.openings),told=toldTheories(story);
  return '<section class="panel"><span class="tag script">Chờ bạn duyệt kịch bản</span><h2 class="script-title">'+esc(draft.titleVi||draft.title)+'</h2>'+(draft.titleVi?'<small class="original">'+esc(draft.title)+'</small>':'')+
   '<p>Khoảng '+esc(duration(w.seconds))+' · '+esc(w.words)+' từ tiếng Anh · '+(w.pictures?esc(w.pictures)+' hình mới cần vẽ':'không cần vẽ hình mới')+'</p><p class="muted">Chưa vẽ hình, đọc giọng hay dựng video. Bạn xem các giả thuyết là đủ để quyết định, phần chữ đầy đủ gập ở dưới.</p><button type="button" id="script-down">Tới phần duyệt</button></section>'+
-  theoryChoice(d,off)+photoPanel(d,off)+
+  rewardPanel(draft)+theoryChoice(d,off)+photoPanel(d,off)+
   '<details class="panel script"><summary>Đọc toàn bộ kịch bản · '+groups.length+' đoạn</summary><p class="muted">Dòng tiếng Anh chữ nhỏ là câu Ryan sẽ đọc.</p>'+lines+(openings?'<h3>Các câu mở đầu đã cân nhắc</h3><ol>'+openings+'</ol>':'')+'</details>'+
   '<section class="panel" id="script-decision">'+title('Duyệt kịch bản','Duyệt xong, Studio '+(w.pictures?'vẽ '+w.pictures+' hình mới, ':'')+'đọc giọng Ryan và dựng video 1080p. Video xong vẫn chờ bạn xem lại.')+
   (told.length?'<p>Kịch bản này kể '+told.length+' giả thuyết:</p><ol>'+told.map(t=>'<li>'+esc(said(t.name)||said(t.vi)||said(t.theory))+'</li>').join('')+'</ol>'+(w.repeats===null?'<p class="overlap">Studio chưa so được '+told.length+' giả thuyết này với nguồn. Bạn xem kỹ trước khi duyệt.</p>':''):'')+
@@ -621,8 +671,8 @@ function scriptPage(d){
 function photoPanel(d,off){
  if(!d.photos||d.review||d.approved||d.output)return '';
  const {list,searched}=d.photos,used=list.filter(p=>!p.removed).length;
- const card=p=>'<article class="photo'+(p.removed?' out':'')+'"><img loading="lazy" alt="'+esc(p.subject)+'" src="/api/factory/photo/'+encodeURIComponent(d.id)+'?photo='+encodeURIComponent(p.id)+'"><div><h3>'+esc(p.subject)+'</h3><p>'+esc(p.vi)+'</p><p class="muted">Hiện ở '+esc(p.group)+' khi Ryan nói “<span lang="en">'+esc(p.quote)+'</span>”</p><p class="muted">Ảnh: '+esc(p.author)+' · '+esc(p.license)+' · <a href="'+esc(p.source)+'" target="_blank" rel="noreferrer">Trang gốc</a></p><button type="button" data-photo="'+esc(p.id)+'" data-keep="'+!!p.removed+'" '+off+'>'+(p.removed?'Dùng lại ảnh này':'Bỏ ảnh này')+'</button></div></article>';
- return '<section class="panel" id="factory-photos">'+title('Ảnh thật trong video',list.length?'Đang dùng '+used+' ảnh. Mỗi ảnh hiện vài giây khi Ryan nhắc tới. Giấy phép của các ảnh này cho dùng cả trong video kiếm tiền, miễn là ghi tên người chụp; Studio tự ghi tên vào phần mô tả.':searched?'Studio đã tìm nhưng chưa có ảnh nào vừa đúng nội dung vừa được phép dùng. Tập này vẫn làm bình thường với hình vẽ.':'Tập này chưa có ảnh thật. Studio có thể tìm vài ảnh được phép dùng miễn phí cho những người, nơi chốn được nhắc tới.')+
+ const card=p=>'<article class="photo'+(p.removed?' out':'')+'"><img loading="lazy" alt="'+esc(p.subject)+'" src="/api/factory/photo/'+encodeURIComponent(d.id)+'?photo='+encodeURIComponent(p.id)+'"><div><h3>'+esc(p.subject)+'</h3><p>'+esc(p.vi)+'</p><p class="muted">Hiện ở '+esc(p.group)+' khi Ryan nói “<span lang="en">'+esc(p.quote)+'</span>”</p>'+(p.drawn||p.removed?'':'<p class="muted">Chưa vẽ lại. Studio sẽ vẽ trước khi dựng, chưa vẽ được thì không dùng ảnh này.</p>')+'<p class="muted">Ảnh gốc: '+esc(p.author)+' · '+esc(p.license)+' · <a href="'+esc(p.source)+'" target="_blank" rel="noreferrer">Trang gốc</a></p><button type="button" data-photo="'+esc(p.id)+'" data-keep="'+!!p.removed+'" '+off+'>'+(p.removed?'Dùng lại ảnh này':'Bỏ ảnh này')+'</button></div></article>';
+ return '<section class="panel" id="factory-photos">'+title('Người thật, nơi thật',list.length?'Đang dùng '+used+' ảnh. GPT vẽ lại từng ảnh thành tranh hoạt hình cùng nét với video, ảnh chụp gốc không xuất hiện. Studio chỉ lấy ảnh có giấy phép cho vẽ lại và kiếm tiền, rồi tự ghi tên người chụp vào phần mô tả.':searched?'Studio đã tìm nhưng chưa có ảnh nào vừa đúng nội dung vừa được phép dùng. Tập này vẫn làm bình thường với hình vẽ.':'Tập này chưa có hình người thật, nơi thật. Studio có thể tìm vài ảnh được phép dùng rồi nhờ GPT vẽ lại thành hoạt hình.')+
   (list.length?'<div class="photos">'+list.map(card).join('')+'</div>':'')+'<div class="actions"><button type="button" id="photo-search" '+(used>=d.photos.most?'disabled':off)+'>'+(list.length?'Tìm thêm ảnh':searched?'Tìm lại':'Tìm ảnh thật')+'</button><small>'+(list.length?used>=d.photos.most?'Đã đủ ảnh cho tập này. Muốn đổi thì bỏ một ảnh trước, rồi tìm ảnh khác.':'Còn chỗ cho '+(d.photos.most-used)+' ảnh. Các ảnh đang dùng được giữ lại.':'Mất vài phút, dùng rất ít hạn mức AI.')+'</small></div><p class="ask-error" id="photo-error" role="alert" hidden></p></section>';
 }
 function bindPhotos(d){
@@ -637,6 +687,13 @@ function bindPhotos(d){
   try{const x=await post('/api/factory/photos',{id:d.id});watchJob(x.job)}catch(err){button.disabled=false;throw err}
   await productionBoard(d.id);
  },wrong);
+}
+// What a viewer gets out of the episode, in Vietnamese, before any reasoning.
+function rewardPanel(draft){
+ const s=draft.script.story??{},t=draft.thumbnail,row=(label,x)=>x?.vi?'<h4>'+label+'</h4><p>'+esc(x.vi)+(x.quote?'<small class="original">'+esc(x.quote)+'</small>':'')+'</p>':'';
+ const text=row('Nhân vật có thể mất gì',s.stakes)+(s.turns?.length?'<h4>'+s.turns.length+' rắc rối trên đường đi</h4><ol>'+s.turns.map(t=>'<li>'+esc(t.vi)+'<small class="original">'+esc(t.group)+' · '+esc(t.quote)+'</small></li>').join('')+'</ol>':'')+row('Lựa chọn phải trả giá thế nào',s.price)+row('Câu trả lời cuối video',s.answer)+
+  (t?.text?'<h4>Thumbnail</h4><p>“'+esc(t.vi)+'”<small class="original">'+esc(t.text)+'</small></p><p>'+esc(t.sceneVi)+'</p>':'');
+ return text?'<section class="panel" id="script-reward">'+title('Vì sao người xem ở lại','Những điểm này quyết định người xem có bấm vào và xem hết hay không.')+text+'</section>':'';
 }
 // The theories decide whether an episode is worth making, so they come first. The
 // boxes count through the five, then through those of earlier searches.
@@ -725,13 +782,18 @@ function newVideo(){
   }catch(err){button.disabled=false;throw err}
  },m=>dialog.open?wrong(m):notice(m));
 }
+// The forecast of any length carries what is left of the allowance.
+async function readAllowance(){const u=await get('/api/factory/forecast?minutes=5').catch(()=>null);allowance=u?.limits??null;if($('team'))fill('team',teamPanel())}
 function factoryPage(){
  factoryState??={episodes:[],configuration:{}};const stateF=factoryState,d=factoryEpisode,r=d?.review,c=stateF.configuration;
- $('content').innerHTML=episodeList()+'<div id="factory-detail"></div>'+backendPanel(c,stateF.models);
- drawEpisodes();bindEpisodes();
- bind('factory-refresh',()=>navigate('Factory'));
- if(stateF.episodes.some(e=>episodeState(e).key==='publish'))checkChannel(3600000);
- if(!d)return;
+ if(!d){
+  $('content').innerHTML=episodeList()+backendPanel(c,stateF.models);
+  drawEpisodes();bindEpisodes();readAllowance();
+  bind('factory-refresh',()=>navigate('Factory'));
+  if(stateF.episodes.some(e=>episodeState(e).key==='publish'))checkChannel(3600000);
+  return;
+ }
+ $('content').innerHTML='<div id="factory-detail"></div>';
  const area=$('factory-detail'),s=d.status,waiting=waitsForScript(d),why=s.stage==='BLOCKED'?stopReason(s.message,s.updatedAt):null;
  area.innerHTML=waiting?scriptPage(d):'<div class="panel"><h2>'+esc(d.draft?.title||d.request.keyword)+'</h2><span class="tag">'+esc(stageNames[s.stage]??s.stage)+'</span><p>'+esc(why?.said??s.message)+'</p>'+(why&&why.said!==s.message?'<details><summary>Nội dung lỗi đầy đủ</summary><pre>'+esc(s.message)+'</pre></details>':'')+'<small>'+esc(localTime(s.updatedAt))+'</small>'+(!isBusy(d.id)&&d.request.engineVersion===3&&!d.approved&&!r&&!d.output?'<p><button id="factory-resume">Chạy tiếp</button></p>':'')+(d.reviewError?'<p>'+esc(d.reviewError)+'</p>':'')+'</div>';
  if(d.request.engineVersion===3){
@@ -854,9 +916,13 @@ async function accountPane(box,say,changed){
  let view;try{view=await import('./accounts.js')}catch{throw new Error('Khởi động lại dashboard để bật tab này.')}
  if(box.isConnected)await view.mountAccounts(box,{get,post,esc,notice:say,changed});
 }
-const stamp=()=>{$('stamp').hidden=false;fill('stamp',svg('clock')+'<span>Cập nhật lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+'</span>')};
+const stamp=()=>{$('stamp').hidden=false;fill('stamp','<span>Cập nhật lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+'</span>')};
 function render(){if(!state)return;stamp();({Factory:factoryPage,Trending:trending,Channel:channelPage})[section]();showJobs()}
-function showJobs(){const j=state?.jobs[0];$('job-panel').hidden=!j;if(!j)return;$('job-panel').innerHTML='<div class="panel"><h2>'+esc(j.label)+'</h2><span class="tag">'+esc(j.status)+'</span><pre>'+esc(j.log||'Đang khởi động...')+'</pre><small>Hoàn tất nghĩa là chương trình chạy xong, chưa phải nội dung đã được duyệt.</small></div>'}
+function showJobs(){
+ const j=state?.jobs[0],box=$('job-panel');box.hidden=!j;if(!j)return;
+ const open=box.querySelector('details')?.open?'open':'',word={running:'đang chạy',queued:'chờ tới lượt',completed:'đã xong',failed:'bị lỗi',stopped:'đã dừng'}[j.status]??j.status;
+ fill('job-panel','<details class="panel" '+open+'><summary>Nhật ký việc gần nhất · '+word+'</summary><h3>'+esc(j.label)+'</h3><pre>'+esc(j.log||'Đang khởi động...')+'</pre><small>Hoàn tất nghĩa là chương trình chạy xong, chưa phải nội dung đã được duyệt.</small></details>');
+}
 async function refresh(){
  state=await get('/api/state');showJobs();if(section!=='Factory')return;
  factoryState=await get('/api/factory');relabel();
@@ -880,7 +946,7 @@ async function watchJob(started){
     const before=live().map(j=>j.id);await new Promise(r=>setTimeout(r,1200));await refresh();
     const ended=state.jobs.filter(j=>before.includes(j.id)&&['completed','failed','stopped'].includes(j.status));if(!ended.length)continue;
     if(section==='Factory'&&!typing())await navigate('Factory');
-    notice(ended.some(j=>j.status==='failed')?'Tác vụ bị lỗi; xem log bên dưới.':ended.every(j=>j.status==='stopped')?'Đã dừng. Phần đã xong được giữ nguyên.':'Tác vụ đã xong. Hãy xem lại kết quả.');
+    notice(ended.some(j=>j.status==='failed')?'Tác vụ bị lỗi. Mở Nhật ký việc gần nhất ở cuối trang để xem.':ended.every(j=>j.status==='stopped')?'Đã dừng. Phần đã xong được giữ nguyên.':'Tác vụ đã xong. Hãy xem lại kết quả.');
    }
   }catch(e){notice(e.message)}finally{polling=false}
 }

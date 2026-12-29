@@ -3,7 +3,7 @@ import {askDialog,effortName} from './board.js';
 // The accounts tab beside the production steps: what every AI account has left, which one works now, and the
 // buttons to sign in or change over. Only a click changes the account in use.
 const steps=[['research','Nghiên cứu'],['script','Kịch bản'],['artwork','Hình ảnh'],['director','Đạo diễn & QA']];
-const nameOf=a=>a.id==='main'?'Tài khoản chính trên máy':a.name;
+const nameOf=a=>a.name;
 const left=w=>w?Math.max(0,Math.round(100-w.used)):null;
 export const clockOf=(ms,now=Date.now())=>ms?new Date(ms).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',...(new Date(ms).toDateString()===new Date(now).toDateString()?{}:{day:'numeric',month:'numeric'})}):'';
 export function accountState(x){

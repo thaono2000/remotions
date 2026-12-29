@@ -14,7 +14,7 @@ const HOMES=path.join(os.homedir(),'.codex-accounts'),minutes=10;
 const own=c=>(Array.isArray(c.codexAccounts)?c.codexAccounts:[]).filter(a=>a?.id&&a.name&&a.home);
 export function gptAccounts(c){
  const list=own(c),now=list.find(a=>a.home===c.codexHome)?.id??'main';
- return {active:now,accounts:[{id:'main',name:'Tài khoản đang dùng trên máy'},...list.map(({id,name})=>({id,name}))]};
+ return {active:now,accounts:[{id:'main',name:c.codexMainName||'Tài khoản chính trên máy'},...list.map(({id,name})=>({id,name}))]};
 }
 export function selectAccount(root,id){
  const c=localConfig(root),{codexHome,...rest}=c;

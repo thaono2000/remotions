@@ -34,7 +34,7 @@ test('An account is added after its own sign-in, and each account keeps its own 
  s.write({...s.read(),aiBackup:false});fs.writeFileSync(path.join(s.main,'go'),'');await until(()=>signIn.view().status!=='waiting');
  assert.equal(signIn.view().status,'done');const c=s.read(),[account]=c.codexAccounts;
  assert.equal(account.name,'GPT hai');assert.deepEqual(added,[account.id]);assert.equal(c.aiBackup,false);assert.equal(c.codexHome,undefined);
- assert.equal(fs.statSync(account.home).mode&0o777,0o700);assert.equal(gptAccounts(c).active,'main');
+ assert.equal(fs.statSync(account.home).mode&0o777,0o700);assert.equal(gptAccounts(c).active,'main');assert.equal(gptAccounts({...c,codexMainName:'Của tôi'}).accounts[0].name,'Của tôi');
  // Asked through the chosen account, then through the usual one again.
  const ask=()=>JSON.parse(JSON.stringify(agent('hi',{...s.read(),agentProvider:'codex'},path.join(s.root,'trace.json'),{requireSearch:false}))).home;
  assert.equal(selectAccount(s.root,account.id).active,account.id);assert.equal(ask(),account.id);

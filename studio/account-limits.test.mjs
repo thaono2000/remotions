@@ -25,7 +25,7 @@ test('Every account is asked through its own folder, and one that fails hides no
  clock=at(28,16);assert.equal(desk.state().main.five.used,0);assert.equal(desk.state().main.week.used,17);
 });
 const models=(script='codex:gpt-6.3-astra',artwork='gpt:gpt-6-luna')=>({research:{value:'codex:gpt-6-luna'},script:{value:script},artwork:{value:artwork},director:{value:script}});
-const page=(limits,more={})=>({gpt:{active:'main',accounts:[{id:'main',name:'Tài khoản đang dùng trên máy'},{id:'b',name:'Hai'}]},limits:{claude:{...half,error:null},...limits},backup:true,models:models(),...more});
+const page=(limits,more={})=>({gpt:{active:'main',accounts:[{id:'main',name:'Tài khoản chính trên máy'},{id:'b',name:'Hai'}]},limits:{claude:{...half,error:null},...limits},backup:true,models:models(),...more});
 test('The page says who works now and names an account that can take over',()=>{
  assert.deepEqual([accountState(full).label,accountState({...half,week:w(100)}).label,accountState({error:'signed-out'}).can,accountState(half).can,accountState({five:w(85),week:w(1)}).label,accountState(undefined).label],['Hết hạn mức 5 giờ','Hết hạn mức tuần',false,true,'Sắp hết','Đang đọc…']);
  let x=workingNow(page({main:full,b:half}),now);assert.match(x.text,/hết hạn mức 5 giờ, có lại lúc 15:25\. Claude đang làm thay các khâu viết\. Riêng vẽ hình/);assert.equal(x.other.id,'b');

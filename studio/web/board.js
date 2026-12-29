@@ -74,7 +74,7 @@ export function usageRow(u,{models,active=false,fresh=false,backup=false,limits=
   v.level==='short'&&helps?'Không đủ hạn mức 5 giờ: '+(v.stop?'dự kiến hết ở bước '+stepName[v.stop]:'')+'. Khi đó Claude làm thay.'+drawing+' Muốn giữ GPT, '+tips+'.':v.level==='week'?'Không đủ hạn mức tuần cho tập này. Nên '+tips+'.':
   v.level==='short'?'Không đủ hạn mức 5 giờ: '+(v.stop?'dự kiến hết ở bước '+stepName[v.stop]:'')+'. Khi đó tập tạm dừng'+(windows>1?', khoảng '+windows+' lần':'')+' và Studio báo cho bạn. Để tránh, '+tips+'.':
   v.level==='tight'?'Hạn mức 5 giờ vừa sát, có thể hết giữa chừng.':low&&active?'Hạn mức sắp hết. Muốn chắc chắn, '+tips+'.':'';
- return `<div class="rb-usage" role="group" aria-label="Hạn mức GPT">${mine||link?`<div class="rb-line"><b>Hạn mức GPT${mine?' · '+h(mine.id==='main'?'Tài khoản chính trên máy':mine.name):''}</b>${link?'<button type="button" data-do="accounts">Xem các tài khoản</button>':''}</div>`:''}${meters(l)}<p>${spent}${rest}</p>${alert?`<p class="rb-alert" role="alert">${alert}</p>`:''}</div>`;
+ return `<div class="rb-usage" role="group" aria-label="Hạn mức GPT">${mine||link?`<div class="rb-line"><b>Hạn mức GPT${mine?' · '+h(mine.name):''}</b>${link?'<button type="button" data-do="accounts">Xem các tài khoản</button>':''}</div>`:''}${meters(l)}<p>${spent}${rest}</p>${alert?`<p class="rb-alert" role="alert">${alert}</p>`:''}</div>`;
 }
 // The user's own ChatGPT accounts. Only a click changes the one in use.
 function accountRow(gpt,locked){

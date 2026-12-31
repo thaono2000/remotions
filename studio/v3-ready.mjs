@@ -12,7 +12,8 @@ import {createInterface} from 'node:readline';
 import {Worker, workerData, isMainThread} from 'node:worker_threads';
 import {insist, safeId, unique} from './core.mjs';
 import {run, localConfig, digest} from './factory-providers.mjs';
-import {withPublicMedia} from './public-media.mjs';
+import {hostHistory, speaking} from './v3-talk.mjs';
+import {safeMediaPath, withPublicMedia} from './public-media.mjs';
 import {sceneCache, sceneKey, visualEngine, validFile} from './v3-cache.mjs';
 import {renderThreads} from './v3-performance.mjs';
 import {renderScenes, validateMotionMedia, silentSubset} from './v3-render.mjs';
@@ -70,6 +71,8 @@ export async function renderReady({project, order, groups, painter}) {
   insist(order.length > 0, 'Empty cut');
   const expected = unique(order, 'scene');
   const scenes = new Map(), assets = new Map(), audio = Object.create(null);
+  const history = hostHistory(), waiting = new Set(), canonical = fs.realpathSync(root);
+  let cursor = 0;
   const engine = visualEngine(root);
   if (painter) {
     insist(typeof painter.version === 'string' && painter.version, 'Missing painter version');
@@ -92,7 +95,7 @@ export async function renderReady({project, order, groups, painter}) {
         insist(!old || JSON.stringify(old) === JSON.stringify(a), 'Conflicting asset ' + a.path);
         assets.set(a.path, a);
       }
-      const pending = [];
+      const batch = [];
       for (const scene of plan.scenes) {
         insist(expected.has(scene.id) && !scenes.has(scene.id), 'Unexpected or repeated scene ' + scene.id);
         checkTrack(scene.beats, scene.duration);
@@ -103,13 +106,40 @@ export async function renderReady({project, order, groups, painter}) {
           audio[a.id] = {...src};
         }
         scenes.set(scene.id, scene);
-        const key = sceneKey(scene, plan, engine);
+        if (scene.beats.some(b => b.actors.some(a => a.role === 'host'))) waiting.add(scene.id);
+        else batch.push(scene);
+      }
+      // Unrelated plates can paint immediately. Only presenter shots need
+      // previous gestures in edit order, including scenes served from cache.
+      while (cursor < order.length && scenes.has(order[cursor])) {
+        const id = order[cursor++];
+        if (waiting.delete(id)) batch.push(scenes.get(id));
+      }
+      if (!batch.length) continue;
+      const cut = {...plan, scenes:batch, assets:[...assets.values()]};
+      const voices = new Map();
+      for (const scene of batch) for (const track of scene.audio) {
+        const src = audio[track.id];
+        insist(!voices.has(src.path) || voices.get(src.path) === src.sha256, 'Conflicting narration records');
+        voices.set(src.path, src.sha256);
+      }
+      speaking(cut, media => {
+        const relative = safeMediaPath(media);
+        const file = path.join(canonical, relative);
+        insist(/\.wav$/i.test(relative) && fs.realpathSync(file) === file &&
+          validFile(file, voices.get(relative)), 'Changed or unsafe narration: ' + relative);
+        return file;
+      }, history);
+      validateMotionMedia(cut);
+      const pending = [];
+      for (const scene of batch) {
+        const key = sceneKey(scene, cut, engine);
         if (!cached(cache, key, scene.duration)) pending.push({scene, key});
         else console.log('Reuse', scene.id);
       }
       if (pending.length) {
         console.log('Render ready group', pending.map(x => x.scene.id).join(', '));
-        await (painter?.paint ?? paintAsync)({plan, pending, cache});
+        await (painter?.paint ?? paintAsync)({plan:cut, pending, cache});
         for (const {key, scene} of pending)
           insist(cached(cache, key, scene.duration), 'Missing clip ' + scene.id);
       }

@@ -42,3 +42,52 @@ test('all six pictures of the presenter have a measured mouth',{skip:!fs.existsS
  const code=fs.readFileSync(path.join(ROOT,'studio/v3-talk.mjs'),'utf8');
  for(const n of fs.readdirSync(HOST).filter(n=>n.endsWith('.png')))assert.ok(code.includes(digest(path.join(HOST,n))),n+' was changed: measure its mouth again');
 });
+
+test('repeated host gestures use registered alternatives and stay stable on a second render',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'presenter-'));
+ try{
+  const file=p=>path.join(dir,p);
+  fs.writeFileSync(file('v.wav'),wav(voice(60)));
+  const plan=story(),scene=plan.scenes[0],[first,second]=scene.beats;
+  const idle=first.actors[0].art;
+  const point=art('point.png','77679355299fbf76ed27a27db2d96cba6db1c661a1aed65caf43e3e8b0ce7c8c');
+  plan.assets=[idle,point].map(({path,sha256})=>({path,sha256}));
+  first.actors[0].path=idle.path;
+  first.motion.actions.push({kind:'pose',at:10,frames:0,role:'host',art:point});
+  second.actors.push({...first.actors[0],path:point.path,art:point});
+  const locked=structuredClone(plan);
+  locked.scenes[0].beats[1].actors[1].poseLocked=true;
+  speaking(locked,file);
+  assert.equal(locked.scenes[0].beats[1].actors[1].art.path,point.path);
+  speaking(plan,file);
+  assert.equal(second.actors[1].art.path,idle.path);
+  assert.equal(second.actors[1].path,idle.path);
+  assert.equal(first.motion.actions[0].art.mouth.x,528);
+  assert.equal(second.actors[0].art.mouth,undefined);
+  const previous=structuredClone(plan);
+  speaking(plan,file);
+  assert.deepEqual(plan,previous);
+  fs.writeFileSync(file('v.wav'),wav(new Int16Array(60*800)));
+  speaking(plan,file);
+  assert.match(first.voice.levels+second.voice.levels,/^0{60}$/);
+  assert.equal(second.actors[1].art.path,idle.path);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('walk sprites and landing poses keep the presenter mouth, even across a WAV boundary',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'host-walk-'));
+ try{
+  const file=p=>path.join(dir,p),plan=story(),scene=plan.scenes[0],[beat]=scene.beats;
+  fs.writeFileSync(file('pause.wav'),wav(new Int16Array(10*800)));
+  fs.writeFileSync(file('line.wav'),wav(voice(50)));
+  scene.audio=[{path:'pause.wav',from:0,duration:10},{path:'line.wav',from:10,duration:50}];
+  const step=art('step.png',host);
+  beat.motion.actions.push({kind:'walk',role:'host',at:0,frames:10,cycleFrames:5,
+   fromX:.3,toX:.4,fromGround:.9,toGround:.9,art:[step,step],endArt:step});
+  speaking(plan,file);
+  assert.equal(beat.voice.levels.slice(0,10),'0000000000');
+  assert.equal(beat.voice.levels.slice(10),mouthLevels(voice(50),50).slice(0,10));
+  assert.equal(pictureState(beat,4).actors[0].mouth,0);
+  assert.equal(pictureState(beat,15).actors[0].mouth,Number(beat.voice.levels[15]));
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});

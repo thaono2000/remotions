@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {createInterface} from 'node:readline';
 import {spawn} from 'node:child_process';
 import {newsGuidance,originDomain,outlet,articlePublisher,reportingOrigin,publishers,majorOutlets,trustedReport} from './news.mjs';
 import {insist} from './core.mjs';
@@ -79,17 +80,25 @@ const workers=new Set(),stopAll=()=>{for(const stop of workers)stop()};
 const signals=[['SIGHUP',129],['SIGINT',130],['SIGTERM',143]].map(([name,code])=>[name,()=>process.exit(code)]);
 function track(stop){if(!workers.size){process.on('exit',stopAll);for(const [name,end] of signals)process.on(name,end)}workers.add(stop)}
 function release(stop){if(workers.delete(stop)&&!workers.size){process.off('exit',stopAll);for(const [name,end] of signals)process.off(name,end)}}
-export function runWorker(cmd,args,{cwd,timeout=3600000,signal}={}){
+export function runWorker(cmd,args,{cwd,timeout=3600000,signal,input,onLine}={}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted)return reject(Error('Worker stopped'));
-  const child=spawn(cmd,args,{cwd,env:process.env,detached:true,stdio:['ignore','pipe','pipe']});let err='',timedOut=false;
+  const child=spawn(cmd,args,{cwd,env:process.env,detached:true,stdio:[input?'pipe':'ignore','pipe','pipe']});let err='',timedOut=false,failure;
   const stop=()=>{try{process.kill(-child.pid,'SIGTERM')}catch{/* Already gone. */}};
   track(stop);signal?.addEventListener('abort',stop,{once:true});
   const timer=setTimeout(()=>{timedOut=true;stop()},timeout),clear=()=>{clearTimeout(timer);release(stop);signal?.removeEventListener('abort',stop)};
-  child.stdout.on('data',v=>process.stdout.write(v));
+  if(input){
+   child.stdin.on('error',e=>{if(e.code!=='EPIPE'){failure=e;stop()}});
+   input.pipe(child.stdin);
+  }
+  if(onLine)createInterface({input:child.stdout,crlfDelay:Infinity}).on('line',line=>{
+   if(failure)return;
+   try{if(!onLine(line))console.log(line)}catch(e){failure=e;stop()}
+  });
+  else child.stdout.on('data',v=>process.stdout.write(v));
   child.stderr.on('data',v=>{err=(err+v).slice(-6000);process.stderr.write(v)});
   child.on('error',e=>{clear();reject(e)});
-  child.on('close',code=>{clear();if(signal?.aborted)reject(Error('Worker stopped'));else if(timedOut||code!==0)reject(Error('Worker '+cmd+' failed: '+(timedOut?'timeout':err||code)));else resolve()});
+  child.on('close',code=>{clear();if(failure)reject(failure);else if(signal?.aborted)reject(Error('Worker stopped'));else if(timedOut||code!==0)reject(Error('Worker '+cmd+' failed: '+(timedOut?'timeout':err||code)));else resolve()});
  });
 }
 export function gatherPrompt(req,task){

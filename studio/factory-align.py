@@ -11,8 +11,12 @@ def sha(p):
         for block in iter(lambda: f.read(1024*1024), b""):
             h.update(block)
     return h.hexdigest()
-if len(sys.argv) != 4:
-    raise SystemExit("Usage: factory-align.py EPISODE LOCAL_MODEL_FILE OUTPUT")
+stream = sys.argv[4:] == ["--stream"]
+if stream:
+    import torch
+    torch.set_num_threads(min(2, torch.get_num_threads()))
+elif len(sys.argv) != 4:
+    raise SystemExit("Usage: factory-align.py EPISODE LOCAL_MODEL_FILE OUTPUT [--stream]")
 episode = Path(sys.argv[1]).resolve()
 model_file = Path(sys.argv[2]).expanduser().resolve()
 if not model_file.is_file():
@@ -77,6 +81,9 @@ for group in groups:
     gid = group["id"]
     if not gid.isascii() or not gid or not gid[0].isalnum() or any(not(c.isalnum() or c in "-_") for c in gid):
         raise SystemExit("Invalid group id")
+    # A file left over from another run is not a readiness signal.
+    if stream and sys.stdin.readline().strip() != gid:
+        raise SystemExit("Expected verified Ryan group " + gid)
     wav = episode / "audio" / (gid + ".wav")
     key = hashlib.sha256((sha(wav)+model_hash+str(whisper.__version__)+"english-word-v3").encode()).hexdigest()
     record = cache / (key+".json")
@@ -99,6 +106,8 @@ for group in groups:
             save(again, words)
         print("Listened again to a skipped part of " + gid, flush=True)
     result[gid] = words
+    if stream:
+        print("STUDIO_ALIGNED " + json.dumps([gid, words]), flush=True)
 out = Path(sys.argv[3])
 temp = out.with_suffix(".tmp")
 temp.write_text(json.dumps(result, indent=2) + "\n")

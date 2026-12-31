@@ -179,6 +179,8 @@ def main():
                 entry = finish(root, group, tempo, entry, dest, final, old)
             manifest["groups"][gid] = entry
             write_json(manifest_path, manifest)
+            if draft:
+                print("STUDIO_WAV " + gid, flush=True)
             print(gid + ": verified cache hit", flush=True)
             continue
         if model is None:
@@ -235,6 +237,8 @@ def main():
         # Persist each result for safe resume. An incomplete manifest cannot
         # satisfy measuredAudio(), which requires all current groups.
         write_json(manifest_path, manifest)
+        if draft:
+            print("STUDIO_WAV " + gid, flush=True)
     write_json(manifest_path, manifest)
     print("Ryan narration ready for actual listening review; no creative PASS claimed.")
 

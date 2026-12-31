@@ -128,11 +128,33 @@ export async function actScene({scene,groups,cast,context,index,words:spoken,aud
   }
  };
  const name='acting-'+scene.id,first=[rules,...facts,'First think through the clauses one by one: the carrying word, who acts, what changes, who reacts. Then write the directions. '+shape].join('\n');
+ // A short solo turn with an explicit spoken contrast can use a measured
+ // presenter reaction. It still goes through compilation and still review.
  let best;
+ if(!before&&!opening&&!must.length&&!labels.length&&!scene.notes?.length&&
+    scene.cast?.length===1&&scene.cast[0].role==='host'&&!scene.props?.length&&
+    scene.backgrounds?.length===1&&groups.length===1&&audio[ids[0]].samples<=8*24000){
+  const [{id}]=groups,background=scene.backgrounds[0],ground=looks[background]?.ground;
+  const poses=scene.cast[0].assets.map(key=>index.get(key));
+  const start=poses.find(p=>/^(talk|idle)$/.test(p.pose));
+  const at=own[id].findIndex(w=>w.start>=1&&/^(but|except|yet|actually)\b/i.test(w.word.trim()));
+  const reaction=poses.find(p=>/skeptic/i.test(p.pose));
+  if(ground&&start&&reaction&&at>0&&audio[id].samples/24000-own[id][at].start>=1.8){
+   const phrase=own[id].slice(at,at+4).map(w=>w.word.trim()).join(' ');
+   const answer={groups:[{id,beats:[{background,meaning:scene.staging,actors:[
+    {role:'host',asset:start.id,x:.5,ground:Math.max(ground.y0,Math.min(.91,ground.y1)),height:.64}
+   ],motion:{template:'stage',cutReason:'The presenter questions the preceding claim',actions:[
+    {kind:'pose',role:'host',asset:reaction.id,phrase,reason:'React to the spoken contrast'},
+    {kind:'reframe',closeup:'host',seconds:1.5,phrase,reason:'Bring the skeptical reaction into focus'}
+   ]}}]}]};
+   try{best={answer,...compile(answer)}}
+   catch(e){if(e.constructor!==Error)throw e;log('Presenter template does not fit '+scene.id+': '+e.message)}
+  }
+ }
  if(before){
   const change=()=>[rules,...facts,'These are the directions so far (data): '+JSON.stringify({groups:before.groups}),'What must change (data): '+problem,'Change what is asked and whatever depends on it. Every other person, object, paper, tag and line stays, on the same word as before: taking one of them away to correct something else is a new mistake. '+shape].join('\n');
   best=await settle(name+'-change',problem?await ask(name+'-change',change(),{images}):{groups:before.groups});
- }else try{best=await settle(name,await ask(name,first,{images}))}
+ }else if(!best)try{best=await settle(name,await ask(name,first,{images}))}
  catch(e){
   if(e.constructor!==Error||limitReached(e))throw e;log('Direct '+scene.id+' again from the beginning: '+e.message.slice(0,300));
   best=await settle(name+'-again',await ask(name+'-again',first+'\nKeep it simple: one stage for each group, one or two people and at most two objects. An earlier attempt failed because of: '+e.message.slice(0,1500),{images}));
@@ -157,13 +179,13 @@ export async function actScene({scene,groups,cast,context,index,words:spoken,aud
 // so a job that stopped continues with the others. One that stopped during its
 // review is reviewed again, and one whose plan or recording changed starts from
 // its earlier directions.
-export function director({plans,script,index,words,audio,looks,cacheDir,parallel=3,done=()=>{},...rest}){
+export function director({plans,firstSceneId=plans[0]?.id,script,index,words,audio,looks,cacheDir,parallel=3,done=()=>{},...rest}){
  const {story}=script,byId=new Map(script.groups.map(g=>[g.id,g])),context=script.groups.map(({id,en})=>({id,en})),theories=story?.theories??[];
  const shown=story?[{...story.setup,quote:null},story.decision].map(({group,quote})=>({group,role:story.role,quote})):[];
- const jobs=new Map(plans.map((plan,i)=>{
+ const jobs=new Map(plans.map(plan=>{
   const groups=plan.groups.map(id=>byId.get(id)),cast=castOf(plan),must=shown.filter(x=>plan.groups.includes(x.group));
-  const key=fingerprint({version:1,rules:actingRules+forms,plan,opening:!i,groups,theories,must,words:plan.groups.map(id=>words[id]),audio:plan.groups.map(id=>audio[id].samples),pictures:cast.map(id=>[index.get(id)?.sha256,looks[id]])});
-  return [plan.id,{plan,groups,cast,must,key,opening:!i,name:'acting-'+plan.id}];
+  const key=fingerprint({version:1,rules:actingRules+forms,plan,opening:plan.id===firstSceneId,groups,theories,must,words:plan.groups.map(id=>words[id]),audio:plan.groups.map(id=>audio[id].samples),pictures:cast.map(id=>[index.get(id)?.sha256,looks[id]])});
+  return [plan.id,{plan,groups,cast,must,key,opening:plan.id===firstSceneId,name:'acting-'+plan.id}];
  }));
  const act=async(job,more)=>{
   const {plan,groups,cast,must,key,opening,name}=job,save=(key,scene)=>remember(cacheDir,name,key,{scene,basis:{plan,groups}});

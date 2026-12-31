@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {PassThrough} from 'node:stream';
+import {sceneJobs,drawingOrder,earlyScenes} from './v3-pipeline.mjs';
 import {fileURLToPath} from 'node:url';
 import {insist,safeId,assetIndex} from './core.mjs';
 import {withPublicMedia} from './public-media.mjs';
@@ -157,21 +159,46 @@ export function draftPrompt(req,assets,evidence,config,settled,ideas=null,stage=
  "Coverage must contain exactly Google, YouTube, X, TikTok, Truth Social, Reddit, News; statuses direct/indexed/unavailable. English script starts What—WHAT?! and includes Alright, let's cure that brain rot. Between those lines give one short topic-specific puzzle that the verified facts raise and do not settle. A motive appears only inside a labelled theory that rests on cited clues. Introduce the stakes before technical details. Show what changes for a person, return to the opening puzzle, say which explanation fits best and why, and leave the viewer with a question. Reuse available artwork and request only assets used on screen. Write coherent groups. The whole narration has about "+wordsFor(req.minutes)+" English words and never more than "+Math.round(wordsFor(req.minutes)*1.15)+", signature lines, theories, clues and doubts included; no padding. "+(stage?"":"Use meaningful beat changes every roughly 2–7 seconds, not static zoom. In every narration group the first beat has phrase \"\"; subsequent phrases exact unique English speech anchors in ascending order, avoid numbers and acronyms for anchor phrases. ")+"One scene may have several groups; every group exactly once in script order. Use approved news-host poses for signature; reuse exact art, never redesign it. Select only relevant existing assets. Within the image limit, request only what the story cannot work without, each referencing existing actual approved artwork; for variants reference the same identity (including prior requested idle), do not mix family. "+artRules+" Use short readable on-screen text, camera default, no fixed duration. Return complete JSON, no markdown."
  ,theoryBrief(req,settled),storyInstructions(req),writingInstructions(req,stage),stage?'':motionInstructions()].join('\n');
 }
-async function prepareAudio(p,c){
+function voiceGroup(p,id,r){
+ insist(r&&r.path===rel(path.join(p,'audio',id+'.wav'))&&r.sha256===digest(file(r.path)),'Missing or changed WAV '+id);
+ const s=codec(file(r.path));
+ insist(s.length===1&&s[0].codec_name==='pcm_s16le'&&Number(s[0].sample_rate)===24000&&s[0].channels===1&&Number(s[0].duration_ts)===r.samples&&r.samples>0,'Invalid Ryan WAV '+id);
+ return {path:r.path,sampleRate:24000,samples:r.samples,sha256:r.sha256};
+}
+async function prepareAudio(p,c,stream=null,signal){
  const script=read(path.join(p,'script.json')),voice=read(path.join(p,'voice.config.json')),pron=read(path.join(p,'pronunciation.json')),fp=hash({script,voice,pron,purpose:'factory-draft'});
  const python=c.pythonPath||process.env.STUDIO_PYTHON||'python3';
- await runWorker(python,[path.join(STUDIO,'voice.py'),p,fp,'--factory-draft'],{cwd:ROOT,timeout:3600000});
- const m=read(path.join(p,'audio/manifest.json'));insist(m.inputFingerprint===fp,'Wrong draft audio fingerprint');
- const result={};
- for(const g of script.groups){const r=m.groups[g.id];insist(r&&r.path===rel(path.join(p,'audio',g.id+'.wav'))&&r.sha256===digest(file(r.path)),'Missing or changed WAV');const s=codec(file(r.path));insist(s.length===1&&s[0].codec_name==='pcm_s16le'&&Number(s[0].sample_rate)===24000&&s[0].channels===1&&Number(s[0].duration_ts)===r.samples&&r.samples>0,'Invalid Ryan WAV');result[g.id]={path:r.path,sampleRate:24000,samples:r.samples,sha256:r.sha256}}
- return result;
+ const manifest=()=>{
+  const m=read(path.join(p,'audio/manifest.json'));insist(m.inputFingerprint===fp,'Wrong draft audio fingerprint');
+  return m.groups;
+ };
+ let next=0;
+ const verified=new Map();
+ const onLine=stream&&((line)=>{
+  const prefix='STUDIO_WAV ';
+  if(!line.startsWith(prefix))return false;
+  const id=line.slice(prefix.length);
+  insist(script.groups[next++]?.id===id,'Unexpected Ryan group '+id);
+  const track=voiceGroup(p,id,manifest()[id]);
+  verified.set(id,track);
+  stream(id,track);
+  return true;
+ });
+ await runWorker(python,[path.join(STUDIO,'voice.py'),p,fp,'--factory-draft'],{cwd:ROOT,timeout:3600000,onLine,signal});
+ const m=manifest();
+ return Object.fromEntries(script.groups.map(({id})=>{
+  const track=verified.get(id),record=m[id];
+  if(!track)return [id,voiceGroup(p,id,record)];
+  insist(record?.path===track.path&&record.samples===track.samples&&record.sha256===track.sha256&&digest(file(track.path))===track.sha256,'Ryan recording changed during alignment: '+id);
+  return [id,track];
+ }));
 }
 // Approval still binds every input. The silent scene cache depends only on
 // the compiled visual plan and the code that actually paints/encodes it.
 // GPT pictures finish in any order, so the list is sorted; otherwise a resume
 // would not recognise its own repaired scenes and would direct them again.
 export const pictureList=index=>[...index.values()].map(a=>[a.id,a.sha256]).sort(([a],[b])=>a<b?-1:a>b?1:0);
-function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/ai-limits.mjs','studio/ai-usage.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-theories.mjs','studio/v3-script-review.mjs','studio/v3-chapters.mjs','studio/v3-viewer.mjs','studio/v3-plans.mjs','studio/v3-look.mjs','studio/look-grid.png','studio/v3-acting.mjs','studio/v3-photos.mjs','studio/v3-stage.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
+function engineRecords(){return ['studio/factory.mjs','studio/factory-core.mjs','studio/factory-providers.mjs','studio/ai-limits.mjs','studio/ai-usage.mjs','studio/factory-align.py','studio/factory-doctor.mjs','studio/core.mjs','studio/public-media.mjs','studio/voice.py','studio/news.mjs','studio/daily-news.mjs','studio/research.mjs','studio/news-sources.json','studio/v3-research.mjs','studio/v3-research-store.mjs','studio/v3-research-worker.mjs','studio/v3-worker-lock.mjs','studio/v3-revision.mjs','studio/v3-director.mjs','studio/v3-story.mjs','studio/v3-theories.mjs','studio/v3-script-review.mjs','studio/v3-chapters.mjs','studio/v3-viewer.mjs','studio/v3-plans.mjs','studio/v3-look.mjs','studio/look-grid.png','studio/v3-acting.mjs','studio/v3-photos.mjs','studio/v3-stage.mjs','studio/v3-writer-worker.mjs','studio/v3-rehearsal.mjs','studio/v3-library.mjs','studio/v3-export.mjs','studio/v3-motion.mjs','studio/v3-cache.mjs','studio/v3-render.mjs','studio/v3-pipeline.mjs','studio/v3-ready.mjs','studio/v3-paint.mjs','studio/v3-qa.mjs','packages/example/src/studio-v3/motion.mjs','packages/example/src/studio-v3/index.tsx'].map(p=>mediaRecord(file(p),'Engine '+p))}
 export function currentReview(id,{verifyFiles=true}={}){
  const p=dir(id),r=read(path.join(folder(p),'review.json'));insist(r.id===id,'Review ID mismatch');
  if(verifyFiles)for(const rec of [...r.inputs,...r.media])verifyRecord(rec);
@@ -205,7 +232,7 @@ export function factoryFile(id,n){const p=dir(id),f=folder(p),r=read(path.join(f
  const rec=[...r.media,...(o?.fingerprint===fingerprint?o.files:[])].find(x=>x.path===n);insist(rec,'Media not in current review/output');return shownRecord(rec)}
 // `inspect` looks at new pictures and names their faults. A wrong one is drawn
 // again with a new request while the drawing model is still loaded, at most twice.
-export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage,inspect=null,note=console.log}={}){
+export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage,inspect=null,note=console.log,jobs=null,readyArt=null}={}){
  const gpt=imageProvider(config)==='gpt',workflowFor=a=>a.category==='background'?config.backgroundWorkflow:config.cutoutWorkflow;
  if(d.assets.length&&!gpt)validateImageWorkflows(ROOT,config,d.assets.map(workflowFor));
  let service=null,serviceChecked=false;
@@ -250,14 +277,14 @@ export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage,
      fs.renameSync(temp,dest);
      rec={id:a.id,path:rel(dest),sha256:digest(dest),...info,category:a.category,identity:a.identity??null,pose:a.pose??null,styleFamily:a.styleFamily??'P-painterly-environment',status:'review-candidate',requestHash:key,provenance};
      remember(cache,a.id+'-'+key.slice(0,20),key,rec);
-    }catch(e){if(!gpt||attempt)throw e}
+    }catch(e){if(!gpt||attempt||limitReached(e))throw e}
     finally{fs.rmSync(temp,{force:true})}
    }
   }
   records.set(a.id,rec);index.set(rec.id,rec);
  };
  // Draw everything whose reference exists; a new pose waits for its first pose.
- let waiting=[...d.assets],unseen=[],spare=Math.max(2,Math.ceil(d.assets.length/2));
+ let waiting=jobs?drawingOrder(d.assets,jobs):[...d.assets],unseen=[],spare=Math.max(2,Math.ceil(d.assets.length/2));
  const requests={},faults=[];
  const again=async list=>{
   for(const a of list)requests[a.id]={prompt:a.prompt,after:a.referenceId};
@@ -276,9 +303,10 @@ export async function prepareArtwork(p,f,d,assets,config,{draw=generateGptImage,
    if(failed)throw failed.reason;
    waiting=waiting.filter(a=>!ready.includes(a));if(inspect)unseen.push(...ready);
   }
-  // A picture that others are drawn after is looked at before them, the rest at the end.
-  const due=waiting.length?unseen.filter(a=>waiting.some(b=>b.referenceId===a.id)):unseen;
+  // Publish only inspected batches. A rejected reference waits for its redraw.
+  const due=!readyArt&&waiting.length?unseen.filter(a=>waiting.some(b=>b.referenceId===a.id)):unseen;
   if(due.length){unseen=unseen.filter(a=>!due.includes(a));waiting.unshift(...await again(due))}
+  if(readyArt)readyArt(index.values());
  }}finally{if(service)await (await service.catch(()=>null))?.()}
  const ordered=d.assets.map(a=>records.get(a.id));
  write(recordsFile,ordered);
@@ -386,24 +414,81 @@ async function prepare(id,req){
  }
  // Photos of an episode from before they were drawn, or whose drawing failed.
  if(d.plans&&await cartoons(p,f,d,config,'ASSETS_AND_VOICE'))assets=catalog(p);
- // One worker looks at the pictures, first the new ones while they are drawn, and directs the scenes later.
- const ask=d.plans?writerWorker(ROOT,path.join(f,'acting'),{step:'director',effort:'medium'}):null,parallel=writingThreads(config);let round=0;
+ const projectInput=read(path.join(p,'project.json')),repairedFile=path.join(f,'repaired-scenes.json');
+ const together=drawWhileSpeaking(config),parallel=writingThreads(config);
+ insist(projectInput.id===id,'Project ID differs from its folder');
+ const early=config.earlyRender!==false&&config.parallelLocalStages!==false&&scriptApproved(f,d)&&!fs.existsSync(repairedFile);
+ const existing=new Map(assets.map(a=>[a.id,a]));
+ const photos=d.plans?shownPhotos(f,d.script).filter(x=>existing.has(x.id)):[],plans=d.plans&&withPhotos(d.plans,photos);
+ const jobs=early?sceneJobs(d,plans):null,looks={};
+ const ask=d.plans?writerWorker(ROOT,path.join(f,'acting'),{step:'director',effort:'medium'}):null;
  const references=drawn.filter(a=>a.category==='prop').map(a=>({id:a.id,shows:(a.description??a.prompt??'').slice(0,120)}));
- const inspect=ask&&((list,requests)=>lookAt(list,{fileOf:a=>file(a.path),cacheDir,ask,parallel,requests,references,label:'drawn-'+(++round)}));
- const together=drawWhileSpeaking(config),drawArt=()=>timed(f,'artwork',()=>prepareArtwork(p,f,d,assets,config,{inspect,note:m=>status(p,'ASSETS_AND_VOICE',m)})),speak=()=>timed(f,'voice',()=>prepareAudio(p,config));
- status(p,'ASSETS_AND_VOICE',together?'Draw artwork and record Ryan at the same time':'Generate artwork and Ryan with conservative memory scheduling');
- let artResult,audio;
- if(together){
+ let round=0,narrating=false;
+ const inspect=ask&&(async(list,requests)=>{
+  const seen=await lookAt(list,{fileOf:a=>file(a.path),cacheDir,ask,parallel,requests,references,label:'drawn-'+(++round)});
+  Object.assign(looks,seen);
+  return seen;
+ });
+ const seeLibrary=async index=>{
+  const used=[...new Set(plans.flatMap(castOf))].map(id=>index.get(id)).filter(Boolean);
+  for(const a of used.filter(isPhoto))looks[a.id]=photoLook(a);
+  const list=used.filter(a=>!isPhoto(a)&&!looks[a.id]);
+  if(list.length)Object.assign(looks,await timed(f,'acting:look',()=>lookAt(list,{fileOf:a=>file(a.path),cacheDir,ask,parallel,references,work:path.join(f,'acting/library-look')})));
+ };
+ const direct=options=>director({...options,script:d.script,cacheDir,project:projectInput,sources:d.sources,requested:d.assets,ask,
+  measure:ids=>anchorsFor(ids,options.index,config,cacheDir),fileOf:a=>file(a.path)});
+ const measured=(ids,index)=>Object.fromEntries(Object.entries(anchorsFor(ids,index,config,cacheDir)).map(([id,x])=>[id,looks[id]?{...x,hands:looks[id].hands}:x]));
+ const alignment=path.join(f,'alignment.json'),whisper=config.whisperPythonPath||config.pythonPath||process.env.STUDIO_PYTHON||'python3';
+ const alignArgs=out=>[path.join(STUDIO,'factory-align.py'),p,path.resolve(ROOT,config.whisperModelPath),out];
+ const progressFile=path.join(f,'early-render.json');
+ fs.rmSync(progressFile,{force:true});
+ status(p,'ASSETS_AND_VOICE',early?'Prepare and cache scenes as their pictures and spoken words arrive':together?'Draw artwork and record Ryan at the same time':'Generate artwork and Ryan with conservative memory scheduling');
+ const drawArt=pipeline=>timed(f,'artwork',()=>prepareArtwork(p,f,d,assets,config,{inspect,jobs,readyArt:pipeline?.pictures,note:m=>status(p,'ASSETS_AND_VOICE',m)}));
+ const speak=(stream,signal)=>timed(f,'voice',()=>prepareAudio(p,config,stream,signal));
+ let artResult,audio,streamWords;
+ const checkedGaps=new Map();
+ if(early){
+  // Keep the local image model out of memory while MLX is running by default.
+  if(!together)artResult=await drawArt();
+  const input=new PassThrough(),tracks=new Map(),partial=path.join(f,'early-alignment.json');
+  fs.rmSync(partial,{force:true});
+  const pipeline=earlyScenes({project:projectInput,folder:f,draft:d,jobs,parallel,direct,measure:measured,looks,narrating:()=>narrating});
+  narrating=true;
+  const voice=speak((id,track)=>{tracks.set(id,track);input.write(id+'\n')},pipeline.signal).finally(()=>{narrating=false;input.end()});
+  const listen=timed(f,'early:alignment',()=>runWorker(whisper,[...alignArgs(partial),'--stream'],{cwd:ROOT,input,signal:pipeline.signal,onLine:line=>{
+   const prefix='STUDIO_ALIGNED ';
+   if(!line.startsWith(prefix))return false;
+   const [id,timestamps]=JSON.parse(line.slice(prefix.length)),track=tracks.get(id);
+   insist(track&&Array.isArray(timestamps)&&timestamps.length,'Unexpected Whisper group '+id);
+   const gaps=inspectWav(file(track.path));
+   checkedGaps.set(track.sha256,gaps);
+   pipeline.speech(id,track,timestamps,gaps.blocking);
+   return true;
+  }}));
+  const library=async()=>{
+   if(plans)await seeLibrary(existing);
+   pipeline.pictures((artResult?.index??existing).values());
+  };
+  // Stop scheduling as soon as one producer fails. Let active writers
+  // finish safely, then surface the original error with their caches intact.
+  const results=await Promise.all([voice,listen,library(),together?drawArt(pipeline):artResult]
+   .map(job=>Promise.resolve(job).catch(pipeline.stop)));
+  await pipeline.finish();
+  audio=results[0];artResult=results[3];
+  const aligned=read(partial);
+  if(d.script.groups.every(({id})=>tracks.get(id)?.sha256===audio[id].sha256&&aligned[id]?.length))streamWords=aligned;
+  fs.rmSync(partial,{force:true});
+ }else if(together){
   const results=await Promise.allSettled([drawArt(),speak()]);
   const failures=results.filter(x=>x.status==='rejected');if(failures.length)throw Error(failures.map(x=>x.reason.message).join('; '));
   artResult=results[0].value;audio=results[1].value;
  }else{artResult=await drawArt();audio=await speak()}
- const {records,index,serviceChecked,requests,faults}=artResult;
+ const {records,index,serviceChecked,faults}=artResult;
  if(d.assets.length){
   readiness.checks.push({name:serviceChecked?'Local image service and workflows':'Verified artwork cache and local workflows',ok:true});
   write(path.join(f,'preflight.json'),readiness);
  }
- let voiceGaps=Object.entries(audio).map(([id,a])=>({id,...inspectWav(file(a.path))}));
+ let voiceGaps=Object.entries(audio).map(([id,a])=>({id,...(checkedGaps.get(a.sha256)??inspectWav(file(a.path)))}));
  const gapIds=new Set(voiceGaps.filter(x=>x.blocking).map(x=>x.id));
  if(gapIds.size){
   status(p,'VOICE_REPAIR','Retry only narration groups with measured long silence');
@@ -416,12 +501,12 @@ async function prepare(id,req){
  write(path.join(f,'audio.json'),audio);
  status(p,'ALIGNMENT','Measure actual spoken word timestamps locally');
  insist(typeof config.whisperModelPath==='string'&&fs.existsSync(path.resolve(ROOT,config.whisperModelPath)),'Configure existing local Whisper model in factory.local.json');
- const alignment=path.join(f,'alignment.json');
  const align=()=>{
-  console.log(run(config.whisperPythonPath||config.pythonPath||process.env.STUDIO_PYTHON||'python3',[path.join(STUDIO,'factory-align.py'),p,path.resolve(ROOT,config.whisperModelPath),alignment],{timeout:3600000}));
+  console.log(run(whisper,alignArgs(alignment),{timeout:3600000}));
   return read(alignment);
  };
- let words=align();
+ let words=gapIds.size?align():streamWords??align();
+ if(words===streamWords)write(alignment,words);
  const retryEnding='Deliver the last sentence in full, clearly speaking through the final word before stopping.';
  const last=d.script.groups.at(-1);
  let ending=checkEnding(d.script,words);
@@ -441,20 +526,14 @@ async function prepare(id,req){
  insist(!ending.blocking,ending.id+': '+ending.message);
  // Checked as heard above; from here the script's own spelling is used.
  const heard=words;words=Object.fromEntries(d.script.groups.map(g=>[g.id,scriptWords(g.en,heard[g.id])]));
- const projectInput=read(path.join(p,'project.json'));
- const photos=d.plans?shownPhotos(f,d.script).filter(x=>index.has(x.id)):[],plans=d.plans&&withPhotos(d.plans,photos);
- let board,plan,motionReport,scenes=d.scenes,directorQA;
- const repairedFile=path.join(f,'repaired-scenes.json'),repairKey=hash({policy:d.plans?actingRules:motionInstructions(),draft:d,words,audio,index:pictureList(index),...(photos.length?{photos:photos.map(x=>x.id)}:{})});
- let looks={},acting=null,directed=false;
- const measure=ids=>Object.fromEntries(Object.entries(anchorsFor(ids,index,config,cacheDir)).map(([id,x])=>[id,looks[id]?{...x,hands:looks[id].hands}:x]));
+ let board,plan,motionReport,scenes=d.scenes,directorQA,acting=null,directed=false;
+ const repairKey=hash({policy:d.plans?actingRules:motionInstructions(),draft:d,words,audio,index:pictureList(index),...(photos.length?{photos:photos.map(x=>x.id)}:{})});
+ const measure=ids=>measured(ids,index);
  if(d.plans){
-  // The pictures and the recorded words exist now, so the scenes can be directed on them.
-  status(p,'DIRECTOR_QA','Look at the pictures: hands, tables, walls and empty paper');
-  const used=[...new Set(plans.flatMap(castOf))].map(id=>index.get(id)),prints=used.filter(isPhoto);
-  looks=await timed(f,'acting:look',()=>lookAt(used.filter(a=>!isPhoto(a)),{fileOf:a=>file(a.path),cacheDir,ask,parallel,requests,references}));
-  for(const a of prints)looks[a.id]=photoLook(a);
+  status(p,'DIRECTOR_QA','Check picture measurements and reuse scenes directed on the recorded words');
+  await seeLibrary(index);
   let shots=0,done=0;
-  acting=director({plans,script:d.script,index,words,audio,looks,cacheDir,parallel,project:projectInput,sources:d.sources,requested:d.assets,ask,measure:ids=>anchorsFor(ids,index,config,cacheDir),fileOf:a=>file(a.path),
+  acting=direct({plans,index,words,audio,looks,parallel,
    stills:(timeline,frames)=>sceneStills(ROOT,timeline,frames,path.join(f,'acting/stills-'+(++shots))),
    done:()=>{if(!directed)status(p,'DIRECTOR_QA','Directed '+Math.min(++done,d.plans.length)+' of '+d.plans.length+' scenes on the recorded words')}});
  }

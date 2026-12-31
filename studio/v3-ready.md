@@ -1,6 +1,20 @@
 # Studio V3 — render sớm theo nhóm cảnh
 
-Đây là luồng chạy riêng qua dòng lệnh. Nó nhận dữ liệu đã duyệt, không gọi model tạo cử động, không gọi đạo diễn AI và không sửa cấu hình Studio. Bản này chưa thay đổi nút duyệt kịch bản trong giao diện. Chỉ truyền nhóm khi đã chốt tranh, lời và các chuyển động phụ thuộc vào cảnh bên cạnh.
+## Trên dashboard
+
+Khi bạn duyệt kịch bản, Studio ưu tiên vẽ tranh cho các cảnh đầu và tranh tham chiếu của chúng. Với GPT, tối đa ba ảnh được vẽ cùng lúc trong khi Ryan đọc. Với ComfyUI, mặc định Studio đợi dịch vụ vẽ cục bộ giải phóng bộ nhớ rồi mới chạy Ryan. Một tiến trình Whisper trên CPU nhận lần lượt từng WAV đã xác minh từ Ryan, kể cả WAV dùng lại.
+
+Cảnh có đủ tranh đã kiểm tra và lời đã căn thời gian được đưa vào hàng đợi dựng trước. Chế độ `stage` có thể dùng mẫu viết sẵn cho cảnh ngắn chỉ có Host phản ứng trước một ý tương phản. Nếu không khớp câu nói, tư thế hoặc bố cục, đạo diễn xử lý như trước. Bước kiểm tra ảnh tĩnh vẫn được giữ. Chế độ `cuts` dùng chuyển động đã viết sẵn. Những cảnh có Host cần lịch sử cử chỉ theo thứ tự tập. Các cảnh độc lập có thể dựng trước dù đến sau. Một trình duyệt dùng chung cho ảnh kiểm tra và video dựng trước, tối đa hai tab khi Ryan còn chạy, sau đó theo `renderConcurrency`.
+
+Thanh tiến độ hiển thị số ảnh, đoạn giọng, đoạn đã khớp lời và cảnh có sẵn trong cache. `factory/early-render.json` ghi số cảnh có trong cache (`cached`), trong đó `painted` là số vừa render. `firstCachedSeconds` tính từ lúc mở hàng đợi đến khi có cảnh đầu tiên, kể cả khi lấy lại từ cache. Dùng `node studio/v3-timing.mjs AUTO-ID` với mã tập thực để xem thời gian từng công việc. Các công việc chạy song song nên không cộng thời gian từng bước để tính tổng.
+
+Studio chỉ lưu clip chưa ghép tiếng trong cache. Nếu phải thu lại lời hoặc sửa cảnh, bước cuối tính lại khóa cache theo hình thực tế, dựng phần đã thay đổi, ghép theo kịch bản và kiểm tra MP4. Quy trình duyệt toàn tập vẫn giữ nguyên. Tập đã có `factory/repaired-scenes.json` dùng đường xử lý cũ để giữ bản sửa.
+
+Đặt `"earlyRender": false` trong `studio/factory.local.json` để tắt dựng sớm. `"parallelLocalStages": false` cũng tắt dựng sớm và tách vẽ khỏi đọc lời.
+
+## Dòng lệnh độc lập
+
+Luồng này nhận dữ liệu đã duyệt, không gọi model tạo cử động hoặc đạo diễn AI. Chỉ truyền nhóm khi đã chốt tranh, lời và các chuyển động phụ thuộc vào cảnh bên cạnh.
 
 ## Xem demo
 
@@ -32,7 +46,7 @@ node studio/v3-flat.mjs PROJECT SC01,SC02 < ready.ndjson
 
 Danh sách ID trên dòng lệnh quyết định thứ tự phát. Có thể nối stdout của công cụ duyệt tranh vào stdin của lệnh này để nhóm đầu render trong lúc chuẩn bị nhóm tiếp theo. Đóng stdin khi xong. Lệnh dừng nếu có cảnh thiếu, lặp, lạ hoặc chưa duyệt. Kiểm tra mã thoát trước khi mở file vì lần chạy thất bại có thể để lại bản xem thử cũ.
 
-Tranh phẳng mặc định chỉ chuyển động camera. Tùy chọn `--remotion` sau danh sách ID dùng trình render Remotion của repo và cần cài các dependency của repo. Mỗi nhóm Remotion khởi động một worker và browser riêng. Nên gom nhiều cảnh vào một nhóm. Mỗi lần chỉ có một nhóm được render.
+Tranh phẳng mặc định chỉ chuyển động camera. Tùy chọn `--remotion` sau danh sách ID dùng trình render Remotion của repo và cần cài các dependency của repo. Các nhóm Remotion dùng chung một trình duyệt và một lần đóng gói trong mỗi lệnh. Mỗi lần chỉ có một nhóm được render.
 
 ## Giọng Ryan và tư thế người dẫn
 

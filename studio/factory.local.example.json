@@ -15,6 +15,7 @@
   "poseAnchorFile": "",
   "researchConcurrency": 3,
   "renderConcurrency": "auto",
+  "earlyRender": true,
   "parallelLocalStages": "auto",
   "prefetchTopics": 0,
   "agentProvider": "codex",

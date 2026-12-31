@@ -45,15 +45,14 @@ async function paint(renderer,shared,scene,out,threads){
  }catch(e){ffmpeg.kill();throw e}
  return runs.length;
 }
-async function main(job){
- const {entry,publicDir,props,cache,threads,scenes,stills}=JSON.parse(fs.readFileSync(job,'utf8'));
- const inputProps=JSON.parse(fs.readFileSync(props,'utf8')),need=createRequire(path.resolve(path.dirname(entry),'../../package.json'));
+export async function openPainter(entry,publicDir,outDir){
+ const need=createRequire(path.resolve(path.dirname(entry),'../../package.json'));
  const {bundle}=need('@remotion/bundler'),renderer=need('@remotion/renderer');
- const serveUrl=await bundle({entryPoint:entry,publicDir,outDir:path.join(path.dirname(job),'bundle'),onProgress:()=>{}});
- // The graphics chip puts the pictures together (Metal on a Mac). Chrome uses
- // the processor by itself where there is none.
+ const serveUrl=await bundle({entryPoint:entry,publicDir,outDir,onProgress:()=>{}});
  const browser=await renderer.openBrowser('chrome',{chromiumOptions:{gl:'angle'}});
- try{
+ return {renderer,serveUrl,browser};
+}
+export async function paintBatch({renderer,serveUrl,browser},inputProps,{cache,threads,scenes,stills}){
   if(stills){
    const shared={serveUrl,inputProps,puppeteerInstance:browser},composition=await renderer.selectComposition({...shared,id:'STUDIO-'+stills.scene}),frames=[...new Set(stills.frames)].sort((a,b)=>a-b);
    await renderer.renderFrames({...shared,composition,frames,imageFormat:'jpeg',jpegQuality:82,scale:stills.scale,concurrency:threads,muted:true,outputDir:null,
@@ -68,7 +67,12 @@ async function main(job){
     console.log('Finished scene '+id+': drew '+drawn+' of '+scene.duration+' frames');
    }finally{fs.rmSync(temp,{force:true})}
   }
- }finally{await browser.close({silent:true})}
+}
+async function main(job){
+ const settings=JSON.parse(fs.readFileSync(job,'utf8'));
+ const session=await openPainter(settings.entry,settings.publicDir,path.join(path.dirname(job),'bundle'));
+ try{await paintBatch(session,JSON.parse(fs.readFileSync(settings.props,'utf8')),settings)}
+ finally{await session.browser.close({silent:true})}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{await main(process.argv[2]);process.exit(0)}catch(e){console.error(e.stack||String(e));process.exit(1)}

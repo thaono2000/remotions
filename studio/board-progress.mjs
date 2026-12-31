@@ -70,6 +70,12 @@ export function stepProgress(dir,d,plan,engine){
  }
  if(stage==='ASSETS_AND_VOICE'&&groups.length){
   const total=d.draft.assets?.length??0,drawn=total?pictures(dir,d.draft):0,spoken=voices(dir,groups);
+  const early=read(path.join(dir,'factory/early-render.json'));
+  if(early?.total===d.draft.scenes?.length&&early.total>0){
+   const count=drawn+spoken+early.aligned+early.cached;
+   const label=[total&&`Hình ${drawn}/${total}`,`Giọng ${spoken}/${groups.length}`,`Khớp lời ${early.aligned}/${groups.length}`,`Dựng trước ${early.cached}/${early.total} cảnh`];
+   return {percent:share(count,total+2*groups.length+early.total),label:label.filter(Boolean).join(' · ')};
+  }
   return {percent:share(drawn+spoken,total+groups.length),label:`${total?`Hình ${drawn}/${total} · `:''}Giọng đọc ${spoken}/${groups.length}`};
  }
  if(stage==='ALIGNMENT'&&groups.length){

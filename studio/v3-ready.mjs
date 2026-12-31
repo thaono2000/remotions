@@ -9,11 +9,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline';
-import {Worker, workerData, isMainThread} from 'node:worker_threads';
+import os from 'node:os';
+import {fork} from 'node:child_process';
+import {openPainter,paintBatch} from './v3-paint.mjs';
 import {insist, safeId, unique} from './core.mjs';
-import {run, localConfig, digest} from './factory-providers.mjs';
+import {localConfig, digest} from './factory-providers.mjs';
 import {hostHistory, speaking} from './v3-talk.mjs';
-import {safeMediaPath, withPublicMedia} from './public-media.mjs';
+import {collectMedia, safeMediaPath, withPublicMedia} from './public-media.mjs';
 import {sceneCache, sceneKey, visualEngine, validFile} from './v3-cache.mjs';
 import {renderThreads} from './v3-performance.mjs';
 import {renderScenes, validateMotionMedia, silentSubset} from './v3-render.mjs';
@@ -21,29 +23,91 @@ import {renderScenes, validateMotionMedia, silentSubset} from './v3-render.mjs';
 const self = fileURLToPath(import.meta.url);
 const root = path.dirname(path.dirname(self));
 
-// Stage a private copy per batch. Reuse V3's existing painter, encoder and
-// cache. The worker keeps synchronous staging and ffmpeg off the producer.
-function paintGroup({plan, pending, cache}) {
-  const example = path.join(root, 'packages/example');
-  const subset = silentSubset(plan, pending.map(({scene}) => scene));
-  withPublicMedia(root, subset, [], ({publicDir, props}) => {
-    const job = path.join(path.dirname(props), 'ready.json');
-    fs.writeFileSync(job, JSON.stringify({
-      entry: path.join(example, 'src/studio-v3/index.tsx'),
-      publicDir, props, cache, threads: renderThreads(localConfig(root)),
-      scenes: pending.map(({scene, key}) => ({id: scene.id, key})),
-    }));
-    run(process.execPath, [path.join(root, 'studio/v3-paint.mjs'), job],
-      {cwd: example, timeout: 4 * 3600000, stdio: ['ignore', 'inherit', 'pipe']});
+// Remotion can change cwd during bundling. Keep that and synchronous FFmpeg
+// checks in one child, with a private bundle and a single browser per cut.
+function startPainter() {
+  const child = fork(self, ['--paint'], {cwd:path.join(root,'packages/example'),execArgv:[]});
+  let pending, failure, queue = Promise.resolve();
+  const closed = new Promise(resolve => {
+    child.on('error', error => {
+      failure = error;
+      pending?.reject(error);
+      if (!child.pid) resolve();
+    });
+    child.once('exit', code => {
+      failure ??= Error('V3 painter stopped (' + code + ')');
+      pending?.reject(failure);
+      resolve();
+    });
   });
+  child.on('message', ({error}) => {
+    if (!pending) return;
+    if (error) pending.reject(Error(error));
+    else pending.resolve();
+    pending = null;
+  });
+  return {
+    paint(data) {
+      queue = queue.then(() => new Promise((resolve,reject) => {
+        if (failure) return reject(failure);
+        const timer = setTimeout(() => {
+          failure = Error('V3 painter timeout');
+          child.kill('SIGKILL');
+          reject(failure);
+        }, data.stills ? 15*60000 : 4*3600000);
+        pending = {
+          resolve:() => { clearTimeout(timer); resolve(); },
+          reject:e => { clearTimeout(timer); reject(e); }
+        };
+        child.send(data,e=>{if(e)pending?.reject(e)});
+      }));
+      return queue;
+    },
+    async close() {
+      if (child.connected) child.disconnect();
+      await closed;
+    }
+  };
 }
 
-function paintAsync(data) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), {workerData: {paint: data}});
-    worker.once('error', reject);
-    worker.once('exit', code => code ? reject(Error('V3 painter exit ' + code)) : resolve());
-  });
+async function servePainter() {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(),'studio-ready-'));
+  const bundle = path.join(work,'bundle'), media = path.join(work,'public');
+  let session, active;
+  const staged=new Map();
+  async function draw({plan,scenes,cache,threads,stills}) {
+    // Repeated shots normally share most of their artwork. Stage each
+    // verified path once, including the stills used for direction.
+    const records=collectMedia(plan);
+    for (const a of records)
+      insist(!staged.has(a.path) || staged.get(a.path) === a.sha256, 'Changed staged picture '+a.path);
+    const fresh=records.filter(a=>!staged.has(a.path));
+    if(fresh.length) withPublicMedia(root,{assets:fresh,scenes:[]},[],({publicDir,records}) => {
+      for (const {path:name,sha256} of records) {
+        const dest = path.join(session ? path.join(bundle,'public') : media,name);
+        fs.mkdirSync(path.dirname(dest),{recursive:true});
+        fs.linkSync(path.join(publicDir,name),dest);
+        staged.set(name,sha256);
+      }
+    });
+    session ??= await openPainter(path.join(root,'packages/example/src/studio-v3/index.tsx'),media,bundle);
+    await paintBatch(session,{timeline:plan},{scenes,cache,threads,stills});
+  }
+  try {
+    await new Promise(resolve => {
+      process.once('disconnect',resolve);
+      process.on('message', data => {
+        active = draw(data).then(
+          () => { if(process.connected) process.send({done:true}); },
+          e => { if(process.connected) process.send({error:e.stack || String(e)}); }
+        );
+      });
+    });
+    await active;
+  } finally {
+    try { await session?.browser.close({silent:true}); }
+    finally { fs.rmSync(work,{recursive:true,force:true}); }
+  }
 }
 
 function cached(cache, key, frames) {
@@ -66,7 +130,40 @@ function checkTrack(track, frames) {
 
 // Custom painters must save validated, silent clips via saveScene() and
 // identify all inputs affecting pixels in their engine key or scene data.
-export async function renderReady({project, order, groups, painter}) {
+export function renderReady(options) {
+  return renderGroups(options, false);
+}
+
+// The dashboard may warm the silent cache after script approval. It cannot
+// publish a cut or record any review/approval through this entry point.
+export function sceneSession(narrating) {
+  let child;
+  const paint = data => {
+    child ??= startPainter();
+    const limit = renderThreads(localConfig(root));
+    return child.paint({...data,threads:narrating() ? Math.min(2,limit) : limit});
+  };
+  return {
+    warm:options => renderGroups({...options,paint},true),
+    async stills(plan,frames,out) {
+      const [scene]=plan.scenes;
+      validateMotionMedia(plan);
+      safeId(scene.id);
+      insist(frames.every(f => Number.isInteger(f) && f>=0 && f<scene.duration),'Still outside scene');
+      fs.mkdirSync(out,{recursive:true});
+      for (const f of frames) fs.rmSync(path.join(out,f+'.jpg'),{force:true});
+      await paint({plan:silentSubset(plan,[scene]),stills:{scene:scene.id,frames,out,scale:1/3}});
+      return frames.map(f => {
+        const file=path.join(out,f+'.jpg');
+        insist(fs.existsSync(file),'Missing still '+f);
+        return file;
+      });
+    },
+    close:() => child?.close()
+  };
+}
+
+async function renderGroups({project, order, groups, painter, paint, onCached}, cacheOnly) {
   safeId(project);
   insist(order.length > 0, 'Empty cut');
   const expected = unique(order, 'scene');
@@ -83,10 +180,21 @@ export async function renderReady({project, order, groups, painter}) {
   const cache = path.join(renders, sceneCache);
   fs.mkdirSync(cache, {recursive:true});
   const lock = path.join(renders, 'ready.lock');
+  // A stopped job must not block the next resume forever.
+  if (fs.existsSync(lock)) {
+    const pid = Number(fs.readFileSync(lock,'utf8'));
+    insist(Number.isSafeInteger(pid) && pid > 0, 'Invalid render lock');
+    try { process.kill(pid,0); }
+    catch (e) {
+      if (e.code !== 'ESRCH') throw e;
+      if (fs.existsSync(lock) && fs.readFileSync(lock,'utf8') === String(pid)) fs.unlinkSync(lock);
+    }
+  }
   fs.writeFileSync(lock, String(process.pid), {flag:'wx'});
+  let session;
   try {
     for await (const group of groups) {
-      insist(group.approved === true, 'Only approved groups can enter the render queue');
+      if (!cacheOnly) insist(group.approved === true, 'Only approved groups can enter the render queue');
       const plan = structuredClone(group.plan);
       insist(plan.motionVersion === 3 && plan.scenes.length > 0, 'Expected V3 scenes');
       validateMotionMedia(plan);
@@ -116,7 +224,7 @@ export async function renderReady({project, order, groups, painter}) {
         if (waiting.delete(id)) batch.push(scenes.get(id));
       }
       if (!batch.length) continue;
-      const cut = {...plan, scenes:batch, assets:[...assets.values()]};
+      const cut = {...plan, scenes:batch, duration:batch.reduce((n,s)=>n+s.duration,0), assets:[...assets.values()]};
       const voices = new Map();
       for (const scene of batch) for (const track of scene.audio) {
         const src = audio[track.id];
@@ -139,11 +247,23 @@ export async function renderReady({project, order, groups, painter}) {
       }
       if (pending.length) {
         console.log('Render ready group', pending.map(x => x.scene.id).join(', '));
-        await (painter?.paint ?? paintAsync)({plan:cut, pending, cache});
+        if (painter) await painter.paint({plan:cut, pending, cache});
+        else {
+          if (!paint) {
+            session ??= startPainter();
+            paint = data => session.paint({...data,threads:renderThreads(localConfig(root))});
+          }
+          await paint({
+            plan:silentSubset(cut,pending.map(x => x.scene)), cache,
+            scenes:pending.map(({scene,key}) => ({id:scene.id,key})),
+          });
+        }
         for (const {key, scene} of pending)
           insist(cached(cache, key, scene.duration), 'Missing clip ' + scene.id);
       }
+      onCached?.(batch.map(s => s.id),pending.map(x => x.scene.id));
     }
+    if (cacheOnly) return;
     insist(scenes.size === order.length, 'Incomplete cut: ' + order.filter(id => !scenes.has(id)).join(', '));
     let duration = 0;
     const sorted = order.map(id => {
@@ -157,7 +277,10 @@ export async function renderReady({project, order, groups, painter}) {
     const [result] = renderScenes(root, plan, audio, path.join(renders, 'ready-preview'),
       file => ({file, sha256:digest(file)}), engine);
     return {...result, duration};
-  } finally { fs.unlinkSync(lock); }
+  } finally {
+    try { await session?.close(); }
+    finally { fs.unlinkSync(lock); }
+  }
 }
 
 async function* readGroups() {
@@ -165,8 +288,11 @@ async function* readGroups() {
   for await (const line of lines) if (line.trim()) yield JSON.parse(line);
 }
 
-if (!isMainThread && workerData?.paint) paintGroup(workerData.paint);
-else if (process.argv[1] && path.resolve(process.argv[1]) === self) {
+if (process.argv[1] && path.resolve(process.argv[1]) === self) {
+  if (process.argv[2] === '--paint' && process.send) {
+    await servePainter();
+    process.exit(0);
+  }
   const [, , project, ids] = process.argv;
   insist(project && ids, 'Usage: node studio/v3-ready.mjs PROJECT SC01,SC02 < approved.ndjson');
   // Explicitly reuse an approved local cut. No artwork, acting or AI jobs.
